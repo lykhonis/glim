@@ -254,6 +254,7 @@ int run(
       return buildFresh(size);
     }();
     startupMark("build");
+    const std::uint64_t built = store.revision();
     const auto b1 =
       wantTm ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const bool a11yBridge = window.a11yActive();
@@ -363,7 +364,7 @@ int run(
     }
     startupMark("encode");
     firstPainted = true;
-    screen.painted(store);
+    screen.painted(built);
   };
 
   // Input never paints inline: a burst of events between two vsyncs

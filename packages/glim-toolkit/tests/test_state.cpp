@@ -49,7 +49,16 @@ void test_state() {
     Screen screen;
     assert(screen.focus == -1 && !screen.focusVisible);
     assert(screen.needsPaint(hs));
-    screen.painted(hs);
+    screen.painted(hs.revision());
+    assert(!screen.needsPaint(hs));
+    // A frame shows the state it was built from: a write while it
+    // paints (a prepare hook recording the window's size) paints again.
+    State<int> size = hs.make<int>(0);
+    const std::uint64_t built = hs.revision();
+    size = 826;
+    screen.painted(built);
+    assert(screen.needsPaint(hs));
+    screen.painted(hs.revision());
     assert(!screen.needsPaint(hs));
     assert(screen.pointerDown(st, sbox, 1, 1, 7));
     assert(screen.focus == 0 && screen.drag == 0 && screen.dragId == 7);
@@ -63,7 +72,7 @@ void test_state() {
     screen.pointerUp(st, sbox, 500, 400);
     assert(screen.drag == -1);
     assert(screen.needsPaint(hs));
-    screen.painted(hs);
+    screen.painted(hs.revision());
     assert(!screen.pointerDown(st, sbox, 500, 400, 9));
     assert(screen.focus == 0 && screen.drag == -1);
     assert(screen.key(st, sbox, Key::Next));
@@ -71,7 +80,7 @@ void test_state() {
     assert(!screen.needsPaint(hs));
     picked = 1;
     assert(screen.needsPaint(hs));
-    screen.painted(hs);
+    screen.painted(hs.revision());
     assert(!screen.needsPaint(hs));
   }
 }

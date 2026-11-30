@@ -103,7 +103,9 @@ struct Screen {
   );
 
   bool needsPaint(const Store& store) const;
-  void painted(const Store& store);
+  // The frame painted the store as of revision, read right after its build:
+  // writes made while it painted keep the screen dirty.
+  void painted(std::uint64_t revision);
 
  private:
   void armFling(const Roll& r, const RollMetrics& m, float offset, float delta);

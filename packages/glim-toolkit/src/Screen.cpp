@@ -275,7 +275,7 @@ bool Screen::tick(const Block& tree, const Box& box, const Engine& engine) {
 
 bool Screen::needsPaint(const Store& store) const { return dirty.check(store.revision()); }
 
-void Screen::painted(const Store& store) { dirty.acknowledge(store.revision()); }
+void Screen::painted(std::uint64_t revision) { dirty.acknowledge(revision); }
 
 }  // namespace toolkit
 }  // namespace glim

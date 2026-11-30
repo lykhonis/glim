@@ -108,7 +108,7 @@ TestApp::Snap TestApp::snapshotTimed(bool withRaster) {
   s.encodeMs = std::chrono::duration<float, std::milli>(t4 - t3).count();
   s.revision = store.revision();
   (void)screen.needsPaint(store);
-  screen.painted(store);
+  screen.painted(s.revision);
   return s;
 }
 std::string TestApp::dumpStats(const Snap& s) {
