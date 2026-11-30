@@ -311,7 +311,7 @@ void Renderer::encodeGroup(
         std::vector<Quad> quads;
         std::vector<BlitQuad> blits;
         std::vector<GradientQuad> grads;
-        appendShapeWorld(quads, blits, grads, s, extra, clip);
+        appendShapeWorld(quads, blits, grads, s, extra, clip, Rect{{0.f, 0.f}, logicalSize});
         batch_.flushBlit(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
         batch_.flushGlyph(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
         batch_.flushRounded(pass, pipes_, stats_, activeBlend);

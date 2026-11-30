@@ -3,6 +3,7 @@
 #include <glim/paint/FramePacket.h>
 #include <glim/paint/Scene.h>
 
+#include <optional>
 #include <vector>
 
 namespace glim::paint {
@@ -56,16 +57,32 @@ void flattenDottedPolyline(
 
 void appendShape(std::vector<Quad>& quads, std::vector<BlitQuad>& blits, std::vector<GradientQuad>& gradients, const Shape& shape, const ClipState&);
 
+// Pixels [x0, x1) x [y0, y1).
+struct PixelBounds {
+  int x0 = 0;
+  int y0 = 0;
+  int x1 = 0;
+  int y1 = 0;
+};
+
+// Pixels a rotated shape samples coverage at: its world bounds padded by a
+// pixel, cut to the visible rect and the clip's bounds when the visible
+// rect is known.
+PixelBounds coverageSamples(const Rect& aabb, const ClipState&, const std::optional<Rect>& visible);
+
 // World-aware append: axis-aligned worlds take the fast baked path;
 // rotated worlds rasterize via inverse-mapped coverage (true rotated
 // quads as 1px strips — no new shape kinds, works on CPU + GPU).
+// `visible` is the render target in world units; without it the whole
+// shape is sampled (packets are reused under translation).
 void appendShapeWorld(
   std::vector<Quad>& quads,
   std::vector<BlitQuad>& blits,
   std::vector<GradientQuad>& gradients,
   const Shape& shape,
   const Mat4& world,
-  const ClipState& clip
+  const ClipState& clip,
+  const std::optional<Rect>& visible
 );
 
 float roundedCoverage(const Rect&, Radius, float px, float py);

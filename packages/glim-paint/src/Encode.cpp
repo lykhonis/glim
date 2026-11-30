@@ -210,7 +210,7 @@ void encodeTree(
       const std::size_t ng = gradients.size();
       const auto t0 =
         stats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-      appendShapeWorld(quads, blits, gradients, s, extra, clip);
+      appendShapeWorld(quads, blits, gradients, s, extra, clip, std::nullopt);
       if (stats) {
         const std::size_t k = s.index();
         ++stats->shapeCount[k];

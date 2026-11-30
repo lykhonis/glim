@@ -320,13 +320,41 @@ void appendShape(
   // SlotHole: skip paint. Not dest-out.
 }
 
+PixelBounds coverageSamples(
+  const Rect& aabb, const ClipState& clip, const std::optional<Rect>& visible
+) {
+  PixelBounds px{
+    static_cast<int>(std::floor(aabb.origin.x)) - 1,
+    static_cast<int>(std::floor(aabb.origin.y)) - 1,
+    static_cast<int>(std::ceil(aabb.origin.x + aabb.size.x)) + 1,
+    static_cast<int>(std::ceil(aabb.origin.y + aabb.size.y)) + 1,
+  };
+  // A rounded clip unions its mask rows inside each packed strip, so a cut
+  // that moves the packing would move pixels: keep the full bounds there.
+  if (!visible || (clip.active && !sharp(clip.radius))) {
+    return px;
+  }
+  const auto cut = [&px](const Rect& r) {
+    px.x0 = std::max(px.x0, static_cast<int>(std::floor(r.origin.x)));
+    px.y0 = std::max(px.y0, static_cast<int>(std::floor(r.origin.y)));
+    px.x1 = std::min(px.x1, static_cast<int>(std::ceil(r.origin.x + r.size.x)));
+    px.y1 = std::min(px.y1, static_cast<int>(std::ceil(r.origin.y + r.size.y)));
+  };
+  cut(*visible);
+  if (clip.active) {
+    cut(clip.rect);
+  }
+  return px;
+}
+
 void appendShapeWorld(
   std::vector<Quad>& quads,
   std::vector<BlitQuad>& blits,
   std::vector<GradientQuad>& gradients,
   const Shape& shape,
   const Mat4& world,
-  const ClipState& clip
+  const ClipState& clip,
+  const std::optional<Rect>& visible
 ) {
   if (isAxisAligned(world)) {
     appendShape(quads, blits, gradients, transformShape(world, shape), clip);
@@ -408,10 +436,14 @@ void appendShapeWorld(
   if (aabb.size.x <= 0.f || aabb.size.y <= 0.f) {
     return;
   }
-  const int xi0 = static_cast<int>(std::floor(aabb.origin.x)) - 1;
-  const int yi0 = static_cast<int>(std::floor(aabb.origin.y)) - 1;
-  const int xi1 = static_cast<int>(std::ceil(aabb.origin.x + aabb.size.x)) + 1;
-  const int yi1 = static_cast<int>(std::ceil(aabb.origin.y + aabb.size.y)) + 1;
+  const PixelBounds window = coverageSamples(aabb, clip, visible);
+  if (window.x1 <= window.x0 || window.y1 <= window.y0) {
+    return;
+  }
+  const int xi0 = window.x0;
+  const int yi0 = window.y0;
+  const int xi1 = window.x1;
+  const int yi1 = window.y1;
   std::vector<Strip> strips;
   auto localPt = [&](float px, float py) -> Vec2 {
     const Vec4 v = inv * Vec4{px, py, 0, 1};

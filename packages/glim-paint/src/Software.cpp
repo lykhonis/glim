@@ -41,21 +41,25 @@ struct FlatShape {
   std::vector<GradientQuad> grads;
 };
 
-FlatShape flattenShape(const Shape& s, const Mat4& world, const ClipState& clip) {
+FlatShape flattenShape(
+  const Shape& s, const Mat4& world, const ClipState& clip, const Rect& visible
+) {
   FlatShape f;
   std::vector<BlitQuad> unused;
-  appendShapeWorld(f.quads, unused, f.grads, s, world, clip);
+  appendShapeWorld(f.quads, unused, f.grads, s, world, clip, visible);
   return f;
 }
 
 constexpr std::size_t kParallelShapes = 256;
 
-std::vector<FlatShape> flattenShapes(const Group& g, const Mat4& world, const ClipState& clip) {
+std::vector<FlatShape> flattenShapes(
+  const Group& g, const Mat4& world, const ClipState& clip, const Rect& visible
+) {
   std::vector<FlatShape> flat;
   if (g.shapes.size() < kParallelShapes) return flat;
   flat.resize(g.shapes.size());
   parallelFor(g.shapes.size(), [&](std::size_t i) {
-    if (bakesQuads(g.shapes[i])) flat[i] = flattenShape(g.shapes[i], world, clip);
+    if (bakesQuads(g.shapes[i])) flat[i] = flattenShape(g.shapes[i], world, clip, visible);
   });
   return flat;
 }
@@ -70,7 +74,8 @@ void paintShapes(
   const ClipState& clip,
   float pixelRatio
 ) {
-  std::vector<FlatShape> flat = flattenShapes(g, world, clip);
+  const Rect visible{{0.f, 0.f}, {static_cast<float>(w), static_cast<float>(h)}};
+  std::vector<FlatShape> flat = flattenShapes(g, world, clip, visible);
   GroupOrder runs;
   visitGroup(
     g,
@@ -106,7 +111,7 @@ void paintShapes(
         }
       }
       const FlatShape f = flat.empty()
-                            ? flattenShape(s, world, clip)
+                            ? flattenShape(s, world, clip, visible)
                             : std::move(flat[static_cast<std::size_t>(&s - g.shapes.data())]);
       fillQuads(dest, w, h, f.quads, blend);
       fillGradients(dest, w, h, f.grads, blend);

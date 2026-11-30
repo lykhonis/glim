@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -28,6 +29,136 @@ float coverageAt(const std::vector<Strip>& strips, int x, int y) {
 std::uint32_t lcg(std::uint32_t& state) {
   state = state * 1664525u + 1013904223u;
   return state >> 8;
+}
+
+constexpr int kTargetW = 64;
+constexpr int kTargetH = 48;
+
+// Alpha each target pixel receives from the quads, by overlap area.
+std::vector<float> painted(const std::vector<glim::paint::Quad>& quads) {
+  std::vector<float> grid(static_cast<std::size_t>(kTargetW * kTargetH), 0.f);
+  for (const glim::paint::Quad& q : quads) {
+    const int x0 = std::max(0, static_cast<int>(std::floor(q.x)));
+    const int y0 = std::max(0, static_cast<int>(std::floor(q.y)));
+    const int x1 = std::min(kTargetW, static_cast<int>(std::ceil(q.x + q.w)));
+    const int y1 = std::min(kTargetH, static_cast<int>(std::ceil(q.y + q.h)));
+    for (int y = y0; y < y1; ++y)
+      for (int x = x0; x < x1; ++x) {
+        const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+        const float ox = std::min(fx + 1.f, q.x + q.w) - std::max(fx, q.x);
+        const float oy = std::min(fy + 1.f, q.y + q.h) - std::max(fy, q.y);
+        grid[static_cast<std::size_t>(y * kTargetW + x)] += ox * oy * q.a;
+      }
+  }
+  return grid;
+}
+
+std::vector<glim::paint::Quad> flattenWorld(
+  const glim::paint::Shape& shape,
+  const glim::Mat4& world,
+  const glim::paint::ClipState& clip,
+  const std::optional<glim::Rect>& target
+) {
+  std::vector<glim::paint::Quad> quads;
+  std::vector<glim::paint::BlitQuad> blits;
+  std::vector<glim::paint::GradientQuad> gradients;
+  glim::paint::appendShapeWorld(quads, blits, gradients, shape, world, clip, target);
+  return quads;
+}
+
+glim::Mat4 turnAbout(float cx, float cy, float radians) {
+  return glim::Mat4::translate(cx, cy) * glim::Mat4::rotateZ(radians) *
+         glim::Mat4::translate(-cx, -cy);
+}
+
+// A rotated band twice the target's width samples coverage only inside
+// the target, and draws only there.
+int checkRotatedCull() {
+  using namespace glim::paint;
+  const glim::Rect target{{0, 0}, {kTargetW, kTargetH}};
+  const glim::Rect band{{-kTargetW / 2.f, kTargetH / 2.f - 4.f}, {kTargetW * 2.f, 8.f}};
+  const glim::Mat4 world = turnAbout(kTargetW / 2.f, kTargetH / 2.f, 0.35f);
+  const PixelBounds sampled = coverageSamples(transformRect(world, band), ClipState{}, target);
+  const long samples = static_cast<long>(sampled.x1 - sampled.x0) * (sampled.y1 - sampled.y0);
+  int failures = 0;
+  if (samples > static_cast<long>(kTargetW) * kTargetH) {
+    std::cerr << "rotated band samples " << samples << " pixels, target holds "
+              << kTargetW * kTargetH << "\n";
+    ++failures;
+  }
+  const FillRect fill{band, Matter::solid(glim::Color{255, 255, 255, 255})};
+  for (const Quad& q : flattenWorld(fill, world, ClipState{}, target))
+    if (q.x < 0.f || q.y < 0.f || q.x + q.w > kTargetW || q.y + q.h > kTargetH) {
+      std::cerr << "rotated band draws outside the target at " << q.x << "," << q.y << "\n";
+      ++failures;
+      break;
+    }
+  return failures;
+}
+
+// Culling to clip and target never changes a visible pixel: every shape
+// kind, at random turns, under no clip, a sharp clip or a rounded clip.
+int checkCullKeepsPixels() {
+  using namespace glim::paint;
+  std::uint32_t seed = 11;
+  auto pick = [&](int lo, int hi) {
+    return static_cast<float>(lo) +
+           static_cast<float>(lcg(seed) % static_cast<std::uint32_t>((hi - lo) * 10)) / 10.f;
+  };
+  const Matter white = Matter::solid(glim::Color{255, 255, 255, 255});
+  const glim::Rect target{{0, 0}, {kTargetW, kTargetH}};
+  int failures = 0;
+  for (int c = 0; c < 600; ++c) {
+    const glim::Rect rect{{pick(-60, 60), pick(-60, 40)}, {pick(4, 160), pick(4, 120)}};
+    Shape shape = FillRect{rect, white};
+    switch (c % 5) {
+      case 1:
+        shape = FillRounded{rect, glim::Radius{pick(0, 20)}, white};
+        break;
+      case 2:
+        shape = Stroke{rect, glim::Radius{pick(0, 12)}, pick(1, 6), white};
+        break;
+      case 3:
+        shape = Arc{
+          {pick(-20, 80), pick(-20, 60)},
+          pick(8, 60),
+          pick(1, 8),
+          pick(0, 360),
+          pick(30, 360),
+          white
+        };
+        break;
+      case 4:
+        shape = Polyline{
+          {{pick(-60, 120), pick(-60, 100)},
+           {pick(-60, 120), pick(-60, 100)},
+           {pick(-60, 120), pick(-60, 100)}},
+          pick(1, 5),
+          0.f,
+          white
+        };
+        break;
+      default:
+        break;
+    }
+    ClipState clip;
+    if (c % 3 != 0) {
+      clip.active = true;
+      clip.rect = {{pick(-10, 30), pick(-10, 20)}, {pick(10, 70), pick(10, 60)}};
+      if (c % 3 == 2) clip.radius = glim::Radius{pick(0, 10)};
+    }
+    const glim::Mat4 world = turnAbout(pick(0, kTargetW), pick(0, kTargetH), pick(0, 6));
+    const std::vector<float> want = painted(flattenWorld(shape, world, clip, std::nullopt));
+    const std::vector<float> got = painted(flattenWorld(shape, world, clip, target));
+    for (std::size_t i = 0; i < want.size(); ++i)
+      if (std::fabs(want[i] - got[i]) > 1e-5f) {
+        std::cerr << "cull case " << c << " pixel " << i % kTargetW << "," << i / kTargetW
+                  << " got " << got[i] << " want " << want[i] << "\n";
+        ++failures;
+        break;
+      }
+  }
+  return failures;
 }
 
 }  // namespace
@@ -133,6 +264,7 @@ int main() {
       return EXIT_FAILURE;
     }
   }
+  if (checkRotatedCull() + checkCullKeepsPixels() > 0) return EXIT_FAILURE;
   std::cout << "strip_test ok\n";
   return EXIT_SUCCESS;
 }
