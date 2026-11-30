@@ -1,11 +1,11 @@
 {
-  "measured": "2026-11-30, M-series Mac, macos-metal-release, bench 60 gpu",
+  "measured": "2026-11-30, GitHub macos-15 runner (CI), macos-metal-release, bench 60 gpu; ceilings about 3x CI draw_ms (at least 30) and 2x draws. The runner is 3-5x slower than an M-series Mac, so local runs sit far below.",
   "examples": {
-    "smarthome": { "draw_ms": 15, "draws": 410, "measured_draw_ms": 3.5, "measured_draws": 204 },
-    "infotainment": { "draw_ms": 26, "draws": 970, "measured_draw_ms": 8.6, "measured_draws": 484 },
-    "glass": { "draw_ms": 15, "draws": 40, "measured_draw_ms": 1.9, "measured_draws": 20 },
-    "video": { "draw_ms": 15, "draws": 14, "measured_draw_ms": 1.0, "measured_draws": 7 },
-    "webview": { "draw_ms": 15, "draws": 30, "measured_draw_ms": 1.1, "measured_draws": 15 },
-    "classic": { "draw_ms": 15, "draws": 1230, "measured_draw_ms": 4.8, "measured_draws": 612 }
+    "smarthome": { "draw_ms": 50, "draws": 410, "measured_draw_ms": 16.5, "measured_draws": 204 },
+    "infotainment": { "draw_ms": 65, "draws": 970, "measured_draw_ms": 20.9, "measured_draws": 484 },
+    "glass": { "draw_ms": 30, "draws": 40, "measured_draw_ms": 8.9, "measured_draws": 20 },
+    "video": { "draw_ms": 30, "draws": 14, "measured_draw_ms": 5.7, "measured_draws": 7 },
+    "webview": { "draw_ms": 30, "draws": 30, "measured_draw_ms": 6.2, "measured_draws": 15 },
+    "classic": { "draw_ms": 40, "draws": 1230, "measured_draw_ms": 12.1, "measured_draws": 612 }
   }
 }
