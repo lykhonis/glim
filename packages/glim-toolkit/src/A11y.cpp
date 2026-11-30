@@ -32,17 +32,16 @@ void graftA11y(
 
 std::vector<A11yNode> a11yNodes(const Block& root, const Box& box, const Engine& e) {
   std::vector<A11yNode> out;
-  // Window -> each node's paint space, as hit testing maps the pointer.
-  std::vector<detail::PlaneMap> toNode{{}};
+  detail::PlaneStack planes;
   int focusCount = 0;
-  const auto exit = [&](const Block&, const Box&, const Engine&) { toNode.pop_back(); };
+  const auto exit = [&](const Block&, const Box&, const Engine&) { planes.exit(); };
   walk(
     root,
     box,
     e,
     [&](const Block& n, const Box& bx, const Engine&) {
-      const detail::PlaneMap toWindow = toNode.back().inverse();
-      toNode.push_back(toNode.back().then(detail::childSpace(n, bx)));
+      planes.enter(n, bx);
+      const detail::PlaneMap toWindow = planes.toNode().inverse();
       if (n.has<InertTag>()) return false;
       Rec tmp;
       describeSelf(n, bx, tmp);

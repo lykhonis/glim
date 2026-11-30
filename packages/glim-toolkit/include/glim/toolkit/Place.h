@@ -119,27 +119,42 @@ bool boxContains(const Box& b, float x, float y);
 // Window -> the space a node's children paint in: inverse of its translate
 // and rotate tags (Emit pushes them after the node paints itself).
 PlaneMap childSpace(const Block& n, const Box& box);
+// Window -> each node's paint space, composed down the walk: the one home
+// for node transforms in hit testing, hover, focus and a11y.
+class PlaneStack {
+ public:
+  void enter(const Block& n, const Box& bx);
+  void exit() { frames_.pop_back(); }
+  const PlaneMap& toNode() const { return frames_.back().toNode; }
+  const PlaneMap& toChildren() const { return frames_.back().toChildren; }
+
+ private:
+  struct Frame {
+    PlaneMap toNode;
+    PlaneMap toChildren;
+  };
+  std::vector<Frame> frames_;
+};
 // Pointer at (x, y) carried down the walk into each node's paint space, with
 // ancestor clips applied: Roll children hit only inside the clip.
 class PointStack {
  public:
   PointStack(float x, float y) : x_(x), y_(y) {}
   void enter(const Block& n, const Box& bx);
-  void exit() { frames_.pop_back(); }
-  const PlaneMap& toNode() const { return frames_.back().toNode; }
+  void exit();
+  const PlaneMap& toNode() const { return planes_.toNode(); }
   std::pair<float, float> point() const { return toNode().apply(x_, y_); }
   // Inside every ancestor clip (the node's own clip bounds only its children).
   bool visible() const { return frames_.back().visible; }
 
  private:
   struct Frame {
-    PlaneMap toNode;
-    PlaneMap toChildren;
     bool visible;
     bool childrenVisible;
   };
   float x_;
   float y_;
+  PlaneStack planes_;
   std::vector<Frame> frames_;
 };
 // handleAt with the event's point mapped by toNode.

@@ -47,16 +47,25 @@ PlaneMap childSpace(const Block& n, const Box& box) {
   return {};
 }
 
+void PlaneStack::enter(const Block& n, const Box& bx) {
+  const PlaneMap base = frames_.empty() ? PlaneMap{} : frames_.back().toChildren;
+  frames_.push_back({base, base.then(childSpace(n, bx))});
+}
+
 void PointStack::enter(const Block& n, const Box& bx) {
-  const bool root = frames_.empty();
-  const PlaneMap base = root ? PlaneMap{} : frames_.back().toChildren;
-  const bool visible = root || frames_.back().childrenVisible;
-  Frame f{base, base.then(childSpace(n, bx)), visible, visible};
+  const bool visible = frames_.empty() || frames_.back().childrenVisible;
+  planes_.enter(n, bx);
+  Frame f{visible, visible};
   if (visible && clipsChildren(n)) {
-    const auto [cx, cy] = f.toChildren.apply(x_, y_);
+    const auto [cx, cy] = planes_.toChildren().apply(x_, y_);
     f.childrenVisible = boxContains(bx, cx, cy);
   }
   frames_.push_back(f);
+}
+
+void PointStack::exit() {
+  planes_.exit();
+  frames_.pop_back();
 }
 
 }  // namespace detail

@@ -131,6 +131,13 @@ void test_hit() {
     assert(dispatchPointer(stepper, sb, cx, cy, Event::borrow(Adjust{1})));
     assert(dispatchPointer(stepper, sb, cx, cy, Event::borrow(Adjust{-1})));
     assert(value == 1);
+
+    // A node's own translate moves its children, not its own frame.
+    Block card = tap(toBlock(Probe{&seen}), [] {}, semantic("card"), translate(100, 50));
+    const Box cb = place(card, {0, 720, 0, 480});
+    const std::vector<A11yNode> cards = a11yNodes(card, cb);
+    assert(cards.front().id == "card" && near(cards.front().box.x, cb.x));
+    assert(near(cards.front().box.y, cb.y) && near(cards.back().box.x, own.x + 100));
   }
   // Each focusable a11y node knows its focus index, the one focusAt and
   // Screen::focus use; the shell maps OS focus back through it.

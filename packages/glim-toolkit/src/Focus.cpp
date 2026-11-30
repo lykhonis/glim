@@ -19,18 +19,18 @@ struct FocusedBox {
 };
 
 void collectFocus(const Block& b, const Box& box, const Engine& e, std::vector<FocusedBox>& out) {
-  detail::PointStack points(0, 0);
+  detail::PlaneStack planes;
   walk(
     b,
     box,
     e,
     [&](const Block& n, const Box& bx, const Engine&) -> bool {
-      points.enter(n, bx);
+      planes.enter(n, bx);
       if (n.has<InertTag>()) return false;
-      if (canHandle(n)) out.push_back({&n, bx, detail::AutoCtx::path(), points.toNode()});
+      if (canHandle(n)) out.push_back({&n, bx, detail::AutoCtx::path(), planes.toNode()});
       return walkHasChildren(n);
     },
-    [&](const Block&, const Box&, const Engine&) { points.exit(); }
+    [&](const Block&, const Box&, const Engine&) { planes.exit(); }
   );
 }
 
