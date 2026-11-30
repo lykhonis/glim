@@ -5,6 +5,7 @@
 #include <glim/shell/Utf16.h>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 using glim::shell::TextInputChange;
@@ -58,6 +59,20 @@ TextInputRange bytes(const std::string& text, NSRange r) {
   const std::size_t a = glim::shell::utf16Units(state_.text, range.start);
   const std::size_t b = glim::shell::utf16Units(state_.text, range.start + range.length);
   return NSMakeRange(a, b - a);
+}
+
+- (NSInteger)nearest:(CGFloat)x from:(NSInteger)lo to:(NSInteger)hi {
+  NSInteger best = lo;
+  CGFloat gap = CGFLOAT_MAX;
+  for (const auto& s : state_.stops) {
+    const auto u = static_cast<NSInteger>(glim::shell::utf16Units(state_.text, s.at));
+    if (u < lo || u > hi) continue;
+    if (std::abs(s.x - x) < gap) {
+      gap = std::abs(s.x - x);
+      best = u;
+    }
+  }
+  return best;
 }
 
 - (BOOL)canCopy {

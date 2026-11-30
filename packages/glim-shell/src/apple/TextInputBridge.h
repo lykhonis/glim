@@ -16,6 +16,9 @@
 - (void)setCallback:(glim::shell::TextInputCallback)callback;
 - (void)send:(glim::shell::TextInputChange)change;
 - (NSRange)utf16:(glim::shell::TextInputRange)range;
+// The stop nearest a window-logical x within UTF-16 positions [lo, hi];
+// lo when none is.
+- (NSInteger)nearest:(CGFloat)x from:(NSInteger)lo to:(NSInteger)hi;
 // Edit commands shared by every Apple client. Secure fields never copy.
 @property(nonatomic, readonly) BOOL canCopy;
 @property(nonatomic, readonly) BOOL canPaste;

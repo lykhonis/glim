@@ -4,7 +4,6 @@
 #include <glim/shell/Utf16.h>
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 using glim::shell::TextInputOp;
@@ -374,19 +373,7 @@ NSInteger offsetOf(UITextPosition* p) { return ((GlimTextPosition*)p).offset; }
 
 // The stop nearest x within [lo, hi], as a UTF-16 position.
 - (NSInteger)nearest:(CGFloat)x from:(NSInteger)lo to:(NSInteger)hi {
-  const std::string& text = self.state.text;
-  NSInteger best = lo;
-  CGFloat gap = CGFLOAT_MAX;
-  for (const auto& s : self.state.stops) {
-    const auto u = static_cast<NSInteger>(glim::shell::utf16Units(text, s.at));
-    if (u < lo || u > hi) continue;
-    const CGFloat local = s.x - self.frame.origin.x;
-    if (std::abs(local - x) < gap) {
-      gap = std::abs(local - x);
-      best = u;
-    }
-  }
-  return best;
+  return [self.textInput nearest:x + self.frame.origin.x from:lo to:hi];
 }
 
 - (UITextPosition*)closestPositionToPoint:(CGPoint)point {
