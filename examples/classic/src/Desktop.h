@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Dock.h"
+#include "Menus.h"
 #include "widgets/Photo.h"
 #include "glim/toolkit.h"
 
@@ -37,16 +38,31 @@ struct DockView {
   std::vector<DockIconView> icons;
   toolkit::State<std::optional<float>> pointer;
   std::function<void(std::size_t)> launch;
-  // What the shelf mirrors, and where it stands.
+  // What the shelf mirrors, and where on the shelf.
   toolkit::Block window;
   Vec2 windowSize;
-  float windowCenterX = 0.0f;
+  MirrorSpot mirror;
+};
+
+struct MenuBarView {
+  float width = 0.0f;
+  std::vector<Menu> menus;
+  MenuState state;
+  std::function<void(MenuState)> set;
+  std::function<void(MenuCommand)> run;
+};
+
+struct AboutView {
+  bool open = false;
+  toolkit::Action close;
 };
 
 struct DesktopView {
   Vec2 screen;
   Photo wallpaper;
   NotesView notes;
+  MenuBarView menuBar;
+  AboutView about;
   Vec2 windowAt;
   // Shows or hides the native window's own buttons; empty offscreen.
   std::function<void(bool visible)> windowButtons;
@@ -57,7 +73,10 @@ inline constexpr Vec2 kNotesSize{460.0f, 290.0f};
 // The native window's corner its buttons sit in.
 inline constexpr Vec2 kButtonsCorner{80.0f, 28.0f};
 
-toolkit::Block menuBar(float width);
+// The bar's titles; the open one drops its menu, and a press anywhere
+// else closes it.
+toolkit::Block menuBar(const MenuBarView& v, Vec2 screen);
+toolkit::Block aboutPanel(const AboutView& v, Vec2 screen);
 // Hovering the corner shows the window's buttons; it draws nothing and
 // takes no press, so the window drags from there too.
 toolkit::Block buttonsCorner(std::function<void(bool visible)> show);

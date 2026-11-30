@@ -40,6 +40,57 @@ struct MenuBarPlate {
   void paint(const Box& box, AnySink& sink, const Engine&) const;
 };
 
+// A menu's title in the bar, its own width plus padding; lit in blue
+// while its menu is open.
+struct MenuTitle {
+  static constexpr const char* kKind = "MenuTitle";
+  const char* kind() const { return kKind; }
+  std::string label;
+  bool open = false;
+  Box place(Constraints c, const Engine& e) const;
+  void record(const Box& box, Rec& rec) const {
+    rec.push(kKind, box, label);
+  }
+  void paint(const Box& box, AnySink& sink, const Engine& e) const;
+};
+
+// A dropped menu's sheet: translucent white, square at the bar and
+// rounded below.
+struct MenuPanel {
+  static constexpr const char* kKind = "MenuPanel";
+  const char* kind() const { return kKind; }
+  float width = 0.0f;
+  float height = 0.0f;
+  Box place(Constraints c, const Engine&) const;
+  void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
+  void paint(const Box& box, AnySink& sink, const Engine&) const;
+};
+
+// One menu item: its label, grey while disabled, white on blue while
+// lit.
+struct MenuRow {
+  static constexpr const char* kKind = "MenuRow";
+  const char* kind() const { return kKind; }
+  std::string label;
+  float width = 0.0f;
+  bool enabled = false;
+  bool lit = false;
+  Box place(Constraints c, const Engine&) const;
+  void record(const Box& box, Rec& rec) const {
+    rec.push(kKind, box, label);
+  }
+  void paint(const Box& box, AnySink& sink, const Engine&) const;
+};
+
+// Paints nothing: the area a press lands on to close what is open.
+struct Veil {
+  static constexpr const char* kKind = "Veil";
+  const char* kind() const { return kKind; }
+  Vec2 size;
+  Box place(Constraints c, const Engine&) const;
+  void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
+};
+
 // A window's frame: brushed title bar with its title, and the body.
 struct WindowFrame {
   static constexpr const char* kKind = "WindowFrame";

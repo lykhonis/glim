@@ -16,6 +16,11 @@ struct Look {
   static constexpr std::uint32_t kGelAmber = 0xf5b83dffu;
   static constexpr std::uint32_t kGelGreen = 0x5ec34cffu;
   static constexpr std::uint32_t kGelBlue = 0x3a8ef0ffu;
+  static constexpr float kMenuRowH = 20.0f;
+  static constexpr float kMenuW = 190.0f;
+  static constexpr std::uint32_t kInkOff = 0x9a9a9effu;
+  static constexpr std::uint32_t kMenuBlueTop = 0x6289ecffu;
+  static constexpr std::uint32_t kMenuBlueBottom = 0x2c5fdcffu;
 };
 
 }  // namespace glim::classic

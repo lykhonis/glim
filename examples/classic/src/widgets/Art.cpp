@@ -97,6 +97,14 @@ void paintGel(AnySink& sink, const Box& b, std::uint32_t color) {
   );
 }
 
+float textWidth(const std::string& text, float size, const Engine& e) {
+  return toolkit::text::measureText(
+           text, {0, toolkit::kUnbounded, 0, toolkit::kUnbounded}, e
+         )
+           .w *
+         size / toolkit::Tokens::kTypeLine;
+}
+
 void centeredText(
   AnySink& sink,
   const Box& b,
@@ -105,12 +113,7 @@ void centeredText(
   float size,
   const Engine& e
 ) {
-  const float w =
-    toolkit::text::measureText(
-      text, {0, toolkit::kUnbounded, 0, toolkit::kUnbounded}, e
-    )
-      .w *
-    size / toolkit::Tokens::kTypeLine;
+  const float w = textWidth(text, size, e);
   sink.text(
     b.x + (b.w - w) / 2, b.y + (b.h - size) / 2, text, ink, size
   );
@@ -376,6 +379,75 @@ void MenuBarPlate::paint(const Box& box, AnySink& sink, const Engine&)
   sink.fillGradient(box, 0, 0xf7f7f7e6u, 0xd9d9dbe6u);
   sink.fill({box.x, box.y, box.w, 1}, 0xffffffb0u);
   sink.fill({box.x, box.y + box.h - 1, box.w, 1}, 0x00000066u);
+}
+
+namespace {
+
+constexpr float kMenuText = 14.0f;
+constexpr float kMenuTitlePad = 9.0f;
+constexpr float kMenuRowInset = 18.0f;
+
+}  // namespace
+
+Box MenuTitle::place(Constraints c, const Engine& e) const {
+  return resolveSize(
+    textWidth(label, kMenuText, e) + 2 * kMenuTitlePad,
+    Look::kMenuBarH,
+    c
+  );
+}
+
+void MenuTitle::paint(const Box& box, AnySink& sink, const Engine&)
+  const {
+  if (open)
+    sink.fillGradient(
+      box, 0, Look::kMenuBlueTop, Look::kMenuBlueBottom
+    );
+  sink.text(
+    box.x + kMenuTitlePad,
+    box.y + (box.h - kMenuText) / 2,
+    label,
+    open ? 0xffffffffu : Look::kInk,
+    kMenuText
+  );
+}
+
+Box MenuPanel::place(Constraints c, const Engine&) const {
+  return resolveSize(width, height, c);
+}
+
+void MenuPanel::paint(const Box& box, AnySink& sink, const Engine&)
+  const {
+  constexpr int kRadius = 5;
+  sink.fillRounded(box, kRadius, 0xf6f6f8f0u);
+  sink.fill({box.x, box.y, box.w, kRadius}, 0xf6f6f8f0u);
+  sink.stroke(box, kRadius, 1.0f, 0x00000030u);
+}
+
+Box MenuRow::place(Constraints c, const Engine&) const {
+  return resolveSize(width, Look::kMenuRowH, c);
+}
+
+void MenuRow::paint(const Box& box, AnySink& sink, const Engine&)
+  const {
+  if (lit)
+    sink.fillGradient(
+      box, 0, Look::kMenuBlueTop, Look::kMenuBlueBottom
+    );
+  const std::uint32_t ink = !enabled ? Look::kInkOff
+                            : lit    ? 0xffffffffu
+                                     : Look::kInk;
+  sink.text(
+    box.x + kMenuRowInset,
+    box.y + (box.h - kMenuText) / 2,
+    label,
+    ink,
+    kMenuText
+  );
+}
+
+Box Veil::place(Constraints c, const Engine&) const {
+  return resolveSize(size.x, size.y, c);
 }
 
 Box WindowFrame::place(Constraints c, const Engine&) const {

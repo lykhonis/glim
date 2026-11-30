@@ -7,6 +7,7 @@
 
 #include "Desktop.h"
 #include "Dock.h"
+#include "Menus.h"
 #include "Notes.h"
 #include "Window.h"
 #include "glim/image/Load.h"
@@ -63,13 +64,53 @@ void prepareClassic(paint::Context& ctx, Store& store) {
 }
 
 Block classicTree(
-  Scope app, Vec2 screen, const host::WindowChrome& chrome
+  Scope app,
+  Vec2 screen,
+  const host::WindowChrome& chrome,
+  const host::EditCommands& edits
 ) {
   State<TextEdit> title = app.state("notes/title", TextEdit{});
   State<TextEdit> body = app.state("notes/body", TextEdit{});
+  State<TextEdit> password = app.state("notes/password", TextEdit{});
   State<std::optional<Note>> saved =
     app.state("notes/saved", std::optional<Note>{});
   const Note now{title->text, body->text};
+  State<MenuState> menus = app.state("menus", MenuState{});
+  State<bool> about = app.state("about", false);
+  const auto run =
+    [=, close = chrome.close, pick = edits.pick](MenuCommand c) {
+      menus = MenuState{};
+      if (const auto a = editAction(c)) {
+        if (pick) pick(*a);
+        return;
+      }
+      switch (c) {
+        case MenuCommand::About:
+          about = true;
+          break;
+        case MenuCommand::Quit:
+          if (close) close();
+          break;
+        case MenuCommand::NewNote:
+          title = TextEdit{};
+          body = TextEdit{};
+          password = TextEdit{};
+          saved = std::nullopt;
+          break;
+        case MenuCommand::Save:
+          saved = now;
+          break;
+        default:
+          break;
+      }
+    };
+  // The edit actions are read only while a menu is open: they ask the
+  // clipboard.
+  const MenuAbilities can{
+    .edits = menus->open && edits.available ? edits.available()
+                                            : std::vector<TextAction>{},
+    .quit = static_cast<bool>(chrome.close),
+  };
 
   const std::vector<DockApp>& apps = dockApps();
   std::vector<DockIconView> icons;
@@ -87,6 +128,9 @@ Block classicTree(
     app.state("notes/at", std::optional<Vec2>{});
   const Vec2 at =
     clampWindow(placed->value_or(windowHome(bounds)), bounds);
+  const DockLayout layout =
+    dockLayout(apps.size(), screen.x / 2, *pointer, {});
+  const Shelf shelf;
 
   return desktop({
     .screen = screen,
@@ -94,23 +138,43 @@ Block classicTree(
     .notes = {
       .title = title,
       .body = body,
-      .password = app.state("notes/password", TextEdit{}),
+      .password = password,
       .status = noteStatus(now, *saved),
       .save = [saved, now] { saved = now; },
       .grab = app.state("notes/grab", Vec2{}),
       .drag = [placed, at, bounds](Vec2 travel
               ) { placed = dragWindow(at, travel, bounds); },
     },
+    .menuBar =
+      {
+        .width = screen.x,
+        .menus = menuBarMenus(can),
+        .state = *menus,
+        .set =
+          [menus](MenuState next) {
+            if (next != *menus) menus = next;
+          },
+        .run = run,
+      },
+    .about = {.open = *about, .close = [about] { about = false; }},
     .windowAt = at,
     .windowButtons = chrome.buttonsVisible,
     .dock =
       {
         .screen = screen,
-        .layout = dockLayout(apps.size(), screen.x / 2, *pointer, {}),
+        .layout = layout,
         .icons = std::move(icons),
         .pointer = pointer,
         .launch = [app](std::size_t i
                   ) { running(app, dockApps()[i]) = true; },
+        .mirror = windowMirrorSpot(
+          at,
+          kNotesSize,
+          screen,
+          layout,
+          shelf,
+          shelfFrame(shelf, screen.y)
+        ),
       },
   });
 }

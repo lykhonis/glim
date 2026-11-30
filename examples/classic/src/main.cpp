@@ -57,7 +57,10 @@ int main(int argc, char** argv) {
     [](const Engine& e) {
       const Scope app = rootScope(e);
       return glim::classic::classicTree(
-        app, glim::classic::screenSize(app), host::windowChrome(e)
+        app,
+        glim::classic::screenSize(app),
+        host::windowChrome(e),
+        host::editCommands(e)
       );
     }
   );

@@ -88,10 +88,11 @@ struct Shelf {
 // edge) lands on screen, relative to the middle line.
 float shelfY(const Shelf& s, float localY);
 
-// The shelf on a screen of the given height, in screen y: its middle
-// line, the line the icons stand on, and its front edge, which is the
-// screen's bottom.
+// The shelf on a screen of the given height, in screen y: its back
+// edge, its middle line, the line the icons stand on, and its front
+// edge, which is the screen's bottom.
 struct ShelfFrame {
+  float back = 0.0f;
   float middle = 0.0f;
   float baseline = 0.0f;
   float front = 0.0f;
@@ -105,24 +106,43 @@ struct Plane {
   float depth = 0.0f;
 };
 
-// How a source box (size, origin at 0,0, centered at sourceCenterX)
-// lies mirrored on a plane: its bottom edge from (a share of depth) in
-// from the far edge, squashed so it reaches a further reach of depth
-// toward the near edge. anchor is a share of the source box; translate
-// moves that anchor to the plane's center, so the mirror tilts about
-// the same pivot as the plane.
+// Where a mirror lies on a plane, before the plane's tilt: centered at
+// centerX, width px wide, from one share of the plane's depth (from its
+// far edge) to another, toward the near edge.
+struct MirrorSpot {
+  float centerX = 0.0f;
+  float width = 0.0f;
+  float from = 0.0f;
+  float to = 0.0f;
+};
+
+// How a source box (size, origin at 0,0) lies flipped on its spot: its
+// bottom edge at from, its top at to, scaled to the spot's width.
+// anchor is a share of the source box; translate moves that anchor to
+// the plane's center, so the mirror tilts about the same pivot as the
+// plane.
 struct Mirror {
   Vec2 anchor;
   Vec2 translate;
-  float squash = 0.0f;
+  Vec2 scale;
 };
 
 Mirror mirrorOnto(
-  Vec2 source,
-  float sourceCenterX,
-  const Plane& plane,
-  float from,
-  float reach
+  Vec2 source, const MirrorSpot& spot, const Plane& plane
+);
+
+// Where a window (top left at, size) mirrors on the shelf. The screen's
+// width maps onto the shelf's, so the mirror stays on the glass. The
+// lower the window's bottom edge, from the screen's top down to the
+// shelf's back edge, the nearer and larger the mirror: from the back
+// at half size to where the icons stand at full size.
+MirrorSpot windowMirrorSpot(
+  Vec2 at,
+  Vec2 size,
+  Vec2 screen,
+  const DockLayout& layout,
+  const Shelf& shelf,
+  const ShelfFrame& frame
 );
 
 }  // namespace glim::classic

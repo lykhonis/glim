@@ -15,10 +15,15 @@ namespace host {
 struct WindowChrome {
   // The window's own buttons (macOS traffic lights) shown or hidden.
   std::function<void(bool visible)> buttonsVisible;
+  // Closes the window, which ends the run.
+  std::function<void()> close;
 };
 
 inline WindowChrome windowChrome(shell::Window& window) {
-  return {[&window](bool visible) { window.setWindowButtonsVisible(visible); }};
+  return {
+    [&window](bool visible) { window.setWindowButtonsVisible(visible); },
+    [&window] { window.dispatch(shell::Event(shell::EventType::WindowClosed)); },
+  };
 }
 
 // The run's WindowChrome, or an empty one outside run().

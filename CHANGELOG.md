@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Classic: a working menu bar (Snow Leopard dropdowns, hover highlight; About, Quit, New Note, Save, and Edit's Undo/Redo/Cut/Copy/Paste/Select All through the host's edit router), the window's mirror confined to the shelf and placed by the window's height, and one mirror for the icon row (13 -> 5 isolates). `host::WindowChrome` gains `close`.
 - App menus edit text (N8.3): `TextAction` gains Undo and Redo, and the host's `EditRouter` runs picks from Glim's context edit menu and from an app's own menus (`EditCommands` in the run's env) on the field last focused, after the press that picked. The host's ad-hoc pick code and the test harness's copy are gone.
 - Fixed: an app that records the window size in `prepare` (classic, webview) stayed laid out one resize behind. `Screen::painted` took the store's revision after the frame painted, so a write made while it painted counted as painted; it now takes the revision read right after the build.
 - Rotated shapes cover only what shows (RP2): coverage under a non-axis-aligned transform is sampled over the visible target and clip, not the whole rotated box. Same pixels; a screen-wide rotated band costs half (classic's old wallpaper 153 -> 78 ms).

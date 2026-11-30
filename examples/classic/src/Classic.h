@@ -6,6 +6,7 @@
 #include <glim/paint/Context.h>
 #include <glim/toolkit.h>
 #include <glim/toolkit/host/Chrome.h>
+#include <glim/toolkit/host/EditMenu.h>
 #include <glim/toolkit/host/Paint.h>
 
 #include <string>
@@ -15,11 +16,13 @@ namespace glim::classic {
 inline constexpr Vec2 kScreen{1024.0f, 640.0f};
 
 // chrome is the window's: its buttons show while the pointer is over
-// the corner they sit in.
+// the corner they sit in, and Quit closes it. edits reach the focused
+// field from the Edit menu.
 toolkit::Block classicTree(
   toolkit::Scope app,
   Vec2 screen,
-  const toolkit::host::WindowChrome& chrome = {}
+  const toolkit::host::WindowChrome& chrome = {},
+  const toolkit::host::EditCommands& edits = {}
 );
 
 // The window's size as of the last painted frame, kScreen before one.

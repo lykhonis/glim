@@ -1,4 +1,4 @@
-set(_classic_sources src/Classic.cpp src/Desktop.cpp src/Dock.cpp src/Notes.cpp src/Window.cpp src/widgets/Art.cpp)
+set(_classic_sources src/Classic.cpp src/Desktop.cpp src/Dock.cpp src/Menus.cpp src/Notes.cpp src/Window.cpp src/widgets/Art.cpp)
 glim_add_example(classic TITLE "Classic" SOFTWARE SOURCES src/main.cpp ${_classic_sources})
 
 if(GLIM_HOST_TESTS)

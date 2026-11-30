@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "widgets/Anchored.h"
 #include "widgets/Art.h"
 #include "widgets/Look.h"
 #include "widgets/GrabPad.h"
@@ -65,18 +66,12 @@ TransformTag shelfTilt(Vec2 translate, Vec2 anchor, Vec2 scale) {
 }
 
 // The window, mirrored on the shelf (K89): a copy, flipped and
-// squashed onto the shelf's plane in front of the icons, tilted with
-// it, fading toward the near edge, and inert.
+// scaled onto its spot on the shelf's plane, tilted with it, fading
+// toward the near edge, and inert.
 Block windowMirror(const DockView& v) {
-  const Mirror m = mirrorOnto(
-    v.windowSize,
-    v.windowCenterX,
-    shelfPlane(v),
-    0.5f - Shelf{}.stand,
-    0.45f
-  );
+  const Mirror m = mirrorOnto(v.windowSize, v.mirror, shelfPlane(v));
   return column(
-    shelfTilt(m.translate, m.anchor, {1, -m.squash}),
+    shelfTilt(m.translate, m.anchor, {m.scale.x, -m.scale.y}),
     fade({
       .edge = FadeEdge::Bottom,
       .length = 0,
@@ -88,22 +83,37 @@ Block windowMirror(const DockView& v) {
   );
 }
 
-Block icon(const DockView& v, std::size_t i, float top) {
+// Icons stand on the bottom of a row as tall as the tallest, so one
+// mirror of the whole row reflects every icon about the baseline.
+Block icon(const DockView& v, std::size_t i, float tallest) {
   const DockSlot& s = v.layout.slots[i];
   const DockIconView& d = v.icons[i];
-  const float baseline = dockBaseline(v.screen);
   return column(
-    translate(s.x, baseline - s.size - top),
+    translate(s.x, tallest - s.size),
     tap(
-      reflected({
-        .content = art(DockIcon{.art = d.app.art, .size = s.size}),
-        .length = frameOf(v).front - baseline,
-        .alpha = 0.55f,
-      }),
+      art(DockIcon{.art = d.app.art, .size = s.size}),
       [launch = v.launch, i] { launch(i); },
       semantic(d.app.name),
       a11y({.value = d.running ? "running" : ""})
     )
+  );
+}
+
+Block iconRow(const DockView& v, float top) {
+  float tallest = 0;
+  for (const DockSlot& s : v.layout.slots)
+    tallest = std::max(tallest, s.size);
+  Stack icons;
+  for (std::size_t i = 0; i < v.icons.size(); ++i)
+    icons.children.push_back(icon(v, i, tallest));
+  const float baseline = dockBaseline(v.screen);
+  return column(
+    translate(0, baseline - tallest - top),
+    reflected({
+      .content = std::move(icons),
+      .length = frameOf(v).front - baseline,
+      .alpha = 0.55f,
+    })
   );
 }
 
@@ -123,22 +133,108 @@ Block runningLight(const DockView& v, std::size_t i) {
 
 }  // namespace
 
-Block menuBar(float width) {
-  return stack(
-    art(MenuBarPlate{.width = width}),
-    row(
-      center(),
-      gap(20),
-      pad(12, 4),
-      art(GelDot{.size = 12, .color = Look::kGelBlue}),
-      lines("Notes"),
-      lines("File"),
-      lines("Edit"),
-      lines("Format"),
-      lines("Window"),
-      lines("Help")
-    ),
-    column(translate(width - 84, 4), lines("Mon 9:41"))
+namespace {
+
+Block dropMenu(const MenuBarView& v, const Menu& menu) {
+  Column rows;
+  for (std::size_t i = 0; i < menu.items.size(); ++i) {
+    const MenuItem& item = menu.items[i];
+    Block row = art(MenuRow{
+      .label = item.label,
+      .width = Look::kMenuW,
+      .enabled = item.enabled,
+      .lit = item.enabled && v.state.lit == i,
+    });
+    if (item.enabled)
+      row = tap(
+        std::move(row),
+        [run = v.run, command = item.command] { run(command); },
+        semantic("menu/" + menu.title + "/" + item.label),
+        hover([set = v.set, state = v.state, i](std::optional<Vec2> at
+              ) { set(hoverItem(state, i, at.has_value())); })
+      );
+    rows.children.push_back(std::move(row));
+  }
+  const float height =
+    static_cast<float>(menu.items.size()) * Look::kMenuRowH + 8;
+  return column(
+    shadow({.sigma = 8, .offsetY = 4, .color = 0x00000060u}),
+    stack(
+      art(MenuPanel{.width = Look::kMenuW, .height = height}),
+      finish(std::move(rows), translate(0, 4))
+    )
+  );
+}
+
+Block menuTitle(const MenuBarView& v, std::size_t i) {
+  const Menu& menu = v.menus[i];
+  const bool open = v.state.open == i;
+  Block title = tap(
+    art(MenuTitle{.label = menu.title, .open = open}),
+    [set = v.set, state = v.state, i] { set(pressTitle(state, i)); },
+    semantic("menu/" + menu.title),
+    hover([set = v.set, state = v.state, i](std::optional<Vec2> at) {
+      if (at) set(hoverTitle(state, i));
+    })
+  );
+  if (!open) return title;
+  return anchored({.children = {std::move(title), dropMenu(v, menu)}});
+}
+
+}  // namespace
+
+Block menuBar(const MenuBarView& v, Vec2 screen) {
+  // Titles start past the corner the window's buttons show in.
+  Row titles;
+  for (std::size_t i = 0; i < v.menus.size(); ++i)
+    titles.children.push_back(menuTitle(v, i));
+  Stack bar;
+  if (v.state.open)
+    bar.children.push_back(
+      tap(art(Veil{.size = screen}), [set = v.set] { set({}); })
+    );
+  bar.children.push_back(art(MenuBarPlate{.width = v.width}));
+  bar.children.push_back(column(
+    translate(12, (Look::kMenuBarH - 12) / 2),
+    art(GelDot{.size = 12, .color = Look::kGelBlue})
+  ));
+  bar.children.push_back(
+    column(translate(v.width - 84, 4), lines("Mon 9:41"))
+  );
+  bar.children.push_back(
+    column(translate(kButtonsCorner.x, 0), std::move(titles))
+  );
+  return bar;
+}
+
+Block aboutPanel(const AboutView& v, Vec2 screen) {
+  constexpr Vec2 kSize{280.0f, 150.0f};
+  constexpr Vec2 kOk{72.0f, 24.0f};
+  return column(
+    shadow({.sigma = 14, .offsetY = 8, .color = 0x00000070u}),
+    translate((screen.x - kSize.x) / 2, (screen.y - kSize.y) / 3),
+    stack(
+      art(WindowFrame{
+        .width = kSize.x,
+        .height = kSize.y,
+        .title = "About Classic",
+      }),
+      column(
+        gap(4),
+        pad(20, 0),
+        translate(0, Look::kTitleBarH + 18),
+        lines("Classic"),
+        lines("A late-2000s desktop, drawn by Glim.")
+      ),
+      column(
+        translate(kSize.x - 20 - kOk.x, kSize.y - 16 - kOk.y),
+        tap(
+          art(GelPill{.width = kOk.x, .height = kOk.y, .label = "OK"}),
+          v.close,
+          semantic("OK")
+        )
+      )
+    )
   );
 }
 
@@ -218,15 +314,10 @@ Block dockShelf(const DockView& v) {
 Block dock(const DockView& v) {
   const float baseline = dockBaseline(v.screen);
   const float top = baseline - DockMetrics{}.peak - 16;
-  std::vector<Block> icons;
-  for (std::size_t i = 0; i < v.icons.size(); ++i)
-    icons.push_back(icon(v, i, top));
   Stack lights;
   for (std::size_t i = 0; i < v.icons.size(); ++i)
     if (v.icons[i].running)
       lights.children.push_back(runningLight(v, i));
-  Stack iconRow;
-  iconRow.children = std::move(icons);
   return stack(
     dockShelf(v),
     windowMirror(v),
@@ -248,7 +339,7 @@ Block dock(const DockView& v) {
         hover([pointer = v.pointer](std::optional<Vec2> at) {
           pointer = at ? std::optional<float>(at->x) : std::nullopt;
         }),
-        std::move(iconRow)
+        iconRow(v, top)
       )
     )
   );
@@ -259,7 +350,6 @@ Block desktop(const DesktopView& v) {
   DockView d = v.dock;
   d.window = window;
   d.windowSize = kNotesSize;
-  d.windowCenterX = v.windowAt.x + kNotesSize.x / 2;
   return themed(
     inkOnLight(Look::kInk),
     focusRing(Look::kFocusRing),
@@ -271,7 +361,8 @@ Block desktop(const DesktopView& v) {
         std::move(window)
       ),
       dock(d),
-      menuBar(v.screen.x),
+      v.about.open ? aboutPanel(v.about, v.screen) : Block(stack()),
+      menuBar(v.menuBar, v.screen),
       buttonsCorner(v.windowButtons)
     )
   );

@@ -2,6 +2,7 @@
 #include <glim/image/Image.h>
 #include <glim/image/Png.h>
 #include <glim/paint/Context.h>
+#include <glim/paint/FramePacket.h>
 #include <glim/paint/Software.h>
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include "Classic.h"
 #include "Desktop.h"
 #include "Dock.h"
+#include "Menus.h"
 #include "Notes.h"
 #include "Window.h"
 #include "Stage.h"
@@ -61,7 +63,7 @@ glim::shell::ClipboardStatus writeClip(std::string_view text) {
 constexpr host::ClipboardAccess kClip{readClip, writeClip};
 
 // The host loop's routing, headless: a fresh tree per event, the edit
-// menu over it while open, and a pick run after its press.
+// menu over it while open, and picks run after their press.
 struct Desk {
   Store store;
   Screen screen;
@@ -71,24 +73,31 @@ struct Desk {
     return e;
   }();
   std::vector<TextAction> menu;
-  std::optional<TextAction> picked;
   int menuField = -1;
+  host::EditRouter edits{kClip};
+  host::EditCommands commands = edits.commands();
   // What the app asked of the window's own buttons, in order.
   std::vector<bool> buttons;
-  host::WindowChrome chrome{[this](bool visible) {
-    buttons.push_back(visible);
-  }};
+  bool closed = false;
+  host::WindowChrome chrome{
+    [this](bool visible) { buttons.push_back(visible); },
+    [this] { closed = true; },
+  };
 
   std::pair<Block, Box> frame() {
     Block tree = host::withEditMenu(
-      classic::classicTree(rootScope(engine), classic::kScreen, chrome),
+      classic::classicTree(
+        rootScope(engine), classic::kScreen, chrome, commands
+      ),
       screen,
       menu,
-      [this](TextAction a) { picked = a; }
+      [this](TextAction a) { edits.pick(a, menuField); }
     );
     Box box = engine.place(
       tree, {0, classic::kScreen.x, 0, classic::kScreen.y}
     );
+    // As the host notes it each frame.
+    edits.noteFocus(screen, tree, box, engine);
     return {std::move(tree), box};
   }
   Box boxOf(std::string_view name) {
@@ -110,15 +119,8 @@ struct Desk {
   void press(float x, float y) {
     {
       auto [tree, box] = frame();
-      if (screen.pointerDown(tree, box, x, y, 1, engine) && picked) {
-        screen.focus = menuField;
-        screen.drag = -1;
-        auto [fresh, freshBox] = frame();
-        host::runEditAction(
-          screen, fresh, freshBox, *picked, engine, kClip
-        );
-        picked.reset();
-      }
+      if (screen.pointerDown(tree, box, x, y, 1, engine))
+        edits.runPending(screen, [this] { return frame(); }, engine);
     }
     auto [tree, box] = frame();
     screen.pointerUp(tree, box, x, y, engine);
@@ -255,26 +257,183 @@ void testDock() {
   }
 
   // The mirror: the source's bottom edge lands at from of the plane's
-  // depth, its center over its own x, squashed to reach that share of
-  // depth toward the near edge.
+  // depth and its top at to, its width on the spot's, and its anchor
+  // on the plane's center.
   {
     const Plane p{{500, 600}, 72};
-    for (const float from : {0.0f, 0.5f}) {
-      const Mirror mr = mirrorOnto({460, 290}, 520, p, from, 0.4f);
-      assert(near(mr.squash, 0.4f * 72 / 290));
-      const float px = mr.anchor.x * 460, py = mr.anchor.y * 290;
-      assert(near(px + mr.translate.x, p.center.x));
-      assert(near(py + mr.translate.y, p.center.y));
-      // Flipped: y maps to center + (py - y) * squash.
-      const float farEdge = -p.depth / 2;
-      assert(near((py - 290) * mr.squash, farEdge + from * p.depth));
-      assert(near(py * mr.squash, farEdge + (from + 0.4f) * p.depth));
-      assert(near(230 - px + p.center.x, 520));
-    }
+    for (const float from : {0.0f, 0.5f})
+      for (const float width : {460.0f, 230.0f}) {
+        const MirrorSpot spot{520, width, from, from + 0.4f};
+        const Mirror mr = mirrorOnto({460, 290}, spot, p);
+        assert(near(mr.scale.y, 0.4f * 72 / 290));
+        assert(near(mr.scale.x, width / 460));
+        const float px = mr.anchor.x * 460, py = mr.anchor.y * 290;
+        assert(near(px + mr.translate.x, p.center.x));
+        assert(near(py + mr.translate.y, p.center.y));
+        // Flipped: y maps to center + (py - y) * scale.y.
+        const float farEdge = -p.depth / 2;
+        assert(near((py - 290) * mr.scale.y, farEdge + from * p.depth));
+        assert(near(py * mr.scale.y, farEdge + (from + 0.4f) * p.depth)
+        );
+        // x maps to center + (x - px) * scale.x: the box spans the
+        // spot.
+        assert(near(p.center.x - px * mr.scale.x, 520 - width / 2));
+        assert(
+          near(p.center.x + (460 - px) * mr.scale.x, 520 + width / 2)
+        );
+      }
     // From the middle, the bottom edge is the pivot itself.
-    assert(near(mirrorOnto({460, 290}, 520, p, 0.5f, 0.4f).anchor.y, 1)
-    );
+    assert(near(
+      mirrorOnto({460, 290}, {520, 460, 0.5f, 0.9f}, p).anchor.y, 1
+    ));
   }
+}
+
+// The menu bar's rules: a press opens a title's menu and closes it
+// again, moving across titles while open switches menus, the pointer
+// lights the item under it, and items enable by what the app can do.
+void testMenus() {
+  using namespace classic;
+  const MenuState closed;
+  const MenuState file = pressTitle(closed, 1);
+  assert(file.open == 1u && !file.lit);
+  assert(pressTitle(file, 1) == closed);
+  assert(pressTitle(file, 2).open == 2u);
+  assert(hoverTitle(closed, 2) == closed);
+  assert(hoverTitle(file, 2).open == 2u && hoverTitle(file, 1) == file);
+  const MenuState lit = hoverItem(file, 1, true);
+  assert(lit.open == 1u && lit.lit == 1u);
+  assert(hoverItem(lit, 0, false) == lit);
+  assert(!hoverItem(lit, 1, false).lit);
+  assert(hoverItem(closed, 0, true) == closed);
+  assert(!hoverTitle(lit, 3).lit);
+
+  const auto item =
+    [](const std::vector<Menu>& menus, const char* label) {
+      for (const Menu& m : menus)
+        for (const MenuItem& i : m.items)
+          if (i.label == label) return i;
+      std::abort();
+    };
+  const std::vector<Menu> none = menuBarMenus({});
+  assert(none.size() == 6 && none[0].title == "Notes");
+  assert(none[5].title == "Help");
+  assert(item(none, "About Classic").enabled);
+  assert(!item(none, "Quit Classic").enabled);
+  assert(!item(none, "Cut").enabled && !item(none, "Undo").enabled);
+  assert(
+    !item(none, "Minimize").enabled &&
+    !item(none, "Classic Help").enabled
+  );
+  const std::vector<Menu> some = menuBarMenus({
+    .edits = {TextAction::Undo, TextAction::Paste},
+    .quit = true,
+  });
+  assert(item(some, "Undo").enabled && item(some, "Paste").enabled);
+  assert(!item(some, "Redo").enabled && !item(some, "Copy").enabled);
+  assert(item(some, "Quit Classic").enabled);
+  assert(editAction(MenuCommand::SelectAll) == TextAction::SelectAll);
+  assert(!editAction(MenuCommand::Save));
+}
+
+// The menu bar, end to end: Edit reaches the field being edited though
+// the menu took the press, File and Notes act, a press elsewhere closes
+// the open menu, and Quit closes the window.
+void testMenuBar() {
+  Desk d;
+  const auto menus = [&] {
+    return *d.store.state("menus", classic::MenuState{});
+  };
+  d.tapOn("Title");
+  d.type("Groceries");
+  d.tapOn("menu/Edit");
+  assert(menus().open == 2u);
+  d.tapOn("menu/Edit/Select All");
+  assert(!menus().open);
+  d.tapOn("menu/Edit");
+  d.tapOn("menu/Edit/Cut");
+  assert(d.text("notes/title").empty() && clip() == "Groceries");
+  d.tapOn("menu/Edit");
+  d.tapOn("menu/Edit/Undo");
+  assert(d.text("notes/title") == "Groceries");
+  // Moving across the bar while open switches menus; the pointer
+  // lights the item under it.
+  d.tapOn("menu/File");
+  const Box edit = d.boxOf("menu/Edit");
+  assert(d.hover({edit.x + edit.w / 2, edit.y + edit.h / 2}));
+  assert(menus().open == 2u);
+  const Box copy = d.boxOf("menu/Edit/Copy");
+  assert(d.hover({copy.x + copy.w / 2, copy.y + copy.h / 2}));
+  assert(menus().lit == 3u);
+  // A press elsewhere closes the menu and goes no further.
+  d.press(900, 400);
+  assert(!menus().open);
+  // File saves and starts a new note.
+  d.tapOn("menu/File");
+  d.tapOn("menu/File/Save");
+  assert(has(classic::classicDump(d.store), "Saved, 0 words"));
+  d.tapOn("menu/File");
+  d.tapOn("menu/File/New Note");
+  assert(d.text("notes/title").empty());
+  assert(has(classic::classicDump(d.store), "New note"));
+  // Disabled items take no press: Window's are not offered.
+  d.tapOn("menu/Window");
+  {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      assert(n.id.rfind("menu/Window/", 0) != 0);
+  }
+  d.press(900, 400);
+  // About shows its panel until OK.
+  d.tapOn("menu/Notes");
+  d.tapOn("menu/Notes/About Classic");
+  assert(has(classic::classicDump(d.store), "About Classic"));
+  d.tapOn("OK");
+  assert(!has(classic::classicDump(d.store), "About Classic"));
+  d.tapOn("menu/Notes");
+  d.tapOn("menu/Notes/Quit Classic");
+  assert(d.closed);
+}
+
+// A window's mirror stays on the shelf's glass wherever the window
+// is, follows it across, and lies farther back and smaller the higher
+// the window stands.
+void testWindowMirror() {
+  using namespace classic;
+  const Vec2 screen = kScreen;
+  const DockLayout layout =
+    dockLayout(dockApps().size(), screen.x / 2, std::nullopt, {});
+  const Shelf s;
+  const ShelfFrame f = shelfFrame(s, screen.y);
+  const auto spot = [&](Vec2 at) {
+    return windowMirrorSpot(at, kNotesSize, screen, layout, s, f);
+  };
+  const float right = layout.left + layout.width;
+  for (const float x : {-380.0f, 0.0f, 282.0f, 600.0f, 944.0f})
+    for (const float y : {22.0f, 200.0f, 400.0f, 618.0f}) {
+      const MirrorSpot m = spot({x, y});
+      assert(m.centerX - m.width / 2 >= layout.left - 1e-3f);
+      assert(m.centerX + m.width / 2 <= right + 1e-3f);
+      assert(m.from >= 0 && m.from < m.to && m.to <= 1);
+    }
+  // Centered on screen, centered on the shelf; to the right, to the
+  // right.
+  const float home = (screen.x - kNotesSize.x) / 2;
+  assert(near(spot({home, 100}).centerX, layout.left + layout.width / 2)
+  );
+  assert(
+    spot({home + 120, 100}).centerX > spot({home, 100}).centerX + 20
+  );
+  assert(
+    spot({home - 120, 100}).centerX < spot({home, 100}).centerX - 20
+  );
+  // Lower: nearer the front and larger. At the shelf, it lies where
+  // the icons stand.
+  const MirrorSpot high = spot({home, 22}), low = spot({home, 300});
+  assert(low.from > high.from && low.width > high.width);
+  assert(low.to - low.from > high.to - high.from);
+  const MirrorSpot down = spot({home, f.front - kNotesSize.y});
+  assert(near(down.from, 0.5f - s.stand));
 }
 
 // The shelf lies with its near edge widest and on the screen's bottom;
@@ -646,6 +805,25 @@ void testLiveSize() {
   assert(near(classic::dockBaseline({1280, 900}), f.baseline));
 }
 
+// Hover repaints the whole desktop each frame, so its cost is the
+// scene's: the icons' mirrors are one copy of the row, one isolate, not
+// one per icon.
+void testMirrorCost() {
+  Store store;
+  classic::stageGolden(store);
+  glim::paint::Context ctx;
+  ctx.setSize(classic::kScreen);
+  ctx.beginFrame();
+  host::LayerFeed feed;
+  classic::paintClassicScene(ctx, feed, store);
+  ctx.finish();
+  const glim::paint::Stats stats =
+    glim::paint::encode(ctx.scene()).stats;
+  std::cout << "classic isolates " << stats.isolateCount
+            << " instances " << stats.instances << "\n";
+  assert(stats.isolateCount <= 5);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -674,6 +852,7 @@ int main(int argc, char** argv) {
   }
   testDock();
   testShelf();
+  testWindowMirror();
   testWindow();
   testNotes();
   testShelfHit();
@@ -681,9 +860,12 @@ int main(int argc, char** argv) {
   testDockInput();
   testDockHover();
   testWindowButtons();
+  testMenus();
+  testMenuBar();
   testCaret();
   testWindowDrag();
   testLiveSize();
+  testMirrorCost();
   // Determinism: the scene renders identically twice.
   {
     Store a, b;
