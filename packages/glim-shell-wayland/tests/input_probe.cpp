@@ -1,18 +1,22 @@
 // The Wayland text e2e's input (tools/wayland-text-e2e.sh): one virtual
-// pointer and an input method, driven by commands on stdin. It prints each
-// input method state the compositor applies.
+// pointer, a virtual keyboard and an input method, driven by commands on
+// stdin. It prints each input method state the compositor applies.
 //
-//   click <x> <y> <left|right>   on an output of kExtentW x kExtentH
+//   click <x> <y> <left|right|middle>   on an output of kExtentW x kExtentH
+//   keyboard         attach a keyboard that stays (wtype's leave with it)
 //   preedit <text>   compose <text>, caret at its end
 //   commit <text>    commit <text>
 //   delete <b> <a>   delete <b> bytes before and <a> after the caret
 //
 //   ime state active=1 purpose=0 hint=0 cursor=3 anchor=3 surrounding=abc
 #include <poll.h>
+#include <sys/mman.h>
 #include <unistd.h>
 #include <wayland-client.h>
+#include <xkbcommon/xkbcommon.h>
 
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -21,6 +25,7 @@
 #include <linux/input-event-codes.h>
 
 #include "input-method-unstable-v2-client-protocol.h"
+#include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 
 namespace {
@@ -44,6 +49,8 @@ struct Probe {
   zwp_input_method_v2* method = nullptr;
   zwlr_virtual_pointer_manager_v1* pointers = nullptr;
   zwlr_virtual_pointer_v1* pointer = nullptr;
+  zwp_virtual_keyboard_manager_v1* keyboards = nullptr;
+  zwp_virtual_keyboard_v1* keyboard = nullptr;
   std::uint32_t time = 0;
   State pending;
   std::uint32_t serial = 0;
@@ -106,7 +113,35 @@ void global(
     gProbe.pointers = static_cast<zwlr_virtual_pointer_manager_v1*>(
       wl_registry_bind(registry, name, &zwlr_virtual_pointer_manager_v1_interface, 1)
     );
+  } else if (std::strcmp(interface, zwp_virtual_keyboard_manager_v1_interface.name) == 0) {
+    gProbe.keyboards = static_cast<zwp_virtual_keyboard_manager_v1*>(
+      wl_registry_bind(registry, name, &zwp_virtual_keyboard_manager_v1_interface, 1)
+    );
   }
+}
+
+// A keyboard with the default (us) keymap; it types nothing.
+bool attachKeyboard() {
+  xkb_context* context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+  xkb_keymap* keymap =
+    context ? xkb_keymap_new_from_names(context, nullptr, XKB_KEYMAP_COMPILE_NO_FLAGS) : nullptr;
+  char* text = keymap ? xkb_keymap_get_as_string(keymap, XKB_KEYMAP_FORMAT_TEXT_V1) : nullptr;
+  const int fd = text ? memfd_create("glim-probe-keymap", MFD_CLOEXEC) : -1;
+  const std::size_t size = text ? std::strlen(text) + 1 : 0;
+  const bool written = fd >= 0 && write(fd, text, size) == static_cast<ssize_t>(size);
+  if (written) {
+    gProbe.keyboard =
+      zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(gProbe.keyboards, gProbe.seat);
+    zwp_virtual_keyboard_v1_keymap(
+      gProbe.keyboard, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1, fd, static_cast<std::uint32_t>(size)
+    );
+  }
+  if (fd >= 0) close(fd);
+  std::free(text);
+  if (keymap) xkb_keymap_unref(keymap);
+  if (context) xkb_context_unref(context);
+  if (!written) std::cerr << "input probe: no keymap for the keyboard" << std::endl;
+  return written;
 }
 
 void click(std::uint32_t x, std::uint32_t y, std::uint32_t button) {
@@ -139,13 +174,18 @@ bool run(const std::string& line) {
     std::uint32_t y = 0;
     std::string button;
     std::istringstream(rest) >> x >> y >> button;
-    if (button != "left" && button != "right") {
+    const std::uint32_t code = button == "left"     ? BTN_LEFT
+                               : button == "right"  ? BTN_RIGHT
+                               : button == "middle" ? BTN_MIDDLE
+                                                    : 0;
+    if (code == 0) {
       std::cerr << "input probe: unknown button " << line << std::endl;
       return false;
     }
-    click(x, y, button == "left" ? BTN_LEFT : BTN_RIGHT);
+    click(x, y, code);
     return true;
   }
+  if (verb == "keyboard") return attachKeyboard();
   if (verb == "preedit") {
     const auto end = static_cast<std::int32_t>(rest.size());
     zwp_input_method_v2_set_preedit_string(m, rest.c_str(), end, end);
@@ -175,9 +215,10 @@ int main() {
   wl_registry* registry = wl_display_get_registry(display);
   wl_registry_add_listener(registry, &kRegistryListener, nullptr);
   wl_display_roundtrip(display);
-  if (!gProbe.seat || !gProbe.manager || !gProbe.pointers) {
-    std::cerr << "input probe: the compositor offers no input-method-v2 or virtual pointer"
-              << std::endl;
+  if (!gProbe.seat || !gProbe.manager || !gProbe.pointers || !gProbe.keyboards) {
+    std::cerr
+      << "input probe: the compositor offers no input-method-v2, virtual pointer or keyboard"
+      << std::endl;
     return 1;
   }
   gProbe.pointer =

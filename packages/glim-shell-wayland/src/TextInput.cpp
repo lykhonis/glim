@@ -1,9 +1,14 @@
+#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
+#include <glim/shell/RunLoop.h>
+#include <glim/shell/TextKeys.h>
 #include <glim/shell/Window.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Display.h"
 
@@ -23,6 +28,8 @@ struct Ime {
   TextInputState state;
   TextInputCallback callback;
   ImeUpdate pending;
+  // Where a middle press waits for the field it focused.
+  std::optional<Vec2> primaryPaste;
   bool entered = false;
   bool enabled = false;
 #ifdef GLIM_HAS_TEXT_INPUT_V3
@@ -31,6 +38,32 @@ struct Ime {
 };
 
 thread_local Ime gIme;
+
+void apply(const std::vector<TextInputChange>& changes) {
+  if (!gIme.callback) return;
+  for (const TextInputChange& c : changes) gIme.callback(c);
+}
+
+bool contains(const Rect& r, Vec2 p) {
+  return p.x >= r.origin.x && p.y >= r.origin.y && p.x < r.origin.x + r.size.x &&
+         p.y < r.origin.y + r.size.y;
+}
+
+// The toolkit publishes the field a press focused at its next paint, so the
+// paste waits for that state and runs after the paint.
+void settlePrimaryPaste() {
+  const std::optional<Vec2> at = std::exchange(gIme.primaryPaste, std::nullopt);
+  if (!at || !gIme.state.active || !contains(gIme.state.field, *at)) return;
+  RunLoop().scheduleTask([](RunLoop::TaskContext&) {
+    if (gIme.state.active) apply(pasteText(detail::readPrimarySelection()));
+  });
+}
+
+// A new selection in the field becomes the seat's primary selection.
+void offerPrimary(const TextInputState& before, const TextInputState& after) {
+  const std::optional<std::string> text = selectionToCopy(after);
+  if (text && text != selectionToCopy(before)) detail::writePrimarySelection(*text);
+}
 
 #ifdef GLIM_HAS_TEXT_INPUT_V3
 // text-input-v3 caps surrounding text at 4000 bytes; a longer value
@@ -102,8 +135,8 @@ void deleteSurrounding(void*, zwp_text_input_v3*, uint32_t before, uint32_t afte
 
 void done(void*, zwp_text_input_v3*, uint32_t) {
   ImeUpdate update = std::exchange(gIme.pending, {});
-  if (!gIme.state.active || !gIme.callback) return;
-  for (const TextInputChange& c : imeUpdate(gIme.state, std::move(update))) gIme.callback(c);
+  if (!gIme.state.active) return;
+  apply(imeUpdate(gIme.state, std::move(update)));
 }
 
 const zwp_text_input_v3_listener kListener = [] {
@@ -136,12 +169,24 @@ void textInputDisconnect() {
   gIme = {};
 }
 
+bool textKeyDown(const TextKeyChord& chord) {
+  if (!gIme.state.active) return false;
+  const std::optional<TextKeyCommand> command = textKeyCommand(chord);
+  if (!command) return false;
+  apply(textKeyEdits(gIme.state, *command));
+  return true;
+}
+
+void pastePrimaryAt(float x, float y) { gIme.primaryPaste = Vec2{x, y}; }
+
 }  // namespace detail
 
 void Window::setTextInput(TextInputState state) {
   const bool same = sameTextInput(state, gIme.state);
-  gIme.state = std::move(state);
+  TextInputState before = std::exchange(gIme.state, std::move(state));
+  settlePrimaryPaste();
   if (same) return;
+  offerPrimary(before, gIme.state);
 #ifdef GLIM_HAS_TEXT_INPUT_V3
   sendState();
 #endif

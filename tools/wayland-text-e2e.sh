@@ -2,7 +2,8 @@
 # Text input and clipboard on Wayland (N8.9). Runs the text example under a
 # headless sway; glim-wayland-input-probe clicks with a virtual pointer and
 # types as the input method through text-input-v3. The clipboard round-trips
-# through Glim's edit menu.
+# through Glim's edit menu and PC key chords (wtype); the primary selection
+# through selections and a middle click.
 #
 #   tools/wayland-text-e2e.sh
 #
@@ -47,6 +48,28 @@ until_log() {
     sleep 0.2
   done
   fail "never $3"
+}
+# until_last <file> <prefix> <line> <what>: the latest line starting with
+# prefix becomes line, up to 20 s.
+until_last() {
+  for _ in $(seq 100); do
+    [ "$(grep -- "^$2" "$tmp/$1.log" 2>/dev/null | tail -1)" = "$3" ] && return
+    sleep 0.2
+  done
+  fail "never $4; last: $(grep -- "^$2" "$tmp/$1.log" 2>/dev/null | tail -1)"
+}
+field() { until_last app 'text value' "text value $1" "$2"; }
+# The field's text and selection as the input method sees them (bytes).
+selection() {
+  until_last ime 'ime state' "ime state active=1 purpose=0 hint=0 cursor=$1 anchor=$2 surrounding=$3" "$4"
+}
+# until_paste <expected> <what> [--primary]: another client reads expected.
+until_paste() {
+  for _ in $(seq 50); do
+    [ "$(wl-paste -n ${3:-} 2>/dev/null)" = "$1" ] && return
+    sleep 0.2
+  done
+  fail "never $2; another client read '$(wl-paste -n ${3:-} 2>&1)'"
 }
 
 cat > "$tmp/sway.conf" <<'EOF'
@@ -122,5 +145,53 @@ click 60 16 right
 sleep 0.5
 click 78 30 left
 until_log app 'text value outside' "pasted from another client"
+selection 7 7 outside "placed the caret after the paste"
 
-echo "wayland text: composed 日本, deleted to 日, cut to and pasted from other clients"
+# wtype's keyboard left with it. A keyboard that stays keeps the seat's
+# keyboard while each wtype attaches its own; the app takes the new one.
+echo keyboard >&3
+sleep 0.5
+
+# Key chords (xkb keymap and modifiers): select all reaches other clients
+# as the primary selection; copy as the clipboard.
+wl-copy before
+wtype -M ctrl a -m ctrl
+selection 7 0 outside "selected all with Ctrl+A"
+until_paste outside "offered the selection as the primary selection" --primary
+wtype -M ctrl c -m ctrl
+until_paste outside "copied with Ctrl+C"
+
+# Line and word moves; Shift extends; cut, paste, undo and redo.
+wtype -k Home
+selection 0 0 outside "moved to the line start with Home"
+wtype -M shift -k End -m shift
+selection 7 0 outside "selected to the line end with Shift+End"
+wl-copy before
+wtype -M ctrl x -m ctrl
+field '' "cut with Ctrl+X"
+until_paste outside "cut to the clipboard with Ctrl+X"
+wtype -M ctrl v -m ctrl
+field outside "pasted with Ctrl+V"
+wtype -M ctrl z -m ctrl
+field '' "undid the paste with Ctrl+Z"
+wtype -M ctrl -M shift z -m shift -m ctrl
+field outside "redid the paste with Ctrl+Shift+Z"
+wtype -k Left
+selection 6 6 outside "moved left with Left"
+wtype -M ctrl -k Left -m ctrl
+selection 0 0 outside "moved a word left with Ctrl+Left"
+
+# Middle click: the caret goes to the click (past the text's end), and
+# another client's primary selection is inserted there.
+printf zz | wl-copy --primary
+sleep 0.5
+click 300 16 middle
+field outsidezz "pasted the primary selection at a middle click"
+
+# Closing the window ends the app normally.
+SWAYSOCK=$(ls "$tmp"/sway-ipc.*.sock | head -1) swaymsg kill > /dev/null
+for _ in $(seq 50); do kill -0 "$app_pid" 2>/dev/null || break; sleep 0.2; done
+kill -0 "$app_pid" 2>/dev/null && fail "the app did not exit when its window closed"
+wait "$app_pid" || fail "the app exited with $? when its window closed"
+
+echo "wayland text: composed 日本, deleted to 日, cut to and pasted from other clients; key chords select, move, cut, copy, paste, undo and redo; primary selection offered and pasted by middle click"

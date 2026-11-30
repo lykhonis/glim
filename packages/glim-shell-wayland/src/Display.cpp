@@ -4,7 +4,6 @@
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/Window.h>
 
-#include "WindowRegistry.h"
 #include "viewporter-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 #ifdef GLIM_HAS_FRACTIONAL_SCALE
@@ -13,9 +12,11 @@
 #ifdef GLIM_HAS_TEXT_INPUT_V3
 #include "text-input-unstable-v3-client-protocol.h"
 #endif
+#ifdef GLIM_HAS_PRIMARY_SELECTION
+#include "primary-selection-unstable-v1-client-protocol.h"
+#endif
 
 #include <linux/input-event-codes.h>
-#include <unistd.h>
 #include <wayland-client.h>
 
 #include <cstring>
@@ -29,27 +30,6 @@ thread_local std::unordered_map<wl_surface*, Window*> gSurfaces;
 thread_local Window* gPointerFocus = nullptr;
 thread_local double gPointerX = 0;
 thread_local double gPointerY = 0;
-
-Key mapKey(uint32_t code) {
-  switch (code) {
-    case KEY_ENTER:
-      return Key::Enter;
-    case KEY_ESC:
-      return Key::Escape;
-    case KEY_BACKSPACE:
-      return Key::Back;
-    case KEY_UP:
-      return Key::DpadUp;
-    case KEY_DOWN:
-      return Key::DpadDown;
-    case KEY_LEFT:
-      return Key::DpadLeft;
-    case KEY_RIGHT:
-      return Key::DpadRight;
-    default:
-      return Key::Unknown;
-  }
-}
 
 PointerButton mapButton(uint32_t btn) {
   switch (btn) {
@@ -119,9 +99,15 @@ void pointerButton(void*, wl_pointer*, uint32_t serial, uint32_t, uint32_t butto
   if (!gPointerFocus) {
     return;
   }
-  Event e(state == WL_POINTER_BUTTON_STATE_PRESSED ? EventType::PointerDown : EventType::PointerUp);
+  const bool pressed = state == WL_POINTER_BUTTON_STATE_PRESSED;
+  Event e(pressed ? EventType::PointerDown : EventType::PointerUp);
+  e.setPoint(gPointerX, gPointerY);
   e.setButton(mapButton(button));
+  e.setShift(shiftHeld());
   gPointerFocus->dispatch(e);
+  if (pressed && button == BTN_MIDDLE) {
+    pastePrimaryAt(gPointerX, gPointerY);
+  }
 }
 // Axis in compositor units (10/tick); step scales one tick to a 40px nudge.
 // Positive vertical is scroll-down; flip here per-compositor, not in the toolkit.
@@ -161,51 +147,12 @@ const wl_pointer_listener kPointerListener = [] {
   return l;
 }();
 
-void keyboardKeymap(void*, wl_keyboard*, uint32_t, int32_t fd, uint32_t) {
-  if (fd >= 0) {
-    close(fd);
-  }
-}
-void keyboardEnter(void*, wl_keyboard*, uint32_t serial, wl_surface*, wl_array*) {
-  gWl.inputSerial = serial;
-}
-void keyboardLeave(void*, wl_keyboard*, uint32_t, wl_surface*) {}
-void keyboardKey(void*, wl_keyboard*, uint32_t serial, uint32_t, uint32_t key, uint32_t state) {
-  gWl.inputSerial = serial;
-  Window* target = gPointerFocus;
-  if (!target && !shownWindows().empty()) {
-    target = shownWindows().front();
-  }
-  if (!target) {
-    return;
-  }
-  Event e(state == WL_KEYBOARD_KEY_STATE_PRESSED ? EventType::KeyDown : EventType::KeyUp);
-  e.setKey(mapKey(key));
-  target->dispatch(e);
-}
-void keyboardModifiers(void*, wl_keyboard*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {}
-void keyboardRepeatInfo(void*, wl_keyboard*, int32_t, int32_t) {}
-
-const wl_keyboard_listener kKeyboardListener = [] {
-  wl_keyboard_listener l{};
-  l.keymap = keyboardKeymap;
-  l.enter = keyboardEnter;
-  l.leave = keyboardLeave;
-  l.key = keyboardKey;
-  l.modifiers = keyboardModifiers;
-  l.repeat_info = keyboardRepeatInfo;
-  return l;
-}();
-
 void seatCapabilities(void*, wl_seat* seat, uint32_t caps) {
   if ((caps & WL_SEAT_CAPABILITY_POINTER) && !gWl.pointer) {
     gWl.pointer = wl_seat_get_pointer(seat);
     wl_pointer_add_listener(gWl.pointer, &kPointerListener, nullptr);
   }
-  if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !gWl.keyboard) {
-    gWl.keyboard = wl_seat_get_keyboard(seat);
-    wl_keyboard_add_listener(gWl.keyboard, &kKeyboardListener, nullptr);
-  }
+  keyboardCapability(seat, (caps & WL_SEAT_CAPABILITY_KEYBOARD) != 0);
 }
 void seatName(void*, wl_seat*, const char*) {}
 
@@ -257,6 +204,12 @@ void registryGlobal(
       wl_registry_bind(registry, name, &zwp_text_input_manager_v3_interface, 1)
     );
 #endif
+#ifdef GLIM_HAS_PRIMARY_SELECTION
+  } else if (std::strcmp(interface, zwp_primary_selection_device_manager_v1_interface.name) == 0) {
+    gWl.primarySelections = static_cast<zwp_primary_selection_device_manager_v1*>(
+      wl_registry_bind(registry, name, &zwp_primary_selection_device_manager_v1_interface, 1)
+    );
+#endif
   }
 }
 void registryRemove(void*, wl_registry*, uint32_t) {}
@@ -293,11 +246,18 @@ void waylandDisconnect() {
     gWl = {};
     return;
   }
+  keyboardDisconnect();
   textInputDisconnect();
   clipboardDisconnect();
+  primarySelectionDisconnect();
   if (gWl.dataDevices) {
     wl_data_device_manager_destroy(gWl.dataDevices);
   }
+#ifdef GLIM_HAS_PRIMARY_SELECTION
+  if (gWl.primarySelections) {
+    zwp_primary_selection_device_manager_v1_destroy(gWl.primarySelections);
+  }
+#endif
 #ifdef GLIM_HAS_TEXT_INPUT_V3
   if (gWl.textInputs) {
     zwp_text_input_manager_v3_destroy(gWl.textInputs);
@@ -313,9 +273,6 @@ void waylandDisconnect() {
   }
   if (gWl.pointer) {
     wl_pointer_destroy(gWl.pointer);
-  }
-  if (gWl.keyboard) {
-    wl_keyboard_destroy(gWl.keyboard);
   }
   if (gWl.seat) {
     wl_seat_destroy(gWl.seat);
