@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Dock.h"
+#include "widgets/Photo.h"
 #include "glim/toolkit.h"
 
 namespace glim::classic {
@@ -20,6 +21,9 @@ struct NotesView {
   toolkit::State<toolkit::TextEdit> password;
   std::string status;
   toolkit::Action save;
+  // The title bar's grab point, and what a drag from it does.
+  toolkit::State<Vec2> grab;
+  std::function<void(Vec2 travel)> drag;
 };
 
 struct DockIconView {
@@ -41,16 +45,17 @@ struct DockView {
 
 struct DesktopView {
   Vec2 screen;
+  Photo wallpaper;
   NotesView notes;
+  Vec2 windowAt;
   DockView dock;
 };
 
 inline constexpr Vec2 kNotesSize{460.0f, 290.0f};
-inline constexpr float kNotesTop = 72.0f;
 
 toolkit::Block menuBar(float width);
 toolkit::Block notesWindow(const NotesView& v);
-// Where the shelf's middle line sits: icons stand on it.
+// The line the icons stand on, near the shelf's back.
 float dockBaseline(Vec2 screen);
 // The glass floor alone, laid down in place.
 toolkit::Block dockShelf(const DockView& v);

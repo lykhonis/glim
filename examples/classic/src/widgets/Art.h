@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Dock.h"
+#include "Photo.h"
 #include "glim/toolkit.h"
 
 namespace glim::classic {
@@ -18,11 +19,12 @@ using toolkit::Constraints;
 using toolkit::Engine;
 using toolkit::Rec;
 
-// A deep night sky with soft aurora light and a few stars; fills what
-// it is given.
+// The desktop picture, scaled to cover what it is given and centered;
+// a night-blue wash where the photo is not loaded.
 struct Wallpaper {
   static constexpr const char* kKind = "Wallpaper";
   const char* kind() const { return kKind; }
+  Photo photo;
   Box place(Constraints c, const Engine&) const;
   void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
   void paint(const Box& box, AnySink& sink, const Engine&) const;

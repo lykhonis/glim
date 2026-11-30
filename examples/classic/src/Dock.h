@@ -73,6 +73,32 @@ DockLayout dockLayout(
 // The icon whose column (icon plus half a gap each side) holds x.
 std::optional<std::size_t> slotAt(const DockLayout& layout, float x);
 
+// The glass shelf as drawn: depth px from far to near edge, laid down
+// by tilt degrees about its middle line and seen from perspective px,
+// so its near edge is the widest. Icons stand stand of its depth
+// behind the middle.
+struct Shelf {
+  float depth = 96.0f;
+  float tilt = 64.0f;
+  float perspective = 420.0f;
+  float stand = 0.25f;
+};
+
+// Where a point localY px from the middle line (negative toward the far
+// edge) lands on screen, relative to the middle line.
+float shelfY(const Shelf& s, float localY);
+
+// The shelf on a screen of the given height, in screen y: its middle
+// line, the line the icons stand on, and its front edge, which is the
+// screen's bottom.
+struct ShelfFrame {
+  float middle = 0.0f;
+  float baseline = 0.0f;
+  float front = 0.0f;
+};
+
+ShelfFrame shelfFrame(const Shelf& s, float screenHeight);
+
 // A tilted plane: depth px from far to near edge, about its center.
 struct Plane {
   Vec2 center;

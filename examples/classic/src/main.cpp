@@ -32,10 +32,12 @@ int main(int argc, char** argv) {
     t.build = [&t](const Engine& e) {
       return glim::classic::classicTree(rootScope(e), {t.w, t.h});
     };
+    t.prepare = glim::classic::prepareClassic;
     return host::runE2e(t, flags);
   }
-  // The tree fills the window; the last frame's size lays it out.
-  static glim::Vec2 screen = glim::classic::kScreen;
+  // The host builds before it paints; prepare records each frame's
+  // size, and a change repaints, so the desktop lays out for the
+  // window it is in.
   return host::run(
     {
       .title = "Classic",
@@ -44,11 +46,13 @@ int main(int argc, char** argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare =
-        [](glim::paint::Context& ctx, Store&) { screen = ctx.size(); },
+      .prepare = glim::classic::prepareClassic,
     },
     [](const Engine& e) {
-      return glim::classic::classicTree(rootScope(e), screen);
+      const Scope app = rootScope(e);
+      return glim::classic::classicTree(
+        app, glim::classic::screenSize(app)
+      );
     }
   );
 }

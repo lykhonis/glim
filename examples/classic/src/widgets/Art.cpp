@@ -116,16 +116,6 @@ void centeredText(
   );
 }
 
-// Deterministic sprinkle: the same stars every frame.
-std::uint32_t nextRandom(std::uint32_t& seed) {
-  seed = seed * 1664525u + 1013904223u;
-  return seed >> 8;
-}
-
-float unit(std::uint32_t& seed) {
-  return static_cast<float>(nextRandom(seed) % 10000u) / 10000.0f;
-}
-
 void radialAt(AnySink& sink, Vec2 c, Vec2 radius, std::uint32_t color) {
   sink.fillRadial(
     {c.x - radius.x, c.y - radius.y, 2 * radius.x, 2 * radius.y},
@@ -133,26 +123,6 @@ void radialAt(AnySink& sink, Vec2 c, Vec2 radius, std::uint32_t color) {
     color,
     clear(color)
   );
-}
-
-// A band of light across the sky, clear at both long edges and
-// running past the screen at its ends, so it has no edge anywhere.
-void band(
-  AnySink& sink,
-  const Box& sky,
-  float y,
-  float thickness,
-  float degrees,
-  std::uint32_t color
-) {
-  const Vec2 c{sky.x + sky.w / 2, y};
-  turned(sink, c, degrees);
-  const float x = sky.x - sky.w * 0.5f, w = sky.w * 2;
-  sink.fillGradient(
-    {x, y - thickness, w, thickness}, 0, clear(color), color
-  );
-  sink.fillGradient({x, y, w, thickness}, 0, color, clear(color));
-  sink.pop();
 }
 
 void paintFiles(AnySink& sink, const Box& b) {
@@ -381,41 +351,19 @@ Box Wallpaper::place(Constraints c, const Engine&) const {
 void Wallpaper::paint(const Box& box, AnySink& sink, const Engine&)
   const {
   sink.fillGradient(box, 0, 0x070b24ffu, 0x1b0a2effu);
-  const float w = box.w, h = box.h;
-  sink.pushBlend(BlendMode::Plus);
-  // Wide washes whose boxes run past the screen, so no edge shows.
-  radialAt(
-    sink,
-    {box.x + w * 0.2f, box.y + h * 0.45f},
-    {w * 1.1f, w * 1.1f},
-    0x9c34c060u
+  if (photo.id == 0 || photo.width <= 0 || photo.height <= 0) return;
+  const float scale = std::max(
+    box.w / static_cast<float>(photo.width),
+    box.h / static_cast<float>(photo.height)
   );
-  radialAt(
-    sink,
-    {box.x + w * 0.85f, box.y + h * 0.15f},
-    {w * 1.0f, w * 1.0f},
-    0x2b62e058u
+  const float w = static_cast<float>(photo.width) * scale;
+  const float h = static_cast<float>(photo.height) * scale;
+  sink.pushClip(box);
+  sink.image(
+    {box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h},
+    photo.id,
+    false
   );
-  radialAt(
-    sink,
-    {box.x + w * 0.5f, box.y + h * 1.1f},
-    {w * 0.9f, w * 0.9f},
-    0x8a3ad070u
-  );
-  // The aurora: crossing bands of soft light sweeping up the sky.
-  band(sink, box, box.y + h * 0.5f, h * 0.16f, -14.0f, 0xd77cff50u);
-  band(sink, box, box.y + h * 0.56f, h * 0.05f, -17.0f, 0xffc8ff60u);
-  band(sink, box, box.y + h * 0.44f, h * 0.1f, -8.0f, 0x6fd2ff40u);
-  band(sink, box, box.y + h * 0.66f, h * 0.22f, -21.0f, 0x7a4cff38u);
-  band(sink, box, box.y + h * 0.36f, h * 0.03f, -11.0f, 0xbfe9ff50u);
-  std::uint32_t seed = 7u;
-  for (int i = 0; i < 90; ++i) {
-    const float x = box.x + unit(seed) * w;
-    const float y = box.y + unit(seed) * h * 0.85f;
-    const float s = unit(seed) < 0.15f ? 2.0f : 1.0f;
-    const auto a = static_cast<std::uint32_t>(60 + unit(seed) * 160);
-    sink.fillRounded({x, y, s, s}, 1, 0xffffff00u | a);
-  }
   sink.pop();
 }
 

@@ -21,6 +21,7 @@
 #include "Desktop.h"
 #include "Dock.h"
 #include "Notes.h"
+#include "Window.h"
 #include "Stage.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/EditMenu.h"
@@ -266,6 +267,66 @@ void testDock() {
   }
 }
 
+// The shelf lies with its near edge widest and on the screen's bottom;
+// shelfY matches the toolkit's own transform for every depth.
+void testShelf() {
+  using namespace classic;
+  const Shelf s;
+  const Box box{0, 0, 200, s.depth};
+  const glim::Mat4 m = transformMatrix(
+    transform({.tilt = {s.tilt, 0}, .perspective = s.perspective}), box
+  );
+  const auto screen = [&](Vec2 p) {
+    const glim::Vec3 q = glim::projectPlane(m, p);
+    return Vec2{q.x / q.z, q.y / q.z};
+  };
+  for (const float local :
+       {-s.depth / 2, -s.depth / 4, 0.0f, s.depth / 2})
+    assert(
+      std::fabs(
+        screen({100, s.depth / 2 + local}).y - s.depth / 2 -
+        shelfY(s, local)
+      ) < 1e-3f
+    );
+  // Near edge wider than the far edge.
+  const float nearW = screen({200, s.depth}).x - screen({0, s.depth}).x;
+  const float farW = screen({200, 0}).x - screen({0, 0}).x;
+  assert(nearW > farW + 20);
+  // On any screen the front edge is the bottom; icons stand behind the
+  // middle, above the front.
+  for (const float h : {480.0f, 640.0f, 1117.0f}) {
+    const ShelfFrame f = shelfFrame(s, h);
+    assert(near(f.front, h));
+    assert(f.baseline < f.middle && f.middle < f.front);
+    assert(near(f.baseline, f.middle + shelfY(s, -s.depth * s.stand)));
+  }
+}
+
+// The window drags by the pointer's travel and its title bar stays
+// reachable: below the menu bar, above the bottom, partly on screen.
+void testWindow() {
+  using namespace classic;
+  const WindowBounds b{
+    .screen = {1024, 640},
+    .size = {460, 290},
+    .top = 22,
+    .grip = 22,
+  };
+  const Vec2 home = windowHome(b);
+  assert(near(home.x, (1024 - 460) / 2.0f) && home.y > b.top);
+  assert(clampWindow(home, b).x == home.x);
+  const Vec2 moved = dragWindow(home, {30, -12}, b);
+  assert(near(moved.x, home.x + 30) && near(moved.y, home.y - 12));
+  const Vec2 high = dragWindow(home, {0, -1000}, b);
+  assert(near(high.y, b.top));
+  const Vec2 low = dragWindow(home, {0, 1000}, b);
+  assert(near(low.y, 640 - b.grip));
+  const Vec2 left = dragWindow(home, {-2000, 0}, b);
+  assert(near(left.x, b.keep - 460));
+  const Vec2 right = dragWindow(home, {2000, 0}, b);
+  assert(near(right.x, 1024 - b.keep));
+}
+
 void testNotes() {
   using namespace classic;
   assert(wordCount("") == 0 && wordCount("  ") == 0);
@@ -335,7 +396,7 @@ void testShelfHit() {
         d.engine
       );
       const bool onShelf = at.node && at.box.w == v.layout.width &&
-                           at.box.h == classic::Look::kShelfDepth;
+                           at.box.h == classic::Shelf{}.depth;
       covered += a > 0;
       agree += onShelf == (a > 0);
       ++total;
@@ -451,6 +512,75 @@ void testDockInput() {
   assert(has(d.a11y(), "Music * value=running"));
 }
 
+// The caret paints on the focused field, wherever the window sits.
+void testCaret() {
+  Desk d;
+  d.tapOn("Body");
+  d.type("milk");
+  auto [tree, box] = d.frame();
+  const Box field = d.boxOf("Body");
+  OpsRecorder rec;
+  paintCaret(tree, box, d.screen.focus, rec, d.engine);
+  assert(rec.ops.size() == 1);
+  const Box caret = rec.ops[0].box;
+  assert(caret.x >= field.x && caret.x + caret.w <= field.x + field.w);
+  assert(caret.y >= field.y && caret.y + caret.h <= field.y + field.h);
+}
+
+// Dragging the title bar moves the window, its fields and the shelf's
+// mirror of it; a drag past the menu bar stops there.
+void testWindowDrag() {
+  Desk d;
+  const Box title = d.boxOf("Title");
+  const Box save = d.boxOf("Save");
+  const Vec2 grip{title.x + 200, title.y - 46};
+  d.drag(grip, {grip.x + 60, grip.y + 40}, 5);
+  d.release({grip.x + 60, grip.y + 40});
+  const Box movedTitle = d.boxOf("Title");
+  assert(
+    near(movedTitle.x, title.x + 60) && near(movedTitle.y, title.y + 40)
+  );
+  assert(near(d.boxOf("Save").x, save.x + 60));
+  // The caret follows the moved field.
+  d.tapOn("Title");
+  {
+    auto [tree, box] = d.frame();
+    OpsRecorder rec;
+    paintCaret(tree, box, d.screen.focus, rec, d.engine);
+    assert(rec.ops.size() == 1 && rec.ops[0].box.x >= movedTitle.x);
+  }
+  // The window's own mirror on the shelf follows its center.
+  const glim::Vec2 at =
+    d.store.state("notes/at", std::optional<glim::Vec2>{})->value();
+  assert(
+    near(at.x, (classic::kScreen.x - classic::kNotesSize.x) / 2 + 60)
+  );
+  const Vec2 g2{movedTitle.x + 200, movedTitle.y - 46};
+  d.drag(g2, {g2.x, g2.y - 500}, 5);
+  d.release({g2.x, g2.y - 500});
+  assert(near(
+    d.store.state("notes/at", std::optional<glim::Vec2>{})->value().y,
+    22
+  ));
+}
+
+// The desktop lays out for the window's real size: the size the paint
+// context reports reaches the next build, and the Dock's front edge
+// stays on the bottom.
+void testLiveSize() {
+  Store store;
+  glim::paint::Context ctx;
+  ctx.setSize({1280, 900});
+  ctx.beginFrame();
+  classic::prepareClassic(ctx, store);
+  ctx.finish();
+  Engine e = host::measureEngine();
+  e.store = store;
+  assert(near(classic::screenSize(rootScope(e)).y, 900));
+  const classic::ShelfFrame f = classic::shelfFrame({}, 900);
+  assert(near(classic::dockBaseline({1280, 900}), f.baseline));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -478,10 +608,15 @@ int main(int argc, char** argv) {
     return EXIT_SUCCESS;
   }
   testDock();
+  testShelf();
+  testWindow();
   testNotes();
   testShelfHit();
   testText();
   testDockInput();
+  testCaret();
+  testWindowDrag();
+  testLiveSize();
   // Determinism: the scene renders identically twice.
   {
     Store a, b;

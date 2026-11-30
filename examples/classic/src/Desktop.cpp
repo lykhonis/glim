@@ -5,6 +5,7 @@
 
 #include "widgets/Art.h"
 #include "widgets/Look.h"
+#include "widgets/GrabPad.h"
 #include "widgets/PointerPad.h"
 
 namespace glim::classic {
@@ -15,11 +16,8 @@ namespace {
 
 constexpr float kFieldGap = 6.0f;
 constexpr Vec2 kSaveSize{84.0f, 24.0f};
-// The shelf's middle line sits this far above the screen's bottom, so
-// its front edge clears the bottom by about 32 px.
-constexpr float kShelfLift = 56.0f;
-// The shelf's front half, as drawn: icon mirrors fade out by its lip.
-constexpr float kMirrorFade = 24.0f;
+// Where the traffic lights end: the rest of the title bar drags.
+constexpr float kGripLeft = 72.0f;
 
 Block field(
   State<TextEdit> value,
@@ -42,20 +40,26 @@ Block field(
   );
 }
 
+ShelfFrame frameOf(const DockView& v) {
+  return shelfFrame(Shelf{}, v.screen.y);
+}
+
 Plane shelfPlane(const DockView& v) {
   return {
-    {v.layout.left + v.layout.width / 2, dockBaseline(v.screen)},
-    Look::kShelfDepth,
+    {v.layout.left + v.layout.width / 2, frameOf(v).middle},
+    Shelf{}.depth,
   };
 }
 
-// The shelf, laid down: its far edge leans away about its middle line.
+// The shelf, laid down about its middle line: the near edge comes
+// toward the viewer and is the widest.
 TransformTag shelfTilt(Vec2 translate, Vec2 anchor, Vec2 scale) {
+  const Shelf s;
   return transform({
     .translate = translate,
     .scale = scale,
-    .tilt = {-Look::kShelfTilt, 0},
-    .perspective = Look::kShelfPerspective,
+    .tilt = {s.tilt, 0},
+    .perspective = s.perspective,
     .anchor = anchor,
   });
 }
@@ -65,7 +69,11 @@ TransformTag shelfTilt(Vec2 translate, Vec2 anchor, Vec2 scale) {
 // it, fading toward the near edge, and inert.
 Block windowMirror(const DockView& v) {
   const Mirror m = mirrorOnto(
-    v.windowSize, v.windowCenterX, shelfPlane(v), 0.5f, 0.42f
+    v.windowSize,
+    v.windowCenterX,
+    shelfPlane(v),
+    0.5f - Shelf{}.stand,
+    0.45f
   );
   return column(
     shelfTilt(m.translate, m.anchor, {1, -m.squash}),
@@ -89,7 +97,7 @@ Block icon(const DockView& v, std::size_t i, float top) {
     tap(
       reflected({
         .content = art(DockIcon{.art = d.app.art, .size = s.size}),
-        .length = kMirrorFade,
+        .length = frameOf(v).front - baseline,
         .alpha = 0.55f,
       }),
       [launch = v.launch, i] { launch(i); },
@@ -101,11 +109,13 @@ Block icon(const DockView& v, std::size_t i, float top) {
 
 Block runningLight(const DockView& v, std::size_t i) {
   const DockSlot& s = v.layout.slots[i];
+  const ShelfFrame f = frameOf(v);
   return column(
     inert(),
     translate(
       s.x + (s.size - RunningLight::kWidth) / 2,
-      dockBaseline(v.screen) + 13
+      f.baseline + (f.front - f.baseline) * 0.55f -
+        RunningLight::kHeight / 2
     ),
     art(RunningLight{})
   );
@@ -153,6 +163,15 @@ Block notesWindow(const NotesView& v) {
     ),
     column(translate(20, kNotesSize.y - 34), lines(v.status)),
     column(
+      translate(kGripLeft, 0),
+      grabPad({
+        .width = kNotesSize.x - kGripLeft,
+        .height = Look::kTitleBarH,
+        .grab = v.grab,
+        .travel = v.drag,
+      })
+    ),
+    column(
       translate(
         kNotesSize.x - 20 - kSaveSize.x, kNotesSize.y - 20 - kSaveSize.y
       ),
@@ -169,7 +188,9 @@ Block notesWindow(const NotesView& v) {
   );
 }
 
-float dockBaseline(Vec2 screen) { return screen.y - kShelfLift; }
+float dockBaseline(Vec2 screen) {
+  return shelfFrame(Shelf{}, screen.y).baseline;
+}
 
 Block dockShelf(const DockView& v) {
   const Plane p = shelfPlane(v);
@@ -220,15 +241,15 @@ Block desktop(const DesktopView& v) {
   DockView d = v.dock;
   d.window = window;
   d.windowSize = kNotesSize;
-  d.windowCenterX = v.screen.x / 2;
+  d.windowCenterX = v.windowAt.x + kNotesSize.x / 2;
   return themed(
     inkOnLight(Look::kInk),
     focusRing(Look::kFocusRing),
     stack(
-      art(Wallpaper{}),
+      art(Wallpaper{.photo = v.wallpaper}),
       column(
         shadow({.sigma = 18, .offsetY = 12, .color = 0x00000080u}),
-        translate((v.screen.x - kNotesSize.x) / 2, kNotesTop),
+        translate(v.windowAt.x, v.windowAt.y),
         std::move(window)
       ),
       dock(d),

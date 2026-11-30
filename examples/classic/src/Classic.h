@@ -15,6 +15,12 @@ inline constexpr Vec2 kScreen{1024.0f, 640.0f};
 
 toolkit::Block classicTree(toolkit::Scope app, Vec2 screen);
 
+// The window's size as of the last painted frame, kScreen before one.
+Vec2 screenSize(toolkit::Scope app);
+// Per frame, before paint: records the frame's size, so the next build
+// lays out for it, and loads the wallpaper into this context once.
+void prepareClassic(paint::Context& ctx, toolkit::Store& store);
+
 // The app's headless surface: what tests and the GPU golden read.
 std::string classicDump(toolkit::Store& store, Vec2 screen = kScreen);
 std::string classicA11yDump(

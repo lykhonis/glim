@@ -1,4 +1,4 @@
-set(_classic_sources src/Classic.cpp src/Desktop.cpp src/Dock.cpp src/Notes.cpp src/widgets/Art.cpp)
+set(_classic_sources src/Classic.cpp src/Desktop.cpp src/Dock.cpp src/Notes.cpp src/Window.cpp src/widgets/Art.cpp)
 glim_add_example(classic TITLE "Classic" SOFTWARE SOURCES src/main.cpp ${_classic_sources})
 
 if(GLIM_HOST_TESTS)
@@ -20,13 +20,14 @@ if(GLIM_HOST_TESTS)
     # <name> <e2e steps, "|"-separated>. Taps land on screen points:
     # the probe's tap:i: reads untransformed focus boxes, and every
     # control here sits under a translate. At 1024x640: Title field
-    # 512,143; Save 680,330; Web icon 326,558. Focus order: 0 Title,
-    # 1 Body, 2 Password, 3 Save, 4 the Dock's pad, then icons 5..13.
+    # 512,143; Save 680,330; Web icon 326,580. Focus order: 0 Title,
+    # 1 Body, 2 Password, 3 the title bar's grab pad, 4 Save, 5 the
+    # Dock's pad, then icons 6..14.
     add_dependencies(glim-classic-test glim-classic)
     set(_scenarios
         launch    "~Notes|~New note|~Files|~Trash|~Mon 9:41"
-        dock-open "tap:326:558|step:0.1|~Web * value=running"
-        dock-keys "tap:512:143|key:Tab|key:Tab|key:Tab|key:Tab|key:Tab|key:Tab|key:Activate|~Web * value=running"
+        dock-open "tap:326:580|step:0.1|~Web * value=running"
+        dock-keys "tap:512:143|key:Tab|key:Tab|key:Tab|key:Tab|key:Tab|key:Tab|key:Tab|key:Activate|~Web * value=running"
         save      "tap:680:330|~Saved, 0 words")
     list(LENGTH _scenarios _n)
     math(EXPR _last "${_n} - 1")

@@ -86,6 +86,23 @@ std::optional<std::size_t> slotAt(const DockLayout& layout, float x) {
   return std::nullopt;
 }
 
+float shelfY(const Shelf& s, float localY) {
+  // As Mat4::rotateX then Mat4::perspective: y turns toward the viewer
+  // by sin(tilt) and divides by 1 - z / perspective.
+  constexpr float kRad = 3.14159265f / 180.0f;
+  const float c = std::cos(s.tilt * kRad), z = std::sin(s.tilt * kRad);
+  return c * localY / (1 - z * localY / s.perspective);
+}
+
+ShelfFrame shelfFrame(const Shelf& s, float screenHeight) {
+  const float middle = screenHeight - shelfY(s, s.depth / 2);
+  return {
+    middle,
+    middle + shelfY(s, -s.depth * s.stand),
+    screenHeight,
+  };
+}
+
 Mirror mirrorOnto(
   Vec2 source,
   float sourceCenterX,
