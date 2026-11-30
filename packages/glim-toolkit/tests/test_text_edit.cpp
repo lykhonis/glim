@@ -174,6 +174,26 @@ void test_text_field() {
     assert(none.ops.empty());
   }
 
+  // Under a transform the field's geometry is where it paints: field,
+  // caret, stops and focus ring are in window space, so the caret and
+  // the IME's rects sit on the moved field.
+  {
+    Block moved = column(translate(100, 50), textField({.value = value, .width = 200}));
+    const Box mb = e.place(moved, {0, 720, 0, 480});
+    Screen s;
+    s.focus = 0;
+    const std::optional<TextFocus> f = s.textFocus(moved, mb, e);
+    assert(f && f->field.x == mb.x + 100 && f->field.y == mb.y + 50);
+    assert(f->caret.x >= f->field.x && f->caret.x <= f->field.x + f->field.w);
+    assert(f->caret.y >= f->field.y && f->caret.y + f->caret.h <= f->field.y + f->field.h);
+    assert(!f->stops.empty() && f->stops.front().x >= f->field.x);
+    OpsRecorder rec;
+    paintCaret(moved, mb, 0, rec, e);
+    assert(rec.ops.size() == 1 && rec.ops[0].box.x == f->caret.x);
+    const Box ring = focusRingBox(moved, mb, 0, 2.0f, e);
+    assert(ring.x == f->field.x - 2 && ring.y == f->field.y - 2);
+  }
+
   // The caret holds steady after any press, key or text change, then
   // blinks in half-second phases; reduce motion keeps it on.
   {

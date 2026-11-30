@@ -115,15 +115,21 @@ int deliverKey(const Block& root, const Box& box, int current, Key key, const En
 
 namespace {
 
-// Probes one focusable for a text field; the caret comes from its geometry.
+// Probes one focusable for a text field; the caret comes from its geometry,
+// laid out in the field's own space and mapped to the window, where it paints.
 std::optional<TextFocus> probeText(const FocusedBox& f, const Engine& e) {
   TextFocus found;
   found.field = {0, 0, 0, 0};
   detail::AutoHandle h(e.store ? &e.store->get() : nullptr, f.path);
   detail::handleIn(*f.block, f.box, f.toNode, Event::borrow(TextProbe{&found}));
   if (found.field.w <= 0) return std::nullopt;
-  found.caret = FieldGeometry::caret(found.field, found.edit, found.rules, e);
+  const detail::PlaneMap toWindow = f.toNode.inverse();
+  found.caret =
+    detail::mapBox(toWindow, FieldGeometry::caret(found.field, found.edit, found.rules, e));
   found.stops = FieldGeometry::stops(found.field, found.edit, found.rules, e);
+  const float midY = found.field.y + found.field.h / 2;
+  for (TextStop& stop : found.stops) stop.x = toWindow.apply(stop.x, midY).first;
+  found.field = detail::mapBox(toWindow, found.field);
   return found;
 }
 
@@ -155,7 +161,8 @@ Box focusRingBox(const Block& root, const Box& box, int index, float pad, const 
   std::vector<FocusedBox> found;
   collectFocus(root, box, e, found);
   if (index < 0 || static_cast<std::size_t>(index) >= found.size()) return {0, 0, 0, 0};
-  Box b = found[static_cast<std::size_t>(index)].box;
+  const FocusedBox& f = found[static_cast<std::size_t>(index)];
+  const Box b = detail::mapBox(f.toNode.inverse(), f.box);
   return {b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad};
 }
 
