@@ -1,10 +1,14 @@
+#include <android/input.h>
+#include <android/keycodes.h>
 #include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/RunLoop.h>
+#include <glim/shell/TextKeys.h>
 #include <glim/shell/Utf16.h>
 #include <glim/shell/Window.h>
 #include <jni.h>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -79,16 +83,62 @@ void deleteSurrounding(JNIEnv*, jclass, jint before, jint after) {
   });
 }
 
-void deleteBackward(JNIEnv*, jclass) {
-  post([](const TextInputState&) {
-    return std::vector<TextInputChange>{{.op = TextInputOp::DeleteBackward}};
+// Up and Down stay focus moves: a TV remote's D-pad sends the same codes,
+// and a single-line field must not trap it.
+std::optional<TextKey> textKey(int32_t keyCode) {
+  switch (keyCode) {
+    case AKEYCODE_DPAD_LEFT:
+      return TextKey::Left;
+    case AKEYCODE_DPAD_RIGHT:
+      return TextKey::Right;
+    case AKEYCODE_MOVE_HOME:
+      return TextKey::Home;
+    case AKEYCODE_MOVE_END:
+      return TextKey::End;
+    case AKEYCODE_DEL:
+      return TextKey::Backspace;
+    case AKEYCODE_FORWARD_DEL:
+      return TextKey::Delete;
+    case AKEYCODE_INSERT:
+      return TextKey::Insert;
+    case AKEYCODE_A:
+      return TextKey::A;
+    case AKEYCODE_C:
+      return TextKey::C;
+    case AKEYCODE_V:
+      return TextKey::V;
+    case AKEYCODE_X:
+      return TextKey::X;
+    case AKEYCODE_Y:
+      return TextKey::Y;
+    case AKEYCODE_Z:
+      return TextKey::Z;
+    default:
+      return std::nullopt;
+  }
+}
+
+// Hardware keys reach native code through the input queue, and keys an
+// IME passes on through its InputConnection; both map here.
+std::optional<TextKeyCommand> keyCommand(int32_t keyCode, int32_t metaState) {
+  const std::optional<TextKey> key = textKey(keyCode);
+  if (!key) return std::nullopt;
+  return textKeyCommand({
+    .key = *key,
+    .shift = (metaState & AMETA_SHIFT_ON) != 0,
+    .ctrl = (metaState & AMETA_CTRL_ON) != 0,
+    .alt = (metaState & AMETA_ALT_ON) != 0,
   });
 }
 
-void deleteForward(JNIEnv*, jclass) {
-  post([](const TextInputState&) {
-    return std::vector<TextInputChange>{{.op = TextInputOp::DeleteForward}};
-  });
+void postKey(const TextKeyCommand& command) {
+  post([command](const TextInputState& s) { return textKeyEdits(s, command); });
+}
+
+jboolean key(JNIEnv*, jclass, jint keyCode, jint metaState) {
+  const std::optional<TextKeyCommand> command = keyCommand(keyCode, metaState);
+  if (command) postKey(*command);
+  return command ? JNI_TRUE : JNI_FALSE;
 }
 
 void selectAll(JNIEnv*, jclass) {
@@ -131,8 +181,7 @@ void registerNatives(JNIEnv* env, jobject activity) {
     {"nativeFinishComposing", "()V", reinterpret_cast<void*>(finishComposing)},
     {"nativeSelect", "(II)V", reinterpret_cast<void*>(select)},
     {"nativeDeleteSurrounding", "(II)V", reinterpret_cast<void*>(deleteSurrounding)},
-    {"nativeDeleteBackward", "()V", reinterpret_cast<void*>(deleteBackward)},
-    {"nativeDeleteForward", "()V", reinterpret_cast<void*>(deleteForward)},
+    {"nativeKey", "(II)Z", reinterpret_cast<void*>(key)},
     {"nativeSelectAll", "()V", reinterpret_cast<void*>(selectAll)},
     {"nativeCut", "()V", reinterpret_cast<void*>(cut)},
     {"nativeCopy", "()V", reinterpret_cast<void*>(copy)},
@@ -155,8 +204,15 @@ void publishToJava(JNIEnv* env, jobject activity, const TextInputState& s) {
 
 }  // namespace
 
+bool detail::editKey(int32_t action, int32_t keyCode, int32_t metaState) {
+  if (!ime().state.active) return false;
+  const std::optional<TextKeyCommand> command = keyCommand(keyCode, metaState);
+  if (command && action == AKEY_EVENT_ACTION_DOWN) postKey(*command);
+  return command.has_value();
+}
+
 void detail::typeKey(int32_t keyCode, int32_t metaState) {
-  if (!ime().state.active) return;
+  if (!ime().state.active || (metaState & AMETA_CTRL_ON) != 0) return;
   withJni([&](JNIEnv* env, jobject) {
     jclass keyEvent = env->FindClass("android/view/KeyEvent");
     jmethodID make = env->GetMethodID(keyEvent, "<init>", "(II)V");

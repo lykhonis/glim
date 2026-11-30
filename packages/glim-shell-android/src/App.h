@@ -28,6 +28,11 @@ void withJni(F&& f) {
   if (!attached) vm->DetachCurrentThread();
 }
 
+// A PC text key (arrows, Home/End, deletes, Ctrl and Shift chords) on the
+// focused field: edits it on a press and reports both press and release
+// as handled.
+bool editKey(int32_t action, int32_t keyCode, int32_t metaState);
+
 // A key press that types a character (a hardware keyboard, or an IME that
 // passes keys through) inserts it into the focused field.
 void typeKey(int32_t keyCode, int32_t metaState);

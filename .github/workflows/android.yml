@@ -68,20 +68,29 @@ jobs:
           "$adb" shell dumpsys input_method | grep -q 'mServedView=com.glim.shell.TextInputView' && break
         done
         "$adb" shell dumpsys input_method | grep -q 'mServedView=com.glim.shell.TextInputView'
+        logged() {
+          for i in $(seq 15); do
+            sleep 2
+            "$adb" logcat -d -s glim | grep -qE "$1" && return
+          done
+          "$adb" logcat -d -s glim | grep -qE "$1"
+        }
         "$adb" shell input text glim
-        for i in $(seq 10); do
-          sleep 2
-          "$adb" logcat -d -s glim | grep -q 'text value glim$' && break
-        done
-        "$adb" logcat -d -s glim | grep -q 'text value glim$'
+        logged 'text value glim$'
+        # Hardware chords run the PC key table: Shift+Home selects, Ctrl+C
+        # copies, End collapses, Ctrl+V pastes; Ctrl+A and Backspace empty it.
+        "$adb" shell input keycombination KEYCODE_SHIFT_LEFT KEYCODE_MOVE_HOME
+        "$adb" shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_C
+        "$adb" shell input keyevent KEYCODE_MOVE_END
+        "$adb" shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_V
+        logged 'text value glimglim$'
+        "$adb" shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_A
+        "$adb" shell input keyevent KEYCODE_DEL
+        logged 'text value ?$'
         # The system clipboard round-trips through the shell.
         "$adb" logcat -c
         "$adb" shell am start -S -n com.glim.text/com.glim.shell.GlimActivity --es args --clipboard-check
-        for i in $(seq 15); do
-          sleep 2
-          "$adb" logcat -d -s glim | grep -q 'clipboard wrote read=glim clip$' && break
-        done
-        "$adb" logcat -d -s glim | grep -q 'clipboard wrote read=glim clip$'
+        logged 'clipboard wrote read=glim clip$'
 
   sdk:
     uses: ./.github/workflows/native.yml

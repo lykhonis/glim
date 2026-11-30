@@ -105,11 +105,8 @@ final class TextInputView extends View {
     @Override
     public boolean sendKeyEvent(KeyEvent event) {
       if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
-      if (event.getKeyCode() == KeyEvent.KEYCODE_DEL) {
-        nativeDeleteBackward();
-      } else if (event.getKeyCode() == KeyEvent.KEYCODE_FORWARD_DEL) {
-        nativeDeleteForward();
-      } else if (event.getUnicodeChar() != 0) {
+      if (nativeKey(event.getKeyCode(), event.getMetaState()) || event.isCtrlPressed()) return true;
+      if (event.getUnicodeChar() != 0) {
         nativeCommit(String.valueOf((char) event.getUnicodeChar()));
       }
       return true;
@@ -176,8 +173,7 @@ final class TextInputView extends View {
   private static native void nativeFinishComposing();
   private static native void nativeSelect(int start, int end);
   private static native void nativeDeleteSurrounding(int before, int after);
-  private static native void nativeDeleteBackward();
-  private static native void nativeDeleteForward();
+  private static native boolean nativeKey(int keyCode, int metaState);
   private static native void nativeSelectAll();
   private static native void nativeCut();
   private static native void nativeCopy();
