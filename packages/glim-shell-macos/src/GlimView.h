@@ -27,4 +27,8 @@ namespace glim::shell::detail {
 // focused and its window is key, and released on every other path.
 void syncSecureInput(GlimView* view, bool key);
 
+// Closes as the close button does, or outright when that is hidden or
+// refused; windowWillClose: follows either way.
+void closeWindow(NSWindow* window);
+
 }  // namespace glim::shell::detail

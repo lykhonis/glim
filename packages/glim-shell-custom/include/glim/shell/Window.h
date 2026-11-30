@@ -40,6 +40,10 @@ class Window final {
   void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
+  // Stops showing and reports WindowClosed on the event callback, which
+  // ends a toolkit run; the embedder sees shown() turn false.
+  void close();
+  bool shown() const { return shown_; }
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 

@@ -45,6 +45,9 @@ class Window final {
   void center();
   void show();
   void hide();
+  // Closes the window as its close button does (or outright when that is
+  // hidden or refused); WindowClosed follows, which ends a toolkit run.
+  void close();
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 

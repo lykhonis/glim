@@ -38,6 +38,9 @@ class Window final {
   void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
+  // Unmaps the surface and reports WindowClosed, which ends a toolkit run;
+  // the surface is destroyed with the Window, after the GPU lets go of it.
+  void close();
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 

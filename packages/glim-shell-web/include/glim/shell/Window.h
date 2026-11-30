@@ -43,6 +43,9 @@ class Window final {
   void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
+  // Stops frames and reports WindowClosed; the page's loop ends with the
+  // last shown window.
+  void close();
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 

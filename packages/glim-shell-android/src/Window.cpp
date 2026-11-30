@@ -39,6 +39,10 @@ void Window::hide() {
   detail::unregisterShownWindow(this);
 }
 
+void Window::close() {
+  if (android_app* app = detail::androidApp()) ANativeActivity_finish(app->activity);
+}
+
 void Window::setSize(int, int) {
   // ANativeWindow is host-owned on phones, TV, and AAOS.
 }

@@ -342,6 +342,16 @@ void Window::hide() {
   detail::unregisterShownWindow(this);
 }
 
+void detail::closeWindow(NSWindow* window) {
+  [window performClose:nil];
+  if (window.visible) [window close];
+}
+
+void Window::close() {
+  detail::closeWindow((__bridge NSWindow*)window_);
+  hide();
+}
+
 void Window::setSize(int width, int height) {
   NSWindow* window = (__bridge NSWindow*)window_;
   [window setContentSize:NSMakeSize(width, height)];

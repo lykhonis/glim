@@ -75,5 +75,12 @@ if(GLIM_HOST_TESTS)
         add_test(NAME glim-text-input-macos-test COMMAND glim-text-input-macos-test)
         # Quit must not exit() under the test: only a finished run passes.
         set_tests_properties(glim-text-input-macos-test PROPERTIES PASS_REGULAR_EXPRESSION "edited by shortcut, quit")
+
+        add_executable(glim-window-macos-test tests/window_macos_test.mm)
+        set_source_files_properties(tests/window_macos_test.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        target_link_libraries(glim-window-macos-test PRIVATE glim::toolkit-host "-framework AppKit")
+        glim_test_defaults(glim-window-macos-test)
+        add_test(NAME glim-window-macos-test COMMAND glim-window-macos-test)
+        set_tests_properties(glim-window-macos-test PROPERTIES PASS_REGULAR_EXPRESSION "closed, run ended" TIMEOUT 60)
     endif()
 endif()

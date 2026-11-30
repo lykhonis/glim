@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- `shell::Window::close()` on every shell, and `WindowChrome::close` calls it instead of sending a synthetic `WindowClosed`: macOS closes the window as Quit does (`performClose:`, else `close`), Android finishes the activity, Wayland unmaps the surface, web stops frames and ends the page loop with its last window, custom reports `WindowClosed` (and `shown()` turns false), and iOS/tvOS, which have no app window close, do nothing.
 - Up and Down in a text field: `TextInputState::multiline` and `textKeyCommand(chord, multiline)` decide them once for Wayland, Android, web and custom hosts; a multi-line field goes to its start and end, and a single-line field (every toolkit `TextField` today) leaves them as focus moves on keyboards and D-pads alike.
 - `HitAt` carries the hit target's walk path (`path`); `hoversAt` and `dispatchPointer` read it there instead of hidden thread-local state, which is gone.
 - `toolkit::resolveSize` (`Place.h`) is public: the box an element with a natural size takes under a proposal. `detail::resolveSize` stays only as an alias for the smarthome example.

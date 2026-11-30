@@ -5,6 +5,10 @@
 
 #include "Shown.h"
 
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
+
 namespace glim::shell {
 
 namespace detail {
@@ -56,6 +60,14 @@ void Window::hide() {
   auto& shown = detail::shownWindows();
   shown.erase(std::remove(shown.begin(), shown.end(), this), shown.end());
   shown_ = false;
+}
+
+void Window::close() {
+  hide();
+  dispatch(Event(EventType::WindowClosed));
+#if defined(__EMSCRIPTEN__)
+  if (detail::shownWindows().empty()) emscripten_cancel_main_loop();
+#endif
 }
 
 void Window::setEventCallback(EventCallback callback) { callback_ = std::move(callback); }

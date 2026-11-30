@@ -180,13 +180,7 @@ void xdgToplevelConfigure(void* data, xdg_toplevel*, int32_t width, int32_t heig
   }
 }
 
-void xdgToplevelClose(void* data, xdg_toplevel*) {
-  auto* impl = static_cast<WindowImpl*>(data);
-  impl->closed = true;
-  if (impl->callback) {
-    impl->callback(Event(EventType::WindowClosed));
-  }
-}
+void xdgToplevelClose(void* data, xdg_toplevel*) { static_cast<WindowImpl*>(data)->owner->close(); }
 
 const xdg_surface_listener kXdgSurfaceListener = [] {
   xdg_surface_listener l{};
@@ -306,6 +300,21 @@ void Window::show() {
 void Window::hide() {
   shown_ = false;
   detail::unregisterShownWindow(this);
+}
+
+void Window::close() {
+  auto* impl = static_cast<WindowImpl*>(window_);
+  if (!impl || impl->closed) {
+    return;
+  }
+  impl->closed = true;
+  hide();
+  impl->mapped = false;
+  wl_surface_attach(impl->surface, nullptr, 0, 0);
+  wl_surface_commit(impl->surface);
+  if (impl->callback) {
+    impl->callback(Event(EventType::WindowClosed));
+  }
 }
 
 void Window::setSize(int width, int height) {

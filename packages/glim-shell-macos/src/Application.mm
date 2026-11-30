@@ -3,6 +3,7 @@
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/Window.h>
 
+#import "GlimView.h"
 #include "WindowRegistry.h"
 
 #import <AppKit/AppKit.h>
@@ -176,10 +177,7 @@ void GlimStopDisplayLink() {
 // Glim pumps events itself, so terminate: would exit() under the app. Quit
 // closes the windows instead, and the host ends its loop as on a close.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender {
-  for (NSWindow* window in [sender.windows copy]) [window performClose:nil];
-  for (NSWindow* window in [sender.windows copy]) {
-    if (window.visible) [window close];
-  }
+  for (NSWindow* window in [sender.windows copy]) glim::shell::detail::closeWindow(window);
   return NSTerminateCancel;
 }
 

@@ -569,6 +569,8 @@ void Window::hide() {
     detail::unregisterShownWindow(this);
 }
 
+void Window::close() {}
+
 void Window::setSize(int, int) {
     // UIWindow fills the screen/scene; setSize is a no-op.
 }

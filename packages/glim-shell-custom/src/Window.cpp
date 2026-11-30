@@ -37,6 +37,11 @@ void Window::show() { shown_ = true; }
 
 void Window::hide() { shown_ = false; }
 
+void Window::close() {
+  hide();
+  dispatch(Event(EventType::WindowClosed));
+}
+
 void Window::setEventCallback(EventCallback callback) { callback_ = std::move(callback); }
 
 void Window::attachToScene(void*) {}

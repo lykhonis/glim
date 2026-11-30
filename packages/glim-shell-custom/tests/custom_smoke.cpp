@@ -1,4 +1,5 @@
 #include <glim/shell/Application.h>
+#include <glim/shell/RunLoop.h>
 #include <glim/shell/Surface.h>
 #include <glim/shell/Window.h>
 
@@ -142,9 +143,22 @@ int main() {
   window.presentSoftware();
 #endif
 
-  window.hide();
+  // close() reports WindowClosed on the host's callback, which ends its
+  // run, and the window stops showing.
+  int closed = 0;
+  window.setEventCallback([&](const glim::shell::Event& e) {
+    if (e.type() == glim::shell::EventType::WindowClosed) {
+      ++closed;
+      glim::shell::RunLoop().stop();
+    }
+  });
+  glim::shell::RunLoop().scheduleTask([&](glim::shell::RunLoop::TaskContext&) { window.close(); });
   glim::shell::Application app;
   app.run();
+  if (closed != 1 || window.shown()) {
+    std::cerr << "custom close mismatch\n";
+    return EXIT_FAILURE;
+  }
 
   std::cout << "custom_smoke ok\n";
   return EXIT_SUCCESS;

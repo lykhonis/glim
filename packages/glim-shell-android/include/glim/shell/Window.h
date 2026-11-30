@@ -38,6 +38,8 @@ class Window final {
   void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
+  // Finishes the activity; its destroy reports WindowClosed and ends the run.
+  void close();
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 

@@ -38,6 +38,9 @@ class Window final {
   void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
+  // iOS and tvOS give apps no window close: a no-op. The user leaves
+  // through the system (home, Menu).
+  void close();
   void setEventCallback(EventCallback);
   void attachToScene(void* scene);
 
