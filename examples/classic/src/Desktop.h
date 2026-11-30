@@ -38,10 +38,10 @@ struct DockView {
   std::vector<DockIconView> icons;
   toolkit::State<std::optional<float>> pointer;
   std::function<void(std::size_t)> launch;
-  // What the shelf mirrors, and where on the shelf.
+  // What the shelf mirrors, and where its image lands, if on the shelf.
   toolkit::Block window;
   Vec2 windowSize;
-  MirrorSpot mirror;
+  std::optional<ShelfReflection> mirror;
 };
 
 struct MenuBarView {

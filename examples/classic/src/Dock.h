@@ -100,46 +100,22 @@ struct ShelfFrame {
 
 ShelfFrame shelfFrame(const Shelf& s, float screenHeight);
 
-// A tilted plane: depth px from far to near edge, about its center.
-struct Plane {
-  Vec2 center;
+// A window's image in the shelf, a mirror whose far edge is the screen
+// line frame.back: a window point h px above that line lands h px into
+// the shelf's depth, at the same x along the shelf. In the shelf's flat
+// plane (origin at its far left corner, y toward the near edge): where
+// the window's bottom-left corner lands, and how much of the shelf's
+// depth the image covers.
+struct ShelfReflection {
+  Vec2 at;
   float depth = 0.0f;
 };
 
-// Where a mirror lies on a plane, before the plane's tilt: centered at
-// centerX, width px wide, from one share of the plane's depth (from its
-// far edge) to another, toward the near edge.
-struct MirrorSpot {
-  float centerX = 0.0f;
-  float width = 0.0f;
-  float from = 0.0f;
-  float to = 0.0f;
-};
-
-// How a source box (size, origin at 0,0) lies flipped on its spot: its
-// bottom edge at from, its top at to, scaled to the spot's width.
-// anchor is a share of the source box; translate moves that anchor to
-// the plane's center, so the mirror tilts about the same pivot as the
-// plane.
-struct Mirror {
-  Vec2 anchor;
-  Vec2 translate;
-  Vec2 scale;
-};
-
-Mirror mirrorOnto(
-  Vec2 source, const MirrorSpot& spot, const Plane& plane
-);
-
-// Where a window (top left at, size) mirrors on the shelf. The screen's
-// width maps onto the shelf's, so the mirror stays on the glass. The
-// lower the window's bottom edge, from the screen's top down to the
-// shelf's back edge, the nearer and larger the mirror: from the back
-// at half size to where the icons stand at full size.
-MirrorSpot windowMirrorSpot(
-  Vec2 at,
-  Vec2 size,
-  Vec2 screen,
+// Nullopt when none of the image lands on the shelf: the window stands
+// higher above it than the shelf is deep, or wholly below its back
+// edge.
+std::optional<ShelfReflection> shelfReflection(
+  const Rect& window,
   const DockLayout& layout,
   const Shelf& shelf,
   const ShelfFrame& frame

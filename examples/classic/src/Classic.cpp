@@ -167,13 +167,8 @@ Block classicTree(
         .pointer = pointer,
         .launch = [app](std::size_t i
                   ) { running(app, dockApps()[i]) = true; },
-        .mirror = windowMirrorSpot(
-          at,
-          kNotesSize,
-          screen,
-          layout,
-          shelf,
-          shelfFrame(shelf, screen.y)
+        .mirror = shelfReflection(
+          {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
         ),
       },
   });

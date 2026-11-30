@@ -64,7 +64,7 @@
       "options": {
         "preset": "macos-metal-debug",
         "target": "glim-classic-test",
-        "ctestRegex": "^glim-classic-png-golden$",
+        "ctestRegex": "^glim-classic-(mirror-)?png-golden$",
         "ctestEnv": {
           "GLIM_GOLDEN_UPDATE": "1"
         }

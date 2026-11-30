@@ -9,13 +9,22 @@ if(GLIM_HOST_TESTS)
     add_test(NAME glim-classic-test COMMAND glim-classic-test)
     add_test(NAME glim-classic-png-golden
              COMMAND glim-classic-test --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic.png")
+    add_test(NAME glim-classic-mirror-png-golden
+             COMMAND glim-classic-test --golden-mirror "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic-mirror.png")
     glim_add_gpu_golden(classic
         GOLDEN "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic.png"
         SOURCES tests/gpu_golden.cpp ${_classic_sources}
         LIBS glim::toolkit-host)
-    if(TARGET glim-classic-${GLIM_GPU}-golden)
-        target_include_directories(glim-classic-${GLIM_GPU}-golden PRIVATE tests)
-    endif()
+    glim_add_gpu_golden(classic-mirror
+        GOLDEN "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic-mirror.png"
+        SOURCES tests/gpu_golden.cpp ${_classic_sources}
+        LIBS glim::toolkit-host
+        ARGS mirror)
+    foreach(_t classic classic-mirror)
+        if(TARGET glim-${_t}-${GLIM_GPU}-golden)
+            target_include_directories(glim-${_t}-${GLIM_GPU}-golden PRIVATE tests)
+        endif()
+    endforeach()
     # The app's own headless flags drive these, one ctest each:
     # <name> <e2e steps, "|"-separated>. Taps land on screen points:
     # the probe's tap:i: reads untransformed focus boxes, and every

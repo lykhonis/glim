@@ -82,7 +82,8 @@ struct MenuRow {
   void paint(const Box& box, AnySink& sink, const Engine&) const;
 };
 
-// Paints nothing: the area a press lands on to close what is open.
+// Paints nothing, size px: the area a press lands on to close what is
+// open, or the shelf's plane its mirror is cut to.
 struct Veil {
   static constexpr const char* kKind = "Veil";
   const char* kind() const { return kKind; }

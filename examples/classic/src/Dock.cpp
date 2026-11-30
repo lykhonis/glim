@@ -104,52 +104,19 @@ ShelfFrame shelfFrame(const Shelf& s, float screenHeight) {
   };
 }
 
-Mirror mirrorOnto(
-  Vec2 source, const MirrorSpot& spot, const Plane& plane
-) {
-  const Vec2 scale{
-    spot.width / source.x,
-    (spot.to - spot.from) * plane.depth / source.y,
-  };
-  // Pivot in the source box: the point that lands on the plane's
-  // center, with the box's left edge at the spot's left and its top
-  // edge, once flipped, at to.
-  const float farEdge = plane.center.y - plane.depth / 2;
-  const Vec2 pivot{
-    (plane.center.x - spot.centerX + spot.width / 2) / scale.x,
-    (farEdge + spot.to * plane.depth - plane.center.y) / scale.y,
-  };
-  return {
-    {pivot.x / source.x, pivot.y / source.y},
-    {plane.center.x - pivot.x, plane.center.y - pivot.y},
-    scale,
-  };
-}
-
-MirrorSpot windowMirrorSpot(
-  Vec2 at,
-  Vec2 size,
-  Vec2 screen,
+std::optional<ShelfReflection> shelfReflection(
+  const Rect& window,
   const DockLayout& layout,
   const Shelf& shelf,
   const ShelfFrame& frame
 ) {
-  constexpr float kBack = 0.04f, kSmallest = 0.5f, kReach = 0.45f;
-  const float nearness =
-    std::clamp((at.y + size.y) / frame.back, 0.0f, 1.0f);
-  const float scale = kSmallest + (1 - kSmallest) * nearness;
-  const float across = layout.width / screen.x;
-  const float width = std::min(size.x * across * scale, layout.width);
-  const float from = kBack + (0.5f - shelf.stand - kBack) * nearness;
-  return {
-    std::clamp(
-      layout.left + (at.x + size.x / 2) * across,
-      layout.left + width / 2,
-      layout.left + layout.width - width / 2
-    ),
-    width,
-    from,
-    from + kReach * scale,
+  const float gap = frame.back - (window.origin.y + window.size.y);
+  const float depth =
+    std::min(gap + window.size.y, shelf.depth) - std::max(gap, 0.0f);
+  if (depth <= 0) return std::nullopt;
+  return ShelfReflection{
+    {window.origin.x - layout.left, gap},
+    depth,
   };
 }
 

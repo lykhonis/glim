@@ -255,38 +255,6 @@ void testDock() {
     for (std::size_t i = 0; i < 9; ++i)
       assert(near(far.slots[i].x, rest.slots[i].x));
   }
-
-  // The mirror: the source's bottom edge lands at from of the plane's
-  // depth and its top at to, its width on the spot's, and its anchor
-  // on the plane's center.
-  {
-    const Plane p{{500, 600}, 72};
-    for (const float from : {0.0f, 0.5f})
-      for (const float width : {460.0f, 230.0f}) {
-        const MirrorSpot spot{520, width, from, from + 0.4f};
-        const Mirror mr = mirrorOnto({460, 290}, spot, p);
-        assert(near(mr.scale.y, 0.4f * 72 / 290));
-        assert(near(mr.scale.x, width / 460));
-        const float px = mr.anchor.x * 460, py = mr.anchor.y * 290;
-        assert(near(px + mr.translate.x, p.center.x));
-        assert(near(py + mr.translate.y, p.center.y));
-        // Flipped: y maps to center + (py - y) * scale.y.
-        const float farEdge = -p.depth / 2;
-        assert(near((py - 290) * mr.scale.y, farEdge + from * p.depth));
-        assert(near(py * mr.scale.y, farEdge + (from + 0.4f) * p.depth)
-        );
-        // x maps to center + (x - px) * scale.x: the box spans the
-        // spot.
-        assert(near(p.center.x - px * mr.scale.x, 520 - width / 2));
-        assert(
-          near(p.center.x + (460 - px) * mr.scale.x, 520 + width / 2)
-        );
-      }
-    // From the middle, the bottom edge is the pivot itself.
-    assert(near(
-      mirrorOnto({460, 290}, {520, 460, 0.5f, 0.9f}, p).anchor.y, 1
-    ));
-  }
 }
 
 // The menu bar's rules: a press opens a title's menu and closes it
@@ -395,45 +363,48 @@ void testMenuBar() {
   assert(d.closed);
 }
 
-// A window's mirror stays on the shelf's glass wherever the window
-// is, follows it across, and lies farther back and smaller the higher
-// the window stands.
+// The shelf mirrors the window about its back edge: a window point h px
+// above that line lands h px into the shelf's depth, at the same x
+// along the shelf. A window farther above than the shelf is deep shows
+// nothing; nearer, its bottom edge's image comes in from the near edge
+// and the image grows toward the back; over the shelf, only the part
+// above the back edge shows.
 void testWindowMirror() {
   using namespace classic;
-  const Vec2 screen = kScreen;
   const DockLayout layout =
-    dockLayout(dockApps().size(), screen.x / 2, std::nullopt, {});
+    dockLayout(dockApps().size(), kScreen.x / 2, std::nullopt, {});
   const Shelf s;
-  const ShelfFrame f = shelfFrame(s, screen.y);
-  const auto spot = [&](Vec2 at) {
-    return windowMirrorSpot(at, kNotesSize, screen, layout, s, f);
+  const ShelfFrame f = shelfFrame(s, kScreen.y);
+  const auto image = [&](float x, float gap) {
+    const glim::Rect window{
+      {x, f.back - gap - kNotesSize.y}, kNotesSize
+    };
+    return shelfReflection(window, layout, s, f);
   };
-  const float right = layout.left + layout.width;
-  for (const float x : {-380.0f, 0.0f, 282.0f, 600.0f, 944.0f})
-    for (const float y : {22.0f, 200.0f, 400.0f, 618.0f}) {
-      const MirrorSpot m = spot({x, y});
-      assert(m.centerX - m.width / 2 >= layout.left - 1e-3f);
-      assert(m.centerX + m.width / 2 <= right + 1e-3f);
-      assert(m.from >= 0 && m.from < m.to && m.to <= 1);
-    }
-  // Centered on screen, centered on the shelf; to the right, to the
-  // right.
-  const float home = (screen.x - kNotesSize.x) / 2;
-  assert(near(spot({home, 100}).centerX, layout.left + layout.width / 2)
-  );
-  assert(
-    spot({home + 120, 100}).centerX > spot({home, 100}).centerX + 20
-  );
-  assert(
-    spot({home - 120, 100}).centerX < spot({home, 100}).centerX - 20
-  );
-  // Lower: nearer the front and larger. At the shelf, it lies where
-  // the icons stand.
-  const MirrorSpot high = spot({home, 22}), low = spot({home, 300});
-  assert(low.from > high.from && low.width > high.width);
-  assert(low.to - low.from > high.to - high.from);
-  const MirrorSpot down = spot({home, f.front - kNotesSize.y});
-  assert(near(down.from, 0.5f - s.stand));
+  const float home = (kScreen.x - kNotesSize.x) / 2;
+  // Far: no image at all.
+  assert(!image(home, s.depth));
+  assert(!image(home, s.depth + 200));
+  // Approaching: a band at the near edge, the bottom edge's image.
+  const auto near10 = image(home, s.depth - 10);
+  assert(near10 && near(near10->at.y, s.depth - 10));
+  assert(near(near10->depth, 10));
+  const auto half = image(home, s.depth / 2);
+  assert(half && near(half->depth, s.depth / 2));
+  // Touching the back edge: the image fills the shelf's depth.
+  const auto touching = image(home, 0);
+  assert(touching && near(touching->at.y, 0));
+  assert(near(touching->depth, s.depth));
+  // Over the shelf: the part above the back edge, clamped to the depth.
+  const auto over = image(home, -50);
+  assert(over && near(over->at.y, -50) && near(over->depth, s.depth));
+  const auto low = image(home, 20 - kNotesSize.y);
+  assert(low && near(low->depth, 20));
+  assert(!image(home, -kNotesSize.y));
+  // x follows the window 1:1: centered over the shelf, centered in it.
+  assert(near(touching->at.x + kNotesSize.x / 2, layout.width / 2));
+  assert(near(image(home + 120, 0)->at.x, touching->at.x + 120));
+  assert(near(image(home - 300, 0)->at.x, touching->at.x - 300));
 }
 
 // The shelf lies with its near edge widest and on the screen's bottom;
@@ -573,6 +544,42 @@ void testShelfHit() {
   std::cout << "shelf hit agrees " << agree << "/" << total
             << " covered " << covered << "\n";
   assert(covered > 2000 && agree == total);
+}
+
+// The window's image is cut to the shelf's plane inside the shelf's
+// tilt, and a window too far above the shelf builds no mirror at all.
+void testMirrorView() {
+  using namespace classic;
+  const Vec2 size = kScreen;
+  const Shelf s;
+  DockView v{
+    .screen = size,
+    .layout =
+      dockLayout(dockApps().size(), size.x / 2, std::nullopt, {}),
+    .window = lines("Notes"),
+    .windowSize = kNotesSize,
+  };
+  const auto cuts = [&] {
+    const Block tree = dock(v);
+    OpsRecorder rec;
+    host::LayerFeed feed;
+    paintTree(
+      tree, place(tree, {0, size.x, 0, size.y}), Engine{}, rec, feed
+    );
+    int tilts = 0, planes = 0;
+    for (const Op& o : rec.ops) {
+      tilts += o.kind == Op::Kind::PushTransform && o.matrix.is3D();
+      if (o.kind == Op::Kind::PushClip && o.box.w == v.layout.width &&
+          o.box.h == s.depth) {
+        assert(tilts == 2);
+        ++planes;
+      }
+    }
+    return planes;
+  };
+  assert(cuts() == 0);
+  v.mirror = ShelfReflection{{120, 30}, s.depth - 30};
+  assert(cuts() == 1);
 }
 
 void testText() {
@@ -773,7 +780,7 @@ void testWindowDrag() {
     paintCaret(tree, box, d.screen.focus, rec, d.engine);
     assert(rec.ops.size() == 1 && rec.ops[0].box.x >= movedTitle.x);
   }
-  // The window's own mirror on the shelf follows its center.
+  // The window lands where the drag left it.
   const glim::Vec2 at =
     d.store.state("notes/at", std::optional<glim::Vec2>{})->value();
   assert(
@@ -839,10 +846,28 @@ int main(int argc, char** argv) {
              ? EXIT_SUCCESS
              : EXIT_FAILURE;
   }
-  // Headless eyeball: --paint out.png renders the golden's scene.
+  // The window's image entering the shelf: its bottom edge half the
+  // shelf's depth above the back edge.
+  if (argc > 2 && std::string(argv[1]) == "--golden-mirror") {
+    Store store;
+    classic::stageWindowAbove(store, classic::Shelf{}.depth / 2);
+    return glim::image::matchCpuGolden(
+             render(store, classic::kScreen),
+             argv[2],
+             argv[0],
+             "classic mirror"
+           )
+             ? EXIT_SUCCESS
+             : EXIT_FAILURE;
+  }
+  // Headless eyeball: --paint out.png [gap] renders the golden's scene,
+  // with the window's bottom edge gap px above the shelf if given.
   if (argc > 2 && std::string(argv[1]) == "--paint") {
     Store store;
-    classic::stageGolden(store);
+    if (argc > 3)
+      classic::stageWindowAbove(store, std::stof(argv[3]));
+    else
+      classic::stageGolden(store);
     if (!glim::image::Png::write(
           argv[2], render(store, classic::kScreen)
         ))
@@ -856,6 +881,7 @@ int main(int argc, char** argv) {
   testWindow();
   testNotes();
   testShelfHit();
+  testMirrorView();
   testText();
   testDockInput();
   testDockHover();

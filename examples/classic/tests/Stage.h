@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "Classic.h"
+#include "Desktop.h"
 #include "Dock.h"
 #include "glim/toolkit.h"
 
@@ -23,6 +24,17 @@ inline void stageGolden(toolkit::Store& store) {
   const DockSlot notes = rest.slots[3];
   store.state("dock/pointer", std::optional<float>{}) =
     std::optional<float>{notes.x + notes.size / 2};
+}
+
+// The golden's scene with the window's bottom edge gap px above the
+// shelf's back edge (negative: over the shelf), left of center.
+inline void stageWindowAbove(toolkit::Store& store, float gap) {
+  stageGolden(store);
+  const float back = shelfFrame(Shelf{}, kScreen.y).back;
+  store.state("notes/at", std::optional<Vec2>{}) =
+    std::optional<Vec2>{Vec2{
+      (kScreen.x - kNotesSize.x) / 2 - 160, back - gap - kNotesSize.y
+    }};
 }
 
 }  // namespace glim::classic

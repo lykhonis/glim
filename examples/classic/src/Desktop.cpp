@@ -45,41 +45,48 @@ ShelfFrame frameOf(const DockView& v) {
   return shelfFrame(Shelf{}, v.screen.y);
 }
 
-Plane shelfPlane(const DockView& v) {
-  return {
-    {v.layout.left + v.layout.width / 2, frameOf(v).middle},
-    Shelf{}.depth,
-  };
-}
-
-// The shelf, laid down about its middle line: the near edge comes
-// toward the viewer and is the widest.
-TransformTag shelfTilt(Vec2 translate, Vec2 anchor, Vec2 scale) {
+// The shelf's flat plane, laid down in place about its middle line:
+// the near edge comes toward the viewer and is the widest.
+TransformTag shelfLaid(const DockView& v) {
   const Shelf s;
   return transform({
-    .translate = translate,
-    .scale = scale,
+    .translate = {v.layout.left, frameOf(v).middle - s.depth / 2},
     .tilt = {s.tilt, 0},
     .perspective = s.perspective,
-    .anchor = anchor,
   });
 }
 
-// The window, mirrored on the shelf (K89): a copy, flipped and
-// scaled onto its spot on the shelf's plane, tilted with it, fading
-// toward the near edge, and inert.
-Block windowMirror(const DockView& v) {
-  const Mirror m = mirrorOnto(v.windowSize, v.mirror, shelfPlane(v));
-  return column(
-    shelfTilt(m.translate, m.anchor, {m.scale.x, -m.scale.y}),
-    fade({
-      .edge = FadeEdge::Bottom,
-      .length = 0,
-      .fromAlpha = 0.35f,
-      .toAlpha = 0,
-    }),
-    inert(),
-    v.window
+// The window's image in the shelf (K89): a copy in the shelf's plane,
+// laid down with it, cut to it, and inert. The copy fades from its
+// bottom edge, the part nearest the glass, over the shelf's depth.
+// Flipped about its top edge, its bottom-left lands on the image's
+// corner; it hangs under the plane's area, so it lifts by the depth.
+Block windowMirror(const DockView& v, const ShelfReflection& r) {
+  const float depth = Shelf{}.depth;
+  return anchored(
+    {
+      .children =
+        {
+          art(Veil{.size = {v.layout.width, depth}}),
+          column(
+            transform({
+              .translate = {r.at.x, r.at.y + v.windowSize.y - depth},
+              .scale = {1, -1},
+              .anchor = {0, 0},
+            }),
+            fade({
+              .edge = FadeEdge::Bottom,
+              .length = depth,
+              .fromAlpha = 0.35f,
+              .toAlpha = 0,
+            }),
+            v.window
+          ),
+        },
+    },
+    shelfLaid(v),
+    clip(),
+    inert()
   );
 }
 
@@ -302,12 +309,9 @@ float dockBaseline(Vec2 screen) {
 }
 
 Block dockShelf(const DockView& v) {
-  const Plane p = shelfPlane(v);
   return column(
-    shelfTilt(
-      {v.layout.left, p.center.y - p.depth / 2}, {0.5f, 0.5f}, {1, 1}
-    ),
-    art(ShelfPlate{.width = v.layout.width, .depth = p.depth})
+    shelfLaid(v),
+    art(ShelfPlate{.width = v.layout.width, .depth = Shelf{}.depth})
   );
 }
 
@@ -320,7 +324,7 @@ Block dock(const DockView& v) {
       lights.children.push_back(runningLight(v, i));
   return stack(
     dockShelf(v),
-    windowMirror(v),
+    v.mirror ? windowMirror(v, *v.mirror) : Block(stack()),
     std::move(lights),
     column(
       translate(0, top),
