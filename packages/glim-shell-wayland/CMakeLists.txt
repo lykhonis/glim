@@ -66,3 +66,17 @@ endif()
 set_source_files_properties(src/Window.cpp PROPERTIES COMPILE_DEFINITIONS GLIM_SOFTWARE=1)
 set_source_files_properties(${GLIM_WL_PROTOCOL_SOURCES} PROPERTIES COMPILE_FLAGS "-w")
 glim_target_defaults(glim-shell)
+
+# The pointer and input method tools/wayland-text-e2e.sh drives under sway (N8.9).
+if(GLIM_HOST_TESTS AND GLIM_HAS_TEXT_INPUT_V3)
+    set(GLIM_WL_PROTOCOL_SOURCES)
+    set(GLIM_WL_PROTOCOL_HEADERS)
+    glim_wayland_protocol("${PROJECT_SOURCE_DIR}/vendor/wlr-protocols/input-method-unstable-v2.xml")
+    glim_wayland_protocol("${PROJECT_SOURCE_DIR}/vendor/wlr-protocols/wlr-virtual-pointer-unstable-v1.xml")
+    add_executable(glim-wayland-input-probe tests/input_probe.cpp
+        ${GLIM_WL_PROTOCOL_SOURCES} ${GLIM_WL_PROTOCOL_HEADERS})
+    target_include_directories(glim-wayland-input-probe PRIVATE ${_glim_wl_gen} ${WAYLAND_CLIENT_INCLUDE_DIRS})
+    target_link_libraries(glim-wayland-input-probe PRIVATE ${WAYLAND_CLIENT_LIBRARIES})
+    set_source_files_properties(${GLIM_WL_PROTOCOL_SOURCES} PROPERTIES COMPILE_FLAGS "-w")
+    glim_test_defaults(glim-wayland-input-probe)
+endif()
