@@ -217,22 +217,11 @@ inline Block webPage(const WebScreen& s) {
   );
 }
 
-// A reflection is a composition (K89): the page drawn again, flipped
-// about its bottom edge, fading out over kWebReflect, and inert.
+// The page over its mirror (K89 reflection recipe), fading out over
+// kWebReflect.
 inline Block webReflected(const WebScreen& s) {
-  return stack(
-    webPage(s),
-    column(
-      transform({.scale = {1, -1}, .anchor = {0.5f, 1}}),
-      fade(
-        {.edge = FadeEdge::Bottom,
-         .length = kWebReflect,
-         .fromAlpha = 0.35f,
-         .toAlpha = 0}
-      ),
-      inert(),
-      webPage(s)
-    )
+  return reflected(
+    {.content = webPage(s), .length = kWebReflect, .alpha = 0.35f}
   );
 }
 

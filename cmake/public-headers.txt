@@ -82,6 +82,7 @@ packages/glim-toolkit/include/glim/toolkit/Measure.h
 packages/glim-toolkit/include/glim/toolkit/Motion.h
 packages/glim-toolkit/include/glim/toolkit/Ops.h
 packages/glim-toolkit/include/glim/toolkit/Place.h
+packages/glim-toolkit/include/glim/toolkit/Reflection.h
 packages/glim-toolkit/include/glim/toolkit/Scope.h
 packages/glim-toolkit/include/glim/toolkit/Screen.h
 packages/glim-toolkit/include/glim/toolkit/State.h

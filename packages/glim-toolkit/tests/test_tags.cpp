@@ -223,6 +223,18 @@ void test_tags() {
       dispatchPointer(tree, tb, pb.x + 4, pb.y + 4, Event::borrow(PointerDown{pb.x + 4, pb.y + 4}))
     );
     assert(taps == 1);
+
+    // reflected is that composition by name: the same ops, one
+    // focusable, and the mirror still reaches nothing.
+    Block named = reflected({.content = page(), .length = 30, .alpha = 0.4f});
+    Box nb = place(named, {0, 720, 0, 480});
+    assert(nb.w == tb.w && nb.h == tb.h);
+    OpsRecorder named_rec;
+    paintTree(named, nb, Engine{}, named_rec, feed);
+    assert(named_rec.ops == rec.ops);
+    assert(focusables(named, nb, Engine{}).size() == 1);
+    assert(!dispatchPointer(named, nb, pb.x + 4, below, Event::borrow(PointerDown{pb.x + 4, below}))
+    );
   }
 
   // Alpha scaling keeps the color, rounds, and is exact at both ends.
