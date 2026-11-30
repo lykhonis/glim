@@ -3,6 +3,7 @@
 #include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/TextCommands.h>
+#include <glim/shell/TextKeys.h>
 #include <glim/shell/Utf16.h>
 
 #if defined(__APPLE__)
@@ -166,6 +167,97 @@ int main() {
     assert(cmd("moveToBeginningOfDocumentAndModifySelection:").unit == TextInputUnit::Document);
     assert(cmd("undo:").op == TextInputOp::Undo && cmd("redo:").op == TextInputOp::Redo);
     assert(!glim::shell::textCommand("insertNewline:") && !glim::shell::textCommand("bogus:"));
+
+    // PC key chords (Wayland, Android hardware keys, custom hosts) map onto
+    // the same changes, or onto the clipboard; every entry is checked.
+    {
+      using glim::shell::TextClipboard;
+      using glim::shell::TextKey;
+      using glim::shell::TextKeyChord;
+      using glim::shell::TextKeyCommand;
+      using O = TextInputOp;
+      using U = TextInputUnit;
+      struct Change {
+        TextKeyChord chord;
+        O op;
+        U unit;
+        bool extend;
+      };
+      const Change changes[] = {
+        {{.key = TextKey::Left}, O::MoveLeft, U::Character, false},
+        {{.key = TextKey::Right}, O::MoveRight, U::Character, false},
+        {{.key = TextKey::Left, .shift = true}, O::MoveLeft, U::Character, true},
+        {{.key = TextKey::Right, .shift = true}, O::MoveRight, U::Character, true},
+        {{.key = TextKey::Left, .ctrl = true}, O::MoveLeft, U::Word, false},
+        {{.key = TextKey::Right, .ctrl = true}, O::MoveRight, U::Word, false},
+        {{.key = TextKey::Left, .shift = true, .ctrl = true}, O::MoveLeft, U::Word, true},
+        {{.key = TextKey::Right, .shift = true, .ctrl = true}, O::MoveRight, U::Word, true},
+        {{.key = TextKey::Home}, O::MoveLeft, U::Line, false},
+        {{.key = TextKey::End}, O::MoveRight, U::Line, false},
+        {{.key = TextKey::Home, .shift = true}, O::MoveLeft, U::Line, true},
+        {{.key = TextKey::End, .shift = true}, O::MoveRight, U::Line, true},
+        {{.key = TextKey::Home, .ctrl = true}, O::MoveLeft, U::Document, false},
+        {{.key = TextKey::End, .ctrl = true}, O::MoveRight, U::Document, false},
+        {{.key = TextKey::Home, .shift = true, .ctrl = true}, O::MoveLeft, U::Document, true},
+        {{.key = TextKey::End, .shift = true, .ctrl = true}, O::MoveRight, U::Document, true},
+        {{.key = TextKey::Up}, O::MoveLeft, U::Document, false},
+        {{.key = TextKey::Down}, O::MoveRight, U::Document, false},
+        {{.key = TextKey::Up, .shift = true}, O::MoveLeft, U::Document, true},
+        {{.key = TextKey::Down, .shift = true}, O::MoveRight, U::Document, true},
+        {{.key = TextKey::Backspace}, O::DeleteBackward, U::Character, false},
+        {{.key = TextKey::Backspace, .shift = true}, O::DeleteBackward, U::Character, false},
+        {{.key = TextKey::Delete}, O::DeleteForward, U::Character, false},
+        {{.key = TextKey::Backspace, .ctrl = true}, O::DeleteBackward, U::Word, false},
+        {{.key = TextKey::Delete, .ctrl = true}, O::DeleteForward, U::Word, false},
+        {{.key = TextKey::A, .ctrl = true}, O::SelectAll, U::Character, false},
+        {{.key = TextKey::Z, .ctrl = true}, O::Undo, U::Character, false},
+        {{.key = TextKey::Y, .ctrl = true}, O::Redo, U::Character, false},
+        {{.key = TextKey::Z, .shift = true, .ctrl = true}, O::Redo, U::Character, false},
+      };
+      for (const Change& c : changes) {
+        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord);
+        assert(got && std::holds_alternative<glim::shell::TextInputChange>(*got));
+        const auto& change = std::get<glim::shell::TextInputChange>(*got);
+        assert(change.op == c.op && change.unit == c.unit && change.extend == c.extend);
+      }
+      struct Clip {
+        TextKeyChord chord;
+        TextClipboard op;
+      };
+      const Clip clips[] = {
+        {{.key = TextKey::X, .ctrl = true}, TextClipboard::Cut},
+        {{.key = TextKey::C, .ctrl = true}, TextClipboard::Copy},
+        {{.key = TextKey::V, .ctrl = true}, TextClipboard::Paste},
+        {{.key = TextKey::Delete, .shift = true}, TextClipboard::Cut},
+        {{.key = TextKey::Insert, .ctrl = true}, TextClipboard::Copy},
+        {{.key = TextKey::Insert, .shift = true}, TextClipboard::Paste},
+      };
+      for (const Clip& c : clips) {
+        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord);
+        assert(got && std::holds_alternative<TextClipboard>(*got));
+        assert(std::get<TextClipboard>(*got) == c.op);
+      }
+      // Plain letters type through the IME; AltGr chords type characters.
+      const TextKeyChord pass[] = {
+        {.key = TextKey::A},
+        {.key = TextKey::Z, .shift = true},
+        {.key = TextKey::Insert},
+        {.key = TextKey::C, .ctrl = true, .alt = true},
+        {.key = TextKey::Left, .alt = true},
+      };
+      for (const TextKeyChord& c : pass) assert(!glim::shell::textKeyCommand(c));
+      // A command becomes the field's changes; clipboard edits follow
+      // ClipboardEdits, so a secure field cuts nothing.
+      const glim::shell::TextInputState secure{
+        .active = true, .secure = true, .text = "ab", .selection = {0, 2}
+      };
+      const auto moved = glim::shell::textKeyEdits(
+        secure, glim::shell::TextInputChange{.op = O::MoveLeft, .unit = U::Word}
+      );
+      assert(moved.size() == 1 && moved[0].op == O::MoveLeft && moved[0].unit == U::Word);
+      assert(glim::shell::textKeyEdits(secure, TextClipboard::Cut).empty());
+      assert(glim::shell::textKeyEdits(secure, TextClipboard::Copy).empty());
+    }
 
     // UTF-16 units, as UIKit, Android and the browser count, map to UTF-8
     // bytes and back: 你 is 3 bytes and 1 unit, 😀 is 4 bytes and 2 units.
