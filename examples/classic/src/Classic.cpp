@@ -148,7 +148,7 @@ Block classicTree(
     .menuBar =
       {
         .width = screen.x,
-        .menus = menuBarMenus(can),
+        .menus = menuBarMenus(can, *menus),
         .state = *menus,
         .set =
           [menus](MenuState next) {

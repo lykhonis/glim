@@ -162,7 +162,7 @@ Block dropMenu(const MenuBarView& v, const Menu& menu) {
       .label = item.label,
       .width = Look::kMenuW,
       .enabled = item.enabled,
-      .lit = item.enabled && v.state.lit == i,
+      .lit = item.lit,
     });
     if (item.enabled)
       row = tap(

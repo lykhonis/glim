@@ -283,7 +283,7 @@ void testMenus() {
           if (i.label == label) return i;
       std::abort();
     };
-  const std::vector<Menu> none = menuBarMenus({});
+  const std::vector<Menu> none = menuBarMenus({}, {});
   assert(none.size() == 6 && none[0].title == "Notes");
   assert(none[5].title == "Help");
   assert(item(none, "About Classic").enabled);
@@ -293,13 +293,34 @@ void testMenus() {
     !item(none, "Minimize").enabled &&
     !item(none, "Classic Help").enabled
   );
-  const std::vector<Menu> some = menuBarMenus({
-    .edits = {TextAction::Undo, TextAction::Paste},
-    .quit = true,
-  });
+  const std::vector<Menu> some = menuBarMenus(
+    {
+      .edits = {TextAction::Undo, TextAction::Paste},
+      .quit = true,
+    },
+    {}
+  );
   assert(item(some, "Undo").enabled && item(some, "Paste").enabled);
   assert(!item(some, "Redo").enabled && !item(some, "Copy").enabled);
   assert(item(some, "Quit Classic").enabled);
+  // Only the open menu's lit item lights, and only when enabled.
+  const auto lights = [&](const MenuState& s) {
+    std::vector<std::string> out;
+    for (const Menu& m : menuBarMenus({.edits = {TextAction::Copy}}, s))
+      for (const MenuItem& i : m.items)
+        if (i.lit) out.push_back(i.label);
+    return out;
+  };
+  assert(lights({}).empty());
+  assert(
+    (lights({.open = 2, .lit = 3}) == std::vector<std::string>{"Copy"})
+  );
+  assert(lights({.open = 2, .lit = 2}).empty());
+  assert(lights({.open = 2}).empty());
+  assert(
+    (lights({.open = 1, .lit = 0}) ==
+     std::vector<std::string>{"New Note"})
+  );
   assert(editAction(MenuCommand::SelectAll) == TextAction::SelectAll);
   assert(!editAction(MenuCommand::Save));
 }

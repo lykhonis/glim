@@ -34,6 +34,7 @@ struct MenuItem {
   std::string label;
   MenuCommand command = MenuCommand::About;
   bool enabled = false;
+  bool lit = false;
 };
 
 struct Menu {
@@ -48,17 +49,20 @@ struct MenuAbilities {
   bool quit = false;
 };
 
-// Notes, File, Edit, Format, Window and Help, in bar order.
-std::vector<Menu> menuBarMenus(const MenuAbilities& can);
-
-// The edit action a command runs on the focused field, if it is one.
-std::optional<toolkit::TextAction> editAction(MenuCommand command);
-
 struct MenuState {
   std::optional<std::size_t> open;
   std::optional<std::size_t> lit;
   bool operator==(const MenuState&) const = default;
 };
+
+// Notes, File, Edit, Format, Window and Help, in bar order, with the
+// open menu's item lit when it is enabled.
+std::vector<Menu> menuBarMenus(
+  const MenuAbilities& can, const MenuState& state
+);
+
+// The edit action a command runs on the focused field, if it is one.
+std::optional<toolkit::TextAction> editAction(MenuCommand command);
 
 // A press on a title opens its menu, or closes it when already open.
 MenuState pressTitle(const MenuState& s, std::size_t menu);

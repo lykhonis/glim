@@ -31,7 +31,9 @@ std::optional<TextAction> editAction(MenuCommand command) {
   return std::nullopt;
 }
 
-std::vector<Menu> menuBarMenus(const MenuAbilities& can) {
+std::vector<Menu> menuBarMenus(
+  const MenuAbilities& can, const MenuState& state
+) {
   std::vector<MenuItem> edits;
   for (const auto& [command, action] : kEditCommands) {
     const bool on =
@@ -41,7 +43,7 @@ std::vector<Menu> menuBarMenus(const MenuAbilities& can) {
       {std::string(toolkit::textActionLabel(action)), command, on}
     );
   }
-  return {
+  std::vector<Menu> menus{
     {"Notes",
      {
        {"About Classic", MenuCommand::About, true},
@@ -61,6 +63,14 @@ std::vector<Menu> menuBarMenus(const MenuAbilities& can) {
      }},
     {"Help", {{"Classic Help", MenuCommand::Help, false}}},
   };
+  if (state.open && state.lit && *state.open < menus.size()) {
+    std::vector<MenuItem>& items = menus[*state.open].items;
+    if (*state.lit < items.size()) {
+      MenuItem& item = items[*state.lit];
+      item.lit = item.enabled;
+    }
+  }
+  return menus;
 }
 
 MenuState pressTitle(const MenuState& s, std::size_t menu) {
