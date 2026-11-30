@@ -51,6 +51,15 @@ if(GLIM_HOST_TESTS)
     glim_test_defaults(glim-feed-test)
     add_test(NAME glim-feed-test COMMAND glim-feed-test)
 
+    add_executable(glim-clip-golden tests/clip_golden_test.cpp)
+    target_link_libraries(glim-clip-golden PRIVATE glim::toolkit-host)
+    glim_test_defaults(glim-clip-golden)
+    foreach(_ratio 1 2)
+        add_test(NAME glim-clip-${_ratio}x-golden
+                 COMMAND glim-clip-golden ${_ratio}
+                         "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/clip-${_ratio}x.png")
+    endforeach()
+
     if(TARGET glim::gpu-metal AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         add_executable(glim-surface-metal-test tests/surface_metal_test.mm)
         set_source_files_properties(tests/surface_metal_test.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")

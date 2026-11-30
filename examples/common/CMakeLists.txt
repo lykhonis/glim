@@ -37,3 +37,13 @@ foreach(_scene shapes gradients)
             ARGS ${_scene} ${_ratio})
     endforeach()
 endforeach()
+
+# The toolkit's clip() goldens (packages/glim-toolkit-host/tests).
+set(_glim_clip "${CMAKE_SOURCE_DIR}/packages/glim-toolkit-host/tests")
+foreach(_ratio 1 2)
+    glim_add_gpu_golden(toolkit-clip-${_ratio}x
+        GOLDEN "${_glim_clip}/golden/clip-${_ratio}x.png"
+        SOURCES "${_glim_clip}/clip_gpu_golden.cpp"
+        LIBS glim::toolkit-host
+        ARGS ${_ratio})
+endforeach()

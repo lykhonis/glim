@@ -9,6 +9,7 @@
 #include "glim/toolkit/Block.h"
 #include "glim/toolkit/Custom.h"
 #include "glim/toolkit/Place.h"
+#include "glim/toolkit/Tags.h"
 #include "glim/toolkit/theme/Keys.h"
 
 namespace glim {
@@ -96,8 +97,10 @@ inline bool canHandle(const Block& b) {
   return found;
 }
 
-// Wrapper-transparent: slot tags never break the scroll clip.
+// Wrapper-transparent: slot tags never break the scroll clip. A clip tag
+// cuts any node the way a Roll cuts its rows.
 inline bool clipsChildren(const Block& b) {
+  if (b.has<ClipTag>()) return true;
   if (auto c = b.get<Custom>()) return c->get().clipsChildren();
   bool found = false;
   std::visit(

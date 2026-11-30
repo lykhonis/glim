@@ -161,6 +161,46 @@ int checkCullKeepsPixels() {
   return failures;
 }
 
+// A clip cuts in both axes: no shape kind, straight or turned, paints a
+// pixel wholly outside a sharp or rounded clip.
+int checkClipCutsBothAxes() {
+  using namespace glim::paint;
+  std::uint32_t seed = 5;
+  auto pick = [&](int lo, int hi) {
+    return static_cast<float>(lo) +
+           static_cast<float>(lcg(seed) % static_cast<std::uint32_t>((hi - lo) * 10)) / 10.f;
+  };
+  const Matter white = Matter::solid(glim::Color{255, 255, 255, 255});
+  int failures = 0;
+  for (int c = 0; c < 300; ++c) {
+    const glim::Rect rect{{pick(-20, 30), pick(-20, 20)}, {pick(10, 90), pick(10, 70)}};
+    Shape shape = FillRect{rect, white};
+    if (c % 3 == 1) shape = FillRounded{rect, glim::Radius{pick(0, 10)}, white};
+    if (c % 3 == 2) shape = Stroke{rect, glim::Radius{pick(0, 8)}, pick(1, 6), white};
+    ClipState clip;
+    clip.active = true;
+    clip.rect = {{pick(0, 30), pick(0, 20)}, {pick(4, 30), pick(4, 24)}};
+    if (c % 2) clip.radius = glim::Radius{pick(0, 4)};
+    const glim::Mat4 world = c % 4 == 3
+                               ? turnAbout(pick(0, kTargetW), pick(0, kTargetH), pick(0, 6))
+                               : glim::Mat4::identity();
+    const std::vector<float> got = painted(flattenWorld(shape, world, clip, std::nullopt));
+    for (int y = 0; y < kTargetH; ++y)
+      for (int x = 0; x < kTargetW; ++x) {
+        const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+        const bool outside =
+          fx + 1.f <= clip.rect.origin.x || fx >= clip.rect.origin.x + clip.rect.size.x ||
+          fy + 1.f <= clip.rect.origin.y || fy >= clip.rect.origin.y + clip.rect.size.y;
+        if (!outside || got[static_cast<std::size_t>(y * kTargetW + x)] <= 1e-5f) continue;
+        std::cerr << "clip case " << c << " paints " << x << "," << y << " outside the clip\n";
+        ++failures;
+        y = kTargetH;
+        break;
+      }
+  }
+  return failures;
+}
+
 }  // namespace
 
 int main() {
@@ -264,7 +304,8 @@ int main() {
       return EXIT_FAILURE;
     }
   }
-  if (checkRotatedCull() + checkCullKeepsPixels() > 0) return EXIT_FAILURE;
+  if (checkRotatedCull() + checkCullKeepsPixels() + checkClipCutsBothAxes() > 0)
+    return EXIT_FAILURE;
   std::cout << "strip_test ok\n";
   return EXIT_SUCCESS;
 }

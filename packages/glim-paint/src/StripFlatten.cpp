@@ -312,17 +312,15 @@ void clipStrips(std::vector<Strip>& strips, const ClipState& clip) {
   std::vector<Strip> out;
   out.reserve(strips.size());
   for (const Strip& s : strips) {
-    const float sy0 = s.y;
-    const float sy1 = s.y + s.height;
-    Strip acc;
-    acc.y = s.y;
-    acc.height = s.height;
     for (const Strip& m : clipMask) {
-      const float my0 = m.y;
-      const float my1 = m.y + m.height;
-      if (my1 <= sy0 || my0 >= sy1) {
+      const float y0 = std::max(s.y, m.y);
+      const float y1 = std::min(s.y + s.height, m.y + m.height);
+      if (y1 <= y0) {
         continue;
       }
+      Strip acc;
+      acc.y = y0;
+      acc.height = y1 - y0;
       for (const StripSpan& a : s.spans) {
         for (const StripSpan& b : m.spans) {
           const float x0 = std::max(a.x0, b.x0);
@@ -330,9 +328,9 @@ void clipStrips(std::vector<Strip>& strips, const ClipState& clip) {
           addSpan(acc, x0, x1, a.coverage * b.coverage);
         }
       }
-    }
-    if (!acc.spans.empty()) {
-      out.push_back(std::move(acc));
+      if (!acc.spans.empty()) {
+        out.push_back(std::move(acc));
+      }
     }
   }
   strips = std::move(out);

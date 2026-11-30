@@ -237,6 +237,53 @@ void test_tags() {
     );
   }
 
+  // A clip cuts a node's children to its own box, in its own space: the
+  // clip op sits inside the node's transform, and a press where a child
+  // overflows the box misses it, moved, turned or tilted.
+  for (const TransformTag& t :
+       {translate(30, 20),
+        transform({.rotate = 30}),
+        transform({.tilt = {40, 0}, .perspective = 400})}) {
+    int taps = 0;
+    Block tree = column(
+      pad(60),
+      column(
+        t,
+        clip(),
+        column(
+          translate(0, -40),
+          tap(
+            lines("page"), [&taps] { ++taps; }, pad(40, 20)
+          )
+        )
+      )
+    );
+    Box tb = place(tree, {0, 720, 0, 480});
+    const Box cb = focusBox(tree, tb, 0);
+    OpsRecorder rec;
+    TestFeed feed;
+    paintTree(tree, tb, Engine{}, rec, feed);
+    int transforms = 0, clips = 0;
+    for (const auto& o : rec.ops) {
+      transforms += o.kind == Op::Kind::PushTransform;
+      if (o.kind != Op::Kind::PushClip) continue;
+      ++clips;
+      assert(transforms == 1);
+      assert(o.box.x == cb.x && o.box.y == cb.y && o.box.w == cb.w && o.box.h == cb.h);
+    }
+    assert(clips == 1);
+    const glim::Mat4 m = transformMatrix(t, cb);
+    const auto onScreen = [&](float x, float y) {
+      const glim::Vec3 q = glim::projectPlane(m, {x, y});
+      return glim::Vec2{q.x / q.z, q.y / q.z};
+    };
+    const float cx = cb.x + cb.w / 2;
+    const glim::Vec2 cut = onScreen(cx, cb.y - 20), kept = onScreen(cx, cb.y + 8);
+    assert(!dispatchPointer(tree, tb, cut.x, cut.y, Event::borrow(PointerDown{cut.x, cut.y})));
+    assert(dispatchPointer(tree, tb, kept.x, kept.y, Event::borrow(PointerDown{kept.x, kept.y})));
+    assert(taps == 1);
+  }
+
   // Alpha scaling keeps the color, rounds, and is exact at both ends.
   assert(scaleAlpha(0x10203080u, 1.f) == 0x10203080u);
   assert(scaleAlpha(0x10203080u, 0.f) == 0x10203000u);
