@@ -60,7 +60,8 @@ int runGpuGolden(
   char** argv,
   const char* defaultGolden,
   GpuBand band,
-  const RecordScene& record
+  const RecordScene& record,
+  float pixelRatio
 ) {
   const char* goldenPath = argc > 1 ? argv[1] : defaultGolden;
   image::Image want;
@@ -90,7 +91,8 @@ int runGpuGolden(
     return EXIT_FAILURE;
   }
   const Vec2 size{
-    static_cast<float>(width), static_cast<float>(height)
+    static_cast<float>(width) / pixelRatio,
+    static_cast<float>(height) / pixelRatio
   };
   paint::Context ctx;
   ctx.setSize(size);

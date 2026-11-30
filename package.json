@@ -14,6 +14,7 @@
     "lint": "node -e \"require('./tools/githooks/checks').lint()\"",
     "shaders": "node tools/shaders.mjs",
     "startup": "node tools/startup.mjs",
+    "bench-gate": "node tools/bench-gate.mjs",
     "package-test": "node tools/package-test.mjs",
     "xcframework": "node tools/xcframework.mjs",
     "apple-sample": "node tools/apple-sample.mjs",

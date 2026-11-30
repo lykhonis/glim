@@ -9,10 +9,11 @@ if(GLIM_HOST_TESTS AND GLIM_GPU MATCHES "^(vulkan|metal)$")
     endif()
 endif()
 
-# glim_add_gpu_golden(<example> GOLDEN <png> SOURCES <files...> [LIBS <libs...>])
+# glim_add_gpu_golden(<example> GOLDEN <png> SOURCES <files...> [LIBS <libs...>] [ARGS <args...>])
 # Adds test glim-<example>-<gpu>-golden; no-op without a headless-capable GPU.
+# ARGS follow the golden path on the test's command line.
 function(glim_add_gpu_golden example)
-    cmake_parse_arguments(ARG "" "GOLDEN" "SOURCES;LIBS" ${ARGN})
+    cmake_parse_arguments(ARG "" "GOLDEN" "SOURCES;LIBS;ARGS" ${ARGN})
     if(NOT TARGET glim-gpu-golden)
         return()
     endif()
@@ -22,5 +23,17 @@ function(glim_add_gpu_golden example)
     target_link_libraries(${_t} PRIVATE glim-gpu-golden ${ARG_LIBS})
     glim_test_defaults(${_t})
     target_compile_definitions(${_t} PRIVATE GLIM_GOLDEN=1)
-    add_test(NAME ${_t} COMMAND ${_t} "${ARG_GOLDEN}")
+    add_test(NAME ${_t} COMMAND ${_t} "${ARG_GOLDEN}" ${ARG_ARGS})
 endfunction()
+
+# Paint's rotated-world goldens (packages/glim-paint/tests): the harness
+# above is defined after glim-paint, so they register here.
+set(_glim_rotated "${CMAKE_SOURCE_DIR}/packages/glim-paint/tests")
+foreach(_scene shapes gradients)
+    foreach(_ratio 1 2)
+        glim_add_gpu_golden(paint-rotated-${_scene}-${_ratio}x
+            GOLDEN "${_glim_rotated}/golden/rotated-${_scene}-${_ratio}x.png"
+            SOURCES "${_glim_rotated}/rotated_gpu_golden.cpp"
+            ARGS ${_scene} ${_ratio})
+    endforeach()
+endforeach()

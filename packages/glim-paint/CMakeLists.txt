@@ -189,6 +189,17 @@ if(GLIM_HOST_TESTS)
     glim_test_defaults(glim-gradient-test)
     add_test(NAME glim-gradient-test COMMAND glim-gradient-test)
 
+    add_executable(glim-rotated-golden tests/rotated_golden_test.cpp)
+    target_link_libraries(glim-rotated-golden PRIVATE glim::paint-cpu glim::image)
+    glim_test_defaults(glim-rotated-golden)
+    foreach(_scene shapes gradients)
+        foreach(_ratio 1 2)
+            add_test(NAME glim-rotated-${_scene}-${_ratio}x-golden
+                     COMMAND glim-rotated-golden ${_scene} ${_ratio}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/rotated-${_scene}-${_ratio}x.png")
+        endforeach()
+    endforeach()
+
     add_executable(glim-embed-cpu-test tests/embed_cpu_test.cpp)
     target_link_libraries(glim-embed-cpu-test PRIVATE glim::paint-embed-cpu)
     glim_test_defaults(glim-embed-cpu-test)
@@ -204,5 +215,5 @@ if(GLIM_HOST_TESTS)
     add_custom_target(glim-paint-tests DEPENDS glim-merge-test glim-encode-test glim-cpu-test
                       glim-glyph-test glim-slot-test glim-foreign-test
                       glim-glass-test glim-hit-test glim-perf-test glim-reuse-test glim-gradient-test
-                      glim-embed-cpu-test glim-lensmath-test)
+                      glim-embed-cpu-test glim-lensmath-test glim-rotated-golden)
 endif()

@@ -20,6 +20,16 @@
         "ctestRegex": "glim-merge-test|glim-encode-test|glim-cpu-test|glim-glyph-test|glim-slot-test|glim-foreign-test|glim-glass-test|glim-hit-test"
       }
     },
+    "regen-goldens": {
+      "executor": "@glim/native:cmake",
+      "cache": false,
+      "options": {
+        "preset": "macos-metal-debug",
+        "target": "glim-rotated-golden",
+        "ctestRegex": "^glim-rotated-.*-golden$",
+        "ctestEnv": { "GLIM_GOLDEN_UPDATE": "1" }
+      }
+    },
     "wasm-smoke": {
       "executor": "@glim/native:cmake",
       "options": {

@@ -20,13 +20,15 @@ using RecordScene = std::function<void(paint::Context&, Vec2)>;
 
 // Headless device for the build's GPU backend → drawToTarget →
 // readPixels, compared to the CPU golden (argv[1], else defaultGolden).
+// The scene is recorded at the golden's size divided by pixelRatio.
 // Returns exit code.
 int runGpuGolden(
   int argc,
   char** argv,
   const char* defaultGolden,
   GpuBand band,
-  const RecordScene& record
+  const RecordScene& record,
+  float pixelRatio = 1.f
 );
 
 }  // namespace glim::examples
