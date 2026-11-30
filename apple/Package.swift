@@ -21,6 +21,7 @@ let package = Package(
                 .linkedFramework("IOSurface"),
                 .linkedFramework("AppKit", .when(platforms: [.macOS])),
                 .linkedFramework("CoreVideo", .when(platforms: [.macOS])),
+                .linkedFramework("Carbon", .when(platforms: [.macOS])),
                 .linkedFramework("UIKit", .when(platforms: [.iOS, .tvOS])),
                 .linkedFramework("CoreGraphics", .when(platforms: [.iOS, .tvOS])),
             ]
