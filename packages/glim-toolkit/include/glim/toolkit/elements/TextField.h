@@ -62,7 +62,7 @@ struct TextField : WithSemantic, WithA11y {
   std::string placeholder;
   TextRules rules;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(width, FieldGeometry::height(), c);
+    return resolveSize(width, FieldGeometry::height(), c);
   }
   void paint(const Box& box, AnySink& sink, const Engine& e) const;
   bool handleAt(const Box& box, const Event& ev) const;

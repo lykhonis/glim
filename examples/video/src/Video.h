@@ -58,7 +58,7 @@ struct VideoPlate {
   const char* kind() const { return kKind; }
   Box place(Constraints c, const Engine&) const {
     const float w = isUnbounded(c.maxW) ? 640.0f : c.maxW;
-    return detail::resolveSize(w, w * 9.0f / 16.0f, c);
+    return resolveSize(w, w * 9.0f / 16.0f, c);
   }
   void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
   A11yExport a11yExport() const {

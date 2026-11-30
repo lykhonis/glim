@@ -27,7 +27,7 @@ struct Space {
   float width = 0.f;
   float height = 0.f;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(width, height, c);
+    return resolveSize(width, height, c);
   }
   void record(const Box&, Rec&) const {}
 };
@@ -87,7 +87,7 @@ struct ClusterChrome {
   static constexpr const char* kKind = "ClusterChrome";
   bool right = false;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(right ? 288.f : 300.f, 784.f, c);
+    return resolveSize(right ? 288.f : 300.f, 784.f, c);
   }
   void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
   void paint(const Box& box, AnySink& sink, const Engine&) const {
@@ -141,7 +141,7 @@ struct BatteryArc {
   float level = 0.72f;  // 0..1
   int rangeKm = 412;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(238.f, 273.f, c);
+    return resolveSize(238.f, 273.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 8);
@@ -237,7 +237,7 @@ struct AltitudeCard {
   int altM = 285;
   int targetM = 300;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(236.f, 204.f, c);
+    return resolveSize(236.f, 204.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 8);
@@ -321,7 +321,7 @@ struct SysStatus {
   static constexpr const char* kKind = "SysStatus";
   int states[4] = {0, 0, 0, 0};  // all nominal
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(283.f, 193.f, c);
+    return resolveSize(283.f, 193.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 4);
@@ -423,7 +423,7 @@ struct Vsi {
   static constexpr const char* kKind = "VSI";
   float rate = 0.23f;  // -1..1 -> -10..+10 m/s
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(237.f, 303.f, c);
+    return resolveSize(237.f, 303.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 6);
@@ -534,7 +534,7 @@ struct NavCard {
   float distanceKm = 12.4f;
   int headingDeg = 128;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(233.f, 179.f, c);
+    return resolveSize(233.f, 179.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 8);
@@ -630,7 +630,7 @@ Block navCard(NavCard n, As&&... as) {
 struct EnvCard {
   static constexpr const char* kKind = "EnvCard";
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(250.f, 198.f, c);
+    return resolveSize(250.f, 198.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 8);
@@ -736,7 +736,7 @@ Block envCard(EnvCard n, As&&... as) {
 struct ModeBar {
   static constexpr const char* kKind = "ModeBar";
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(543.f, 71.f, c);
+    return resolveSize(543.f, 71.f, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 10);

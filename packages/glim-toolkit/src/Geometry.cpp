@@ -2,15 +2,15 @@
 
 namespace glim {
 namespace toolkit {
-namespace detail {
-
-float clampF(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
 Box resolveSize(float naturalW, float naturalH, Constraints c) {
   float w = (c.minW == c.maxW) ? c.maxW : (naturalW < c.minW ? c.minW : naturalW);
   float h = (c.minH == c.maxH) ? c.maxH : (naturalH < c.minH ? c.minH : naturalH);
   return {0, 0, w, h};
 }
+
+namespace detail {
+
+float clampF(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 Constraints inset(Constraints c, float dx, float dy) {
   if (!isUnbounded(c.maxW)) {

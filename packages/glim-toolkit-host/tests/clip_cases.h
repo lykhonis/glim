@@ -26,7 +26,7 @@ struct Overflow {
   static constexpr float kReach = 25.f;
   static constexpr float kCell = 12.f;
   const char* kind() const { return "Overflow"; }
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(kSide, kSide, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(kSide, kSide, c); }
   void paint(const Box& b, AnySink& sink, const Engine&) const {
     const float x0 = b.x - kReach, y0 = b.y - kReach, side = kSide + kReach * 2;
     sink.fill({x0, y0, side, side}, 0x3a6ea5ffu);

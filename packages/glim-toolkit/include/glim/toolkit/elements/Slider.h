@@ -26,7 +26,7 @@ struct Slider : WithSemantic, WithA11y {
   float hi = 1.0f;
   float step = 0.0f;
   float width = 200.0f;
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(width, kHeight, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(width, kHeight, c); }
   void paint(const Box& box, AnySink& sink, const Engine& e) const;
   bool handleAt(const Box& box, const Event& ev) const;
   bool handle(const Event& ev) const;

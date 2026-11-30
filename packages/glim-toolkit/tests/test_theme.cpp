@@ -11,7 +11,7 @@ void test_theme() {
       std::uint32_t* out = nullptr;
       Box place(Constraints c, const Engine& e) const {
         *out = themeColor(e, kTestAccent, kTestAccentDefault);
-        return detail::resolveSize(10, 10, c);
+        return resolveSize(10, 10, c);
       }
     };
     {

@@ -34,7 +34,7 @@ struct SpeedGauge {
   // still.
   float speedRoll = 0.f;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(diameter, diameter, c);
+    return resolveSize(diameter, diameter, c);
   }
 
   // Odometer readout with fixed digit cells: the type and cells come

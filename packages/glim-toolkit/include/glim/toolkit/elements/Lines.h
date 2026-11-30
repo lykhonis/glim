@@ -30,7 +30,7 @@ struct Lines : WithAlign, WithSemantic, WithWrap, WithA11y {
       float lw = static_cast<float>(l.size()) * Tokens::kTypeAdvance;
       if (lw > w) w = lw;
     }
-    return detail::resolveSize(w, static_cast<float>(lines.size()) * Tokens::kTypeLine, c);
+    return resolveSize(w, static_cast<float>(lines.size()) * Tokens::kTypeLine, c);
   }
   void record(const Box& box, Rec& rec) const {
     for (const auto& l : text::layoutPlacedLines(text, box, wrap, align))

@@ -18,7 +18,7 @@ Box measureText(const std::string& text, Constraints c, const Engine& e) {
   if (auto m = e.get<Measurer>()) {
     if (m->get().measure) w = m->get().measure(text.c_str(), Tokens::kTypeLine);
   }
-  return detail::resolveSize(w, Tokens::kTypeLine, c);
+  return resolveSize(w, Tokens::kTypeLine, c);
 }
 
 namespace {

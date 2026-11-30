@@ -15,7 +15,7 @@ struct Sized {
   float w = 50;
   float h = 20;
   const char* kind() const { return "Sized"; }
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(w, h, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(w, h, c); }
 };
 
 // Every point a hover handler heard, nullopt for a leave.
@@ -36,7 +36,7 @@ Block sized(Heard& h, float w = 50, float hgt = 20) { return finish(Sized{w, hgt
 struct Grab {
   int* moves;
   const char* kind() const { return "Grab"; }
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(50.0f, 20.0f, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(50.0f, 20.0f, c); }
   bool handleAt(const Box&, const Event& ev) const {
     if (ev.is<PointerDown>() || ev.is<PointerUp>()) return true;
     if (ev.is<PointerMove>()) {

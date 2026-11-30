@@ -26,7 +26,7 @@ struct PointerPad {
 
   toolkit::Box place(toolkit::Constraints c, const toolkit::Engine&)
     const {
-    return toolkit::detail::resolveSize(width, height, c);
+    return toolkit::resolveSize(width, height, c);
   }
   toolkit::Box innerBox(const toolkit::Box& box) const { return box; }
   toolkit::Box childBox(

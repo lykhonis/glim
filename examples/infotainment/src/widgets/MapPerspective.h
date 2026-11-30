@@ -204,7 +204,7 @@ struct MapPerspective {
   float height = 784.f;
   MapCamera camera;
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(width, height, c);
+    return resolveSize(width, height, c);
   }
   void record(const Box& box, Rec& rec) const {
     rec.push(kKind, box, {}, {}, 8);

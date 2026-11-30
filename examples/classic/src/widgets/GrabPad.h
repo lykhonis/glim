@@ -21,7 +21,7 @@ struct GrabPad {
 
   toolkit::Box place(toolkit::Constraints c, const toolkit::Engine&)
     const {
-    return toolkit::detail::resolveSize(width, height, c);
+    return toolkit::resolveSize(width, height, c);
   }
   void record(const toolkit::Box& box, toolkit::Rec& rec) const {
     rec.push(kKind, box);

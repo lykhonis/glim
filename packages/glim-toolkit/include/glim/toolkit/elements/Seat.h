@@ -20,7 +20,7 @@ struct Seat : WithSemantic, WithA11y {
   std::uint32_t id = 0;
   float width = 0;
   float height = 0;
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(width, height, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(width, height, c); }
   // The hole paints itself, so tag wrappers (expand, semantic) keep it.
   void paint(const Box& box, AnySink& sink, const Engine&) const { sink.slot(box, id); }
   A11yTraits a11yTraits() const { return {.role = A11yRole::TextField}; }

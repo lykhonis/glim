@@ -79,7 +79,7 @@ void test_text() {
     struct Bell {
       State<int> rings;
       const char* kind() const { return "Bell"; }
-      Box place(Constraints c, const Engine&) const { return detail::resolveSize(10, 10, c); }
+      Box place(Constraints c, const Engine&) const { return resolveSize(10, 10, c); }
       bool handle(const Event& ev) const {
         if (ev.is<Ping>()) {
           rings = *rings + 1;
@@ -100,7 +100,7 @@ void test_text() {
     struct MissProbe {
       int& n;
       const char* kind() const { return "MissProbe"; }
-      Box place(Constraints c, const Engine&) const { return detail::resolveSize(10, 10, c); }
+      Box place(Constraints c, const Engine&) const { return resolveSize(10, 10, c); }
       bool handle(const Event&) const {
         ++n;
         return false;

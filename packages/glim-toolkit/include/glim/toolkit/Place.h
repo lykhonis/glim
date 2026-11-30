@@ -103,6 +103,12 @@ void dump(
   std::ostream& os, const Block& b, const Box& box, const Engine& e = Engine{}, int indent = 0
 );
 
+// The box an element with natural size (naturalW, naturalH) takes under `c`,
+// at the origin. A tight axis (min == max) takes exactly that size; a loose
+// axis takes the natural size, raised to the minimum and never cut to the
+// maximum.
+Box resolveSize(float naturalW, float naturalH, Constraints c);
+
 namespace detail {
 
 float clampF(float v, float lo, float hi);
@@ -138,8 +144,8 @@ class PointStack {
 bool handleIn(const Block& b, const Box& box, const PlaneMap& toNode, const Event& ev);
 // 0.5 logical snaps 1px chrome at 2x; layout boxes stay untouched.
 inline float snapHalf(float v) { return std::floor(v * 2.0f + 0.5f) / 2.0f; }
-// Tight proposal forces exact size; loose max never truncates.
-Box resolveSize(float naturalW, float naturalH, Constraints c);
+// Only for the frozen smarthome example; use toolkit::resolveSize.
+using toolkit::resolveSize;
 // Shrink a proposal by pad chrome: max/min reduced by d (floored at 0, unbounded stays unbounded).
 Constraints inset(Constraints c, float dx, float dy);
 

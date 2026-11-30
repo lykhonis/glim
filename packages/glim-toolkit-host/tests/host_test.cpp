@@ -58,7 +58,7 @@ struct LogEmbedder final : glim::toolkit::host::Embedder {
 struct FxCard {
   static constexpr const char* kKind = "FxCard";
   glim::toolkit::Box place(glim::toolkit::Constraints c, const glim::toolkit::Engine&) const {
-    return glim::toolkit::detail::resolveSize(60.f, 40.f, c);
+    return glim::toolkit::resolveSize(60.f, 40.f, c);
   }
   void record(const glim::toolkit::Box& box, glim::toolkit::Rec& rec) const {
     rec.push(kKind, box);
@@ -91,7 +91,7 @@ struct Knob {
   int* value;
   const char* kind() const { return "Knob"; }
   glim::toolkit::Box place(glim::toolkit::Constraints c, const glim::toolkit::Engine&) const {
-    return glim::toolkit::detail::resolveSize(60.0f, 20.0f, c);
+    return glim::toolkit::resolveSize(60.0f, 20.0f, c);
   }
   bool handleAt(const glim::toolkit::Box&, const glim::toolkit::Event& ev) const {
     if (ev.is<glim::toolkit::PointerUp>()) ++*taps;
@@ -1136,7 +1136,7 @@ int main() {
       std::uint32_t& out;
       glim::toolkit::Box place(glim::toolkit::Constraints c, const Engine& e) const {
         out = themeColor(e, kTestCard, kTestCardDefault);
-        return glim::toolkit::detail::resolveSize(10, 10, c);
+        return glim::toolkit::resolveSize(10, 10, c);
       }
     };
     std::uint32_t seen = 0;

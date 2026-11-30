@@ -18,7 +18,7 @@ struct Seen {
 struct Probe {
   Seen* seen;
   const char* kind() const { return "Probe"; }
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(50.0f, 20.0f, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(50.0f, 20.0f, c); }
   bool handleAt(const Box& b, const Event& ev) const {
     auto d = ev.as<PointerDown>();
     if (!d) return false;
@@ -31,7 +31,7 @@ struct Probe {
 struct Stepper {
   int* value;
   const char* kind() const { return "Stepper"; }
-  Box place(Constraints c, const Engine&) const { return detail::resolveSize(50.0f, 20.0f, c); }
+  Box place(Constraints c, const Engine&) const { return resolveSize(50.0f, 20.0f, c); }
   bool handleAt(const Box&, const Event& ev) const {
     auto a = ev.as<Adjust>();
     if (!a) return false;

@@ -9,7 +9,7 @@
 namespace glim::classic {
 
 using toolkit::BlendMode;
-using toolkit::detail::resolveSize;
+using toolkit::resolveSize;
 
 namespace {
 

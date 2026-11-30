@@ -94,7 +94,7 @@ struct TintProbe {
   Box place(Constraints c, const Engine& e) const {
     auto t = e.get<Tint>();
     seen = t ? t->get().v : -1;
-    return detail::resolveSize(10, 10, c);
+    return resolveSize(10, 10, c);
   }
 };
 
@@ -132,7 +132,7 @@ struct AtBox {
   const char* kind() const { return "AtBox"; }
   mutable Box seen{0, 0, 0, 0};
   Box place(Constraints c, const Engine&) const {
-    return glim::toolkit::detail::resolveSize(50.0f, 20.0f, c);
+    return glim::toolkit::resolveSize(50.0f, 20.0f, c);
   }
   bool handleAt(const Box& b, const Event& ev) const {
     if (ev.is<PointerDown>()) {

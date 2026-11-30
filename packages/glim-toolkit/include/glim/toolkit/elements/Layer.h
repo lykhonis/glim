@@ -49,7 +49,7 @@ struct Layer {
   LayerProps props;
   const char* kind() const { return kKind; }
   Box place(Constraints c, const Engine&) const {
-    return detail::resolveSize(props.width, props.height, c);
+    return resolveSize(props.width, props.height, c);
   }
   void paint(const Box& box, AnySink& sink, const Engine&) const {
     if (props.image != 0) {
