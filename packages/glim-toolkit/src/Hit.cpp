@@ -69,15 +69,13 @@ HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine&
     int entered;
   };
   std::vector<Claim> claims;
-  detail::AutoCtx::found().clear();
   detail::PointStack points(x, y);
   const auto inside = [&](const Box& bx) {
     const auto [px, py] = points.point();
     return points.visible() && detail::boxContains(bx, px, py);
   };
   const auto take = [&](const Block& n, const Box& bx) {
-    found = {std::cref(n), bx, points.toNode()};
-    detail::noteHit();
+    found = {std::cref(n), bx, points.toNode(), detail::AutoCtx::path()};
   };
   walk(
     b,
@@ -113,8 +111,9 @@ HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine&
 }
 
 std::vector<HoverAt> hoversAt(const Block& b, const Box& box, float x, float y, const Engine& e) {
-  if (!hitWithBox(b, box, x, y, e).node) return {};
-  const std::vector<int> target = detail::AutoCtx::found();
+  const HitAt hit = hitWithBox(b, box, x, y, e);
+  if (!hit.node) return {};
+  const std::vector<int>& target = hit.path;
   std::vector<HoverAt> out;
   detail::PointStack points(x, y);
   walk(

@@ -74,6 +74,15 @@ void test_hit() {
     assert(dispatchCaptured(tree, tb, 0, Event::borrow(PointerDown{120, 60})));
     assert(near(seen.x, 20) && near(seen.y, 10));
   }
+  // The hit carries its target's walk path; a miss carries none.
+  {
+    Seen first, second;
+    Block tree = column(translate(100, 50), toBlock(Probe{&first}), toBlock(Probe{&second}));
+    Box tb = place(tree, {0, 720, 0, 480});
+    assert((hitWithBox(tree, tb, 110, 75).path == std::vector<int>{1}));
+    assert((hitWithBox(tree, tb, 110, 55).path == std::vector<int>{0}));
+    assert(hitWithBox(tree, tb, 10, 5).path.empty());
+  }
   // Rotate 90 degrees clockwise about the top-left corner: local (30, 10)
   // paints at (-10, 30).
   {

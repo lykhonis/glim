@@ -43,7 +43,7 @@ bool dispatchPointer(
 ) {
   const HitAt at = hitWithBox(b, box, x, y, e);
   if (!at.node) return false;
-  detail::AutoHandle h(e.store ? &e.store->get() : nullptr, detail::AutoCtx::found());
+  detail::AutoHandle h(e.store ? &e.store->get() : nullptr, at.path);
   return detail::handleIn(*at.node, at.box, at.toNode, ev);
 }
 

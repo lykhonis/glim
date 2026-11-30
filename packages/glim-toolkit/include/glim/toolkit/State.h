@@ -35,10 +35,6 @@ struct AutoCtx {
     thread_local bool a = false;
     return a;
   }
-  static std::vector<int>& found() {
-    thread_local std::vector<int> f;
-    return f;
-  }
 };
 struct AutoGuard {
   explicit AutoGuard(Store* s)
@@ -59,7 +55,6 @@ struct PathPush {
   explicit PathPush(int k) { AutoCtx::path().push_back(k); }
   ~PathPush() { AutoCtx::path().pop_back(); }
 };
-inline void noteHit() { AutoCtx::found() = AutoCtx::path(); }
 struct AutoHandle {
   AutoHandle(Store* s, const std::vector<int>& path)
       : store_(AutoCtx::store()), active_(AutoCtx::active()), path_(AutoCtx::path()) {

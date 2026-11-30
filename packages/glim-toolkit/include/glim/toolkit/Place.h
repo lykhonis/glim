@@ -70,12 +70,14 @@ Box mapBox(const PlaneMap& m, const Box& b);
 
 }  // namespace detail
 
-// Hit target, its laid-out box, and window -> its paint space (translate
-// and rotate tags of its ancestors undone). Null node + zero box on miss.
+// Hit target, its laid-out box, window -> its paint space (translate and
+// rotate tags of its ancestors undone) and its walk path. Null node, zero
+// box and empty path on miss.
 struct HitAt {
   BlockRef node;
   Box box{0, 0, 0, 0};
   detail::PlaneMap toNode;
+  std::vector<int> path;
 };
 
 HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine& e = Engine{});
