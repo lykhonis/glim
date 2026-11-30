@@ -153,6 +153,8 @@ TextActionStep textActionStep(
 std::string shownText(const std::string& text, const TextRules& rules);
 // A byte offset into the text, mapped into shownText.
 std::size_t shownOffset(const std::string& text, std::size_t at, const TextRules& rules);
+// A byte range into the text, mapped into shownText.
+TextRange shownRange(const std::string& text, TextRange range, const TextRules& rules);
 
 }  // namespace toolkit
 }  // namespace glim

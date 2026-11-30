@@ -55,8 +55,8 @@ shell::TextInputState shellTextInput(const std::optional<TextFocus>& focus) {
   const TextEdit& e = focus->edit;
   const TextRules& rules = focus->rules;
   const auto shown = [&](TextRange r) {
-    const std::size_t a = shownOffset(e.text, r.start, rules);
-    return shell::TextInputRange{a, shownOffset(e.text, r.end(), rules) - a};
+    const TextRange m = shownRange(e.text, r, rules);
+    return shell::TextInputRange{m.start, m.length};
   };
   shell::TextInputState s;
   s.active = true;

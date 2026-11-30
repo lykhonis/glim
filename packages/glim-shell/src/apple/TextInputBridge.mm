@@ -26,6 +26,12 @@ TextInputRange bytes(const std::string& text, NSRange r) {
   return utf16Bytes(text, r.location, r.length);
 }
 
+NSRange utf16(const std::string& text, TextInputRange range) {
+  const std::size_t a = utf16Units(text, range.start);
+  const std::size_t b = utf16Units(text, range.start + range.length);
+  return NSMakeRange(a, b - a);
+}
+
 }  // namespace glim::shell::detail
 
 @implementation GlimTextInput {
@@ -56,9 +62,7 @@ TextInputRange bytes(const std::string& text, NSRange r) {
 }
 
 - (NSRange)utf16:(TextInputRange)range {
-  const std::size_t a = glim::shell::utf16Units(state_.text, range.start);
-  const std::size_t b = glim::shell::utf16Units(state_.text, range.start + range.length);
-  return NSMakeRange(a, b - a);
+  return glim::shell::detail::utf16(state_.text, range);
 }
 
 - (NSInteger)nearest:(CGFloat)x from:(NSInteger)lo to:(NSInteger)hi {

@@ -317,5 +317,10 @@ std::size_t shownOffset(const std::string& text, std::size_t at, const TextRules
   return text::clusterCount(std::string_view(text).substr(0, at)) * kBullet.size();
 }
 
+TextRange shownRange(const std::string& text, TextRange range, const TextRules& rules) {
+  const std::size_t start = shownOffset(text, range.start, rules);
+  return {start, shownOffset(text, range.end(), rules) - start};
+}
+
 }  // namespace toolkit
 }  // namespace glim

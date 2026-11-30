@@ -32,5 +32,7 @@ namespace glim::shell::detail {
 std::string utf8(id string);
 // UTF-16 units in [0, units) of a UTF-8 string → byte range.
 TextInputRange bytes(const std::string& text, NSRange units);
+// A byte range of a UTF-8 string → UTF-16 units.
+NSRange utf16(const std::string& text, TextInputRange bytes);
 
 }  // namespace glim::shell::detail
