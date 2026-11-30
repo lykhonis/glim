@@ -5,6 +5,7 @@
 
 #include <glim/paint/Context.h>
 #include <glim/toolkit.h>
+#include <glim/toolkit/host/Chrome.h>
 #include <glim/toolkit/host/Paint.h>
 
 #include <string>
@@ -13,7 +14,13 @@ namespace glim::classic {
 
 inline constexpr Vec2 kScreen{1024.0f, 640.0f};
 
-toolkit::Block classicTree(toolkit::Scope app, Vec2 screen);
+// chrome is the window's: its buttons show while the pointer is over
+// the corner they sit in.
+toolkit::Block classicTree(
+  toolkit::Scope app,
+  Vec2 screen,
+  const toolkit::host::WindowChrome& chrome = {}
+);
 
 // The window's size as of the last painted frame, kScreen before one.
 Vec2 screenSize(toolkit::Scope app);

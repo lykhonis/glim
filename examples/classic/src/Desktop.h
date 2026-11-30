@@ -48,12 +48,19 @@ struct DesktopView {
   Photo wallpaper;
   NotesView notes;
   Vec2 windowAt;
+  // Shows or hides the native window's own buttons; empty offscreen.
+  std::function<void(bool visible)> windowButtons;
   DockView dock;
 };
 
 inline constexpr Vec2 kNotesSize{460.0f, 290.0f};
+// The native window's corner its buttons sit in.
+inline constexpr Vec2 kButtonsCorner{80.0f, 28.0f};
 
 toolkit::Block menuBar(float width);
+// Hovering the corner shows the window's buttons; it draws nothing and
+// takes no press, so the window drags from there too.
+toolkit::Block buttonsCorner(std::function<void(bool visible)> show);
 toolkit::Block notesWindow(const NotesView& v);
 // The line the icons stand on, near the shelf's back.
 float dockBaseline(Vec2 screen);

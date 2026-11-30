@@ -142,6 +142,19 @@ Block menuBar(float width) {
   );
 }
 
+Block buttonsCorner(std::function<void(bool visible)> show) {
+  // An empty column padded to the corner's size.
+  return column(
+    pad(
+      static_cast<int>(kButtonsCorner.x / 2),
+      static_cast<int>(kButtonsCorner.y / 2)
+    ),
+    hover([show = std::move(show)](std::optional<Vec2> at) {
+      if (show) show(at.has_value());
+    })
+  );
+}
+
 Block notesWindow(const NotesView& v) {
   const float inner = kNotesSize.x - 40;
   return stack(
@@ -258,7 +271,8 @@ Block desktop(const DesktopView& v) {
         std::move(window)
       ),
       dock(d),
-      menuBar(v.screen.x)
+      menuBar(v.screen.x),
+      buttonsCorner(v.windowButtons)
     )
   );
 }

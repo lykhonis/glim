@@ -586,6 +586,8 @@ void Window::setCustomTitlebar(bool) {}
 
 void Window::dragWindow() {}
 
+void Window::setWindowButtonsVisible(bool) {}
+
 void Window::setEventCallback(EventCallback callback) {
     [(__bridge GlimView*)view_ setEventCallback:std::move(callback)];
 }

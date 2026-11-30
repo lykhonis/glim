@@ -62,7 +62,9 @@ void prepareClassic(paint::Context& ctx, Store& store) {
   wallpaper = loadWallpaper(ctx);
 }
 
-Block classicTree(Scope app, Vec2 screen) {
+Block classicTree(
+  Scope app, Vec2 screen, const host::WindowChrome& chrome
+) {
   State<TextEdit> title = app.state("notes/title", TextEdit{});
   State<TextEdit> body = app.state("notes/body", TextEdit{});
   State<std::optional<Note>> saved =
@@ -100,6 +102,7 @@ Block classicTree(Scope app, Vec2 screen) {
               ) { placed = dragWindow(at, travel, bounds); },
     },
     .windowAt = at,
+    .windowButtons = chrome.buttonsVisible,
     .dock =
       {
         .screen = screen,

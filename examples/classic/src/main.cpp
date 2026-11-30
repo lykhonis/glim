@@ -8,6 +8,7 @@
 #include <iostream>
 
 #include "Classic.h"
+#include "widgets/Look.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/Host.h"
 #include "glim/toolkit/host/Probe.h"
@@ -43,6 +44,11 @@ int main(int argc, char** argv) {
       .title = "Classic",
       .width = static_cast<int>(glim::classic::kScreen.x),
       .height = static_cast<int>(glim::classic::kScreen.y),
+      // Immersive: no title, the traffic lights only while the pointer
+      // is over their corner, and the menu bar drags the window.
+      .customTitlebar = true,
+      .titleDragHeight = glim::classic::Look::kMenuBarH,
+      .windowButtons = false,
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
@@ -51,7 +57,7 @@ int main(int argc, char** argv) {
     [](const Engine& e) {
       const Scope app = rootScope(e);
       return glim::classic::classicTree(
-        app, glim::classic::screenSize(app)
+        app, glim::classic::screenSize(app), host::windowChrome(e)
       );
     }
   );

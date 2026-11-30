@@ -38,6 +38,9 @@ struct Config {
   bool customTitlebar = false;
   // Draggable strip height in logical px from the top edge.
   float titleDragHeight = 52.0f;
+  // macOS: false opens with the traffic lights hidden; the app shows
+  // them through WindowChrome (Chrome.h).
+  bool windowButtons = true;
   // Profiling: replay this input script into the live window, then
   // close it and print a latency report (see Drive.h). The trace path,
   // when set, also gets a Chrome trace of events and paints.

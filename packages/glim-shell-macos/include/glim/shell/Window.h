@@ -39,6 +39,9 @@ class Window final {
   // a PointerDown on an empty header area that the toolkit did not
   // consume — empty chrome drags, controls still click.
   void dragWindow();
+  // Shows or hides the window's close, minimize and zoom buttons (the
+  // traffic lights) together. Other shells draw none: a no-op there.
+  void setWindowButtonsVisible(bool visible);
   void center();
   void show();
   void hide();

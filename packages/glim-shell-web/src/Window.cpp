@@ -42,6 +42,8 @@ void Window::setCustomTitlebar(bool) {}
 
 void Window::dragWindow() {}
 
+void Window::setWindowButtonsVisible(bool) {}
+
 void Window::show() {
   if (!shown_) {
     detail::shownWindows().push_back(this);

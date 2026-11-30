@@ -16,6 +16,7 @@
 #include <glim/shell/Application.h>
 #include <glim/shell/RunLoop.h>
 #include <glim/toolkit/host/A11y.h>
+#include <glim/toolkit/host/Chrome.h>
 #include <glim/toolkit/host/Drive.h>
 #include <glim/toolkit/host/EditMenu.h>
 #include <glim/toolkit/host/Paint.h>
@@ -140,6 +141,9 @@ int run(
   if (config.customTitlebar) {
     window.setCustomTitlebar(true);
   }
+  if (!config.windowButtons) {
+    window.setWindowButtonsVisible(false);
+  }
   window.center();
   startupMark("window");
 
@@ -182,8 +186,10 @@ int run(
   // owns idle-skip, so trees rebuild per event/paint.
   const Presenter presenter = windowPresenter(window, [&screen] { screen.dirty.invalidate(); });
   const Env presentEnv{&presenter, &typeid(Presenter), engine.env};
+  const WindowChrome chrome = windowChrome(window);
+  const Env chromeEnv{&chrome, &typeid(WindowChrome), presentEnv};
   Engine active = engine;
-  active.env = presentEnv;
+  active.env = chromeEnv;
   active.store = store;
   // Glim's edit menu: actions fixed at open, a pick runs after the press.
   std::vector<TextAction> menuActions;

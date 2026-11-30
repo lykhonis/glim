@@ -51,6 +51,8 @@ void Window::setCustomTitlebar(bool) {}
 
 void Window::dragWindow() {}
 
+void Window::setWindowButtonsVisible(bool) {}
+
 void Window::setEventCallback(EventCallback callback) {
   auto* impl = static_cast<WindowImpl*>(window_);
   if (impl) {

@@ -37,9 +37,11 @@ class Window final {
   void setPixelRatio(float ratio);
   void setTitle(const std::string&);
   void center();
-  // No native titlebar here: both are no-ops (macOS draws its own).
+  // No native titlebar or window buttons here: these are no-ops (macOS
+  // draws its own).
   void setCustomTitlebar(bool enabled);
   void dragWindow();
+  void setWindowButtonsVisible(bool visible);
   void show();
   void hide();
   void setEventCallback(EventCallback);

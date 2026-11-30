@@ -395,6 +395,13 @@ void Window::dragWindow() {
   }
 }
 
+void Window::setWindowButtonsVisible(bool visible) {
+  NSWindow* window = (__bridge NSWindow*)window_;
+  for (NSWindowButton kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton}) {
+    [window standardWindowButton:kind].hidden = !visible;
+  }
+}
+
 void Window::center() { [(__bridge NSWindow*)window_ center]; }
 
 void Window::setEventCallback(EventCallback callback) {

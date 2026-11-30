@@ -292,6 +292,22 @@ int main() {
       }
     }
 
+    // The window's own buttons hide and show together.
+    {
+      NSWindow* w = view.window;
+      const auto shown = [&] {
+        int n = 0;
+        for (NSWindowButton b : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
+          n += ![w standardWindowButton:b].hidden;
+        return n;
+      };
+      expect(shown() == 3, "the buttons show by default");
+      window.setWindowButtonsVisible(false);
+      expect(shown() == 0, "hidden, all three");
+      window.setWindowButtonsVisible(true);
+      expect(shown() == 3, "shown again");
+    }
+
     // Quit closes the windows, so the host's loop ends the way a closed
     // window ends it; the process is not torn down under the app.
     window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});

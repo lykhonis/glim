@@ -73,10 +73,15 @@ struct Desk {
   std::vector<TextAction> menu;
   std::optional<TextAction> picked;
   int menuField = -1;
+  // What the app asked of the window's own buttons, in order.
+  std::vector<bool> buttons;
+  host::WindowChrome chrome{[this](bool visible) {
+    buttons.push_back(visible);
+  }};
 
   std::pair<Block, Box> frame() {
     Block tree = host::withEditMenu(
-      classic::classicTree(rootScope(engine), classic::kScreen),
+      classic::classicTree(rootScope(engine), classic::kScreen, chrome),
       screen,
       menu,
       [this](TextAction a) { picked = a; }
@@ -549,6 +554,29 @@ void testDockHover() {
   assert(has(d.a11y(), "Clock * value=running"));
 }
 
+// The window's own buttons show while the pointer is over the
+// top-left corner, over the menu bar, and hide when it moves on or
+// leaves the window.
+void testWindowButtons() {
+  Desk d;
+  assert(d.hover({10, 10}));
+  assert(d.buttons == std::vector<bool>{true});
+  assert(d.hover({70, 20}));
+  assert(d.buttons.back());
+  assert(d.hover({200, 10}));
+  assert(d.buttons.size() == 3 && !d.buttons.back());
+  assert(d.hover({5, 5}) && d.buttons.back());
+  assert(d.screen.pointerLeave(d.engine) && !d.buttons.back());
+  // The corner draws nothing and takes no press: the host drags the
+  // window from there as from the rest of the menu bar.
+  {
+    auto [tree, box] = d.frame();
+    assert(!d.screen.pointerDown(tree, box, 10, 10, 1, d.engine));
+    assert(!d.screen.pointerDown(tree, box, 400, 10, 1, d.engine));
+  }
+  assert(d.hover({10, 10}) && d.buttons.back());
+}
+
 // The caret paints on the focused field, wherever the window sits.
 void testCaret() {
   Desk d;
@@ -652,6 +680,7 @@ int main(int argc, char** argv) {
   testText();
   testDockInput();
   testDockHover();
+  testWindowButtons();
   testCaret();
   testWindowDrag();
   testLiveSize();
