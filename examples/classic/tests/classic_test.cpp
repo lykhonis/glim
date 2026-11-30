@@ -1,0 +1,497 @@
+#include <glim/image/Golden.h>
+#include <glim/image/Image.h>
+#include <glim/image/Png.h>
+#include <glim/paint/Context.h>
+#include <glim/paint/Software.h>
+
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <optional>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Classic.h"
+#include "Desktop.h"
+#include "Dock.h"
+#include "Notes.h"
+#include "Stage.h"
+#include "glim/toolkit.h"
+#include "glim/toolkit/host/EditMenu.h"
+#include "glim/toolkit/host/Host.h"
+#include "glim/toolkit/host/Paint.h"
+#include "widgets/Art.h"
+#include "widgets/Look.h"
+
+using namespace glim::toolkit;
+namespace classic = glim::classic;
+using glim::Vec2;
+
+namespace {
+
+bool has(const std::string& s, std::string_view part) {
+  return s.find(part) != std::string::npos;
+}
+
+bool near(float a, float b) { return std::fabs(a - b) < 1e-3f; }
+
+// The edit menu's clipboard, in memory.
+std::string& clip() {
+  static std::string text;
+  return text;
+}
+glim::shell::ClipboardText readClip() {
+  return {
+    clip().empty() ? glim::shell::ClipboardStatus::Empty
+                   : glim::shell::ClipboardStatus::Ok,
+    clip(),
+  };
+}
+glim::shell::ClipboardStatus writeClip(std::string_view text) {
+  clip() = std::string(text);
+  return glim::shell::ClipboardStatus::Ok;
+}
+constexpr host::ClipboardAccess kClip{readClip, writeClip};
+
+// The host loop's routing, headless: a fresh tree per event, the edit
+// menu over it while open, and a pick run after its press.
+struct Desk {
+  Store store;
+  Screen screen;
+  Engine engine = [this] {
+    Engine e = host::measureEngine();
+    e.store = store;
+    return e;
+  }();
+  std::vector<TextAction> menu;
+  std::optional<TextAction> picked;
+  int menuField = -1;
+
+  std::pair<Block, Box> frame() {
+    Block tree = host::withEditMenu(
+      classic::classicTree(rootScope(engine), classic::kScreen),
+      screen,
+      menu,
+      [this](TextAction a) { picked = a; }
+    );
+    Box box = engine.place(
+      tree, {0, classic::kScreen.x, 0, classic::kScreen.y}
+    );
+    return {std::move(tree), box};
+  }
+  Box boxOf(std::string_view name) {
+    auto [tree, box] = frame();
+    // A control by its name first, else text by what it says: the
+    // edit menu's buttons are read by their labels.
+    const std::vector<A11yNode> nodes = a11yNodes(tree, box, engine);
+    for (const bool focusable : {true, false})
+      for (const A11yNode& n : nodes)
+        if (n.focusable == focusable &&
+            (n.label == name || n.id == name))
+          return n.box;
+    std::cerr << "no a11y node " << name << "\n";
+    std::ostringstream os;
+    dumpA11y(os, a11yNodes(tree, box, engine));
+    std::cerr << os.str();
+    std::abort();
+  }
+  void press(float x, float y) {
+    {
+      auto [tree, box] = frame();
+      if (screen.pointerDown(tree, box, x, y, 1, engine) && picked) {
+        screen.focus = menuField;
+        screen.drag = -1;
+        auto [fresh, freshBox] = frame();
+        host::runEditAction(
+          screen, fresh, freshBox, *picked, engine, kClip
+        );
+        picked.reset();
+      }
+    }
+    auto [tree, box] = frame();
+    screen.pointerUp(tree, box, x, y, engine);
+  }
+  void tapOn(std::string_view name) {
+    const Box b = boxOf(name);
+    press(b.x + b.w / 2, b.y + b.h / 2);
+  }
+  void drag(Vec2 from, Vec2 to, int steps) {
+    {
+      auto [tree, box] = frame();
+      screen.pointerDown(tree, box, from.x, from.y, 1, engine);
+    }
+    for (int i = 1; i <= steps; ++i) {
+      const float t = static_cast<float>(i) / static_cast<float>(steps);
+      auto [tree, box] = frame();
+      screen.pointerMove(
+        tree,
+        box,
+        from.x + (to.x - from.x) * t,
+        from.y + (to.y - from.y) * t,
+        true,
+        1,
+        engine
+      );
+    }
+  }
+  void release(Vec2 at) {
+    auto [tree, box] = frame();
+    screen.pointerUp(tree, box, at.x, at.y, engine);
+  }
+  void type(const std::string& text) {
+    auto [tree, box] = frame();
+    assert(screen.text(
+      tree, box, {.op = TextOp::Insert, .text = text}, engine
+    ));
+  }
+  bool command(TextOp op) {
+    auto [tree, box] = frame();
+    return screen.text(tree, box, {.op = op}, engine);
+  }
+  void key(Key k) {
+    auto [tree, box] = frame();
+    screen.key(tree, box, k, engine);
+  }
+  // A secondary press on a field opens the edit menu, as the host does.
+  void openMenu(std::string_view name) {
+    const Box b = boxOf(name);
+    auto [tree, box] = frame();
+    assert(screen.contextPress(
+      tree, box, b.x + b.w / 2, b.y + b.h / 2, engine
+    ));
+    menu = host::editMenuActions(screen, tree, box, engine, kClip);
+    menuField = screen.focus;
+  }
+  std::string text(const char* key) {
+    return store.state(key, TextEdit{})->text;
+  }
+  std::string a11y() { return classic::classicA11yDump(store); }
+  std::optional<float> pointer() {
+    return *store.state("dock/pointer", std::optional<float>{});
+  }
+};
+
+glim::image::Image render(Store& store, Vec2 size) {
+  glim::paint::Context ctx;
+  ctx.setSize(size);
+  ctx.beginFrame();
+  host::LayerFeed feed;
+  classic::paintClassicScene(ctx, feed, store);
+  ctx.finish();
+  const int w = static_cast<int>(size.x), h = static_cast<int>(size.y);
+  glim::image::Image img = glim::image::Image::rgba8(w, h);
+  glim::paint::rasterScene(ctx.scene(), w, h, img.rgba.data());
+  return img;
+}
+
+void testDock() {
+  using namespace classic;
+  const DockMetrics m;
+  // The bell: peak on the pointer, base at reach and beyond, falling
+  // the whole way.
+  assert(magnified(0, m) == m.peak);
+  assert(
+    magnified(m.reach, m) == m.base && magnified(400, m) == m.base
+  );
+  assert(magnified(-30, m) == magnified(30, m));
+  for (float d = 0; d < m.reach; d += 5)
+    assert(magnified(d, m) >= magnified(d + 5, m));
+
+  // At rest: base icons, centered, the shelf padded around them.
+  const DockLayout rest = dockLayout(9, 512, std::nullopt, m);
+  assert(rest.slots.size() == 9);
+  const float restWidth = 9 * m.base + 8 * m.gap;
+  assert(near(rest.slots[0].x, 512 - restWidth / 2));
+  assert(near(rest.left, rest.slots[0].x - m.pad));
+  assert(near(rest.width, restWidth + 2 * m.pad));
+  for (std::size_t i = 0; i < 9; ++i) {
+    assert(rest.slots[i].size == m.base);
+    assert(slotAt(rest, rest.slots[i].x + 1) == i);
+  }
+  assert(!slotAt(rest, rest.left - 1));
+
+  // Over an icon: it grows the most, stays under the pointer, and
+  // its neighbors grow less with distance.
+  for (std::size_t k = 0; k < 9; ++k) {
+    for (const float share : {0.1f, 0.5f, 0.9f}) {
+      const float x = rest.slots[k].x + rest.slots[k].size * share;
+      const DockLayout over = dockLayout(9, 512, x, m);
+      assert(slotAt(over, x) == k);
+      for (std::size_t i = 0; i < 9; ++i)
+        assert(over.slots[i].size <= over.slots[k].size);
+      // Icons stay in order, a gap apart.
+      for (std::size_t i = 1; i < 9; ++i)
+        assert(near(
+          over.slots[i].x,
+          over.slots[i - 1].x + over.slots[i - 1].size + m.gap
+        ));
+    }
+  }
+  // At the dock's ends the layout meets the rest layout: no jump as
+  // the pointer comes in from outside.
+  {
+    const DockLayout left = dockLayout(9, 512, rest.slots[0].x, m);
+    assert(near(left.slots[0].x, rest.slots[0].x));
+    const DockLayout far = dockLayout(9, 512, rest.slots[0].x - 300, m);
+    for (std::size_t i = 0; i < 9; ++i)
+      assert(near(far.slots[i].x, rest.slots[i].x));
+  }
+
+  // The mirror: the source's bottom edge lands at from of the plane's
+  // depth, its center over its own x, squashed to reach that share of
+  // depth toward the near edge.
+  {
+    const Plane p{{500, 600}, 72};
+    for (const float from : {0.0f, 0.5f}) {
+      const Mirror mr = mirrorOnto({460, 290}, 520, p, from, 0.4f);
+      assert(near(mr.squash, 0.4f * 72 / 290));
+      const float px = mr.anchor.x * 460, py = mr.anchor.y * 290;
+      assert(near(px + mr.translate.x, p.center.x));
+      assert(near(py + mr.translate.y, p.center.y));
+      // Flipped: y maps to center + (py - y) * squash.
+      const float farEdge = -p.depth / 2;
+      assert(near((py - 290) * mr.squash, farEdge + from * p.depth));
+      assert(near(py * mr.squash, farEdge + (from + 0.4f) * p.depth));
+      assert(near(230 - px + p.center.x, 520));
+    }
+    // From the middle, the bottom edge is the pivot itself.
+    assert(near(mirrorOnto({460, 290}, 520, p, 0.5f, 0.4f).anchor.y, 1)
+    );
+  }
+}
+
+void testNotes() {
+  using namespace classic;
+  assert(wordCount("") == 0 && wordCount("  ") == 0);
+  assert(
+    wordCount("milk") == 1 && wordCount(" milk  eggs\tbread\n") == 3
+  );
+  assert(noteStatus({}, std::nullopt) == "New note");
+  assert(noteStatus({"a", "one two"}, std::nullopt) == "2 words");
+  assert(noteStatus({"a", "one"}, std::nullopt) == "1 word");
+  assert(noteStatus({"a", "one"}, Note{"a", "one"}) == "Saved, 1 word");
+  assert(noteStatus({"a", "one!"}, Note{"a", "one"}) == "1 word");
+}
+
+// Paint and hit testing agree under the shelf's 3D tilt: in the whole
+// desktop, every point below the icons that the shelf covers hits it,
+// and every point it leaves bare does not, across its untransformed
+// box too.
+void testShelfHit() {
+  const Vec2 size = classic::kScreen;
+  const int w = static_cast<int>(size.x), h = static_cast<int>(size.y);
+  classic::DockView v{
+    .screen = size,
+    .layout = classic::dockLayout(
+      classic::dockApps().size(), size.x / 2, std::nullopt, {}
+    ),
+  };
+  const Block shelf = classic::dockShelf(v);
+  const Engine e;
+  glim::paint::Context ctx;
+  ctx.setSize(size);
+  ctx.beginFrame();
+  {
+    host::LayerFeed feed;
+    host::ContextSink sink{ctx};
+    paintTree(
+      shelf, place(shelf, {0, size.x, 0, size.y}), e, sink, feed
+    );
+  }
+  ctx.finish();
+  glim::image::Image img = glim::image::Image::rgba8(w, h);
+  glim::paint::rasterScene(ctx.scene(), w, h, img.rgba.data());
+  Desk d;
+  auto [tree, box] = d.frame();
+  const float below = classic::dockBaseline(size) + 1;
+  int covered = 0, agree = 0, total = 0;
+  for (int y = static_cast<int>(below); y < h - 1; ++y)
+    for (int x = 1; x < w - 1; x += 2) {
+      // The raster starts black; the shelf's palest, most see-through
+      // part still lifts red past 0x20. Pixels on an edge, part
+      // covered, are skipped: only clear calls count.
+      const auto red = [&](int px, int py) {
+        return img.rgba[static_cast<std::size_t>((py * w + px) * 4)];
+      };
+      const int a = red(x, y);
+      bool edge = false;
+      for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+          const int n = red(x + dx, y + dy);
+          edge = edge || (n > 0 && n < 0x20) || ((n > 0) != (a > 0));
+        }
+      if (edge) continue;
+      const HitAt at = hitWithBox(
+        tree,
+        box,
+        static_cast<float>(x) + 0.5f,
+        static_cast<float>(y) + 0.5f,
+        d.engine
+      );
+      const bool onShelf = at.node && at.box.w == v.layout.width &&
+                           at.box.h == classic::Look::kShelfDepth;
+      covered += a > 0;
+      agree += onShelf == (a > 0);
+      ++total;
+    }
+  std::cout << "shelf hit agrees " << agree << "/" << total
+            << " covered " << covered << "\n";
+  assert(covered > 2000 && agree == total);
+}
+
+void testText() {
+  Desk d;
+  // Tap the title, type, and Tab on to the body.
+  d.tapOn("Title");
+  d.type("Groceries");
+  assert(d.text("notes/title") == "Groceries");
+  d.key(Key::Next);
+  d.type("Milk and eggs");
+  assert(d.text("notes/body") == "Milk and eggs");
+  assert(has(classic::classicDump(d.store), "3 words"));
+  // Tapping goes back to the title.
+  d.tapOn("Title");
+  d.type("!");
+  assert(d.text("notes/title").find('!') != std::string::npos);
+  assert(d.command(TextOp::Undo));
+  assert(d.text("notes/title") == "Groceries");
+  assert(d.command(TextOp::Redo));
+  assert(d.command(TextOp::Undo));
+
+  // Select all and cut through the edit menu, then paste in the body.
+  d.openMenu("Title");
+  assert(d.command(TextOp::SelectAll));
+  d.openMenu("Title");
+  assert(has(classic::classicDump(d.store), "Notes"));
+  {
+    auto [tree, box] = d.frame();
+    std::ostringstream os;
+    dump(os, tree, box, d.engine);
+    assert(has(os.str(), "Cut") && has(os.str(), "Copy"));
+  }
+  d.tapOn("Cut");
+  assert(d.text("notes/title").empty() && clip() == "Groceries");
+  assert(!d.screen.menuAt);
+  d.tapOn("Body");
+  d.openMenu("Body");
+  d.tapOn("Paste");
+  assert(has(d.text("notes/body"), "Groceries"));
+  assert(d.command(TextOp::Undo));
+  assert(d.text("notes/body") == "Milk and eggs");
+
+  // Save marks the note; an edit clears the mark.
+  d.tapOn("Save");
+  assert(has(classic::classicDump(d.store), "Saved, 3 words"));
+  d.tapOn("Body");
+  d.type(" now");
+  assert(!has(classic::classicDump(d.store), "Saved"));
+
+  // The password is never shown, read out, cut or copied.
+  d.tapOn("Password");
+  d.type("hunter2");
+  assert(d.text("notes/password") == "hunter2");
+  const std::string a11y = d.a11y();
+  assert(!has(a11y, "hunter2") && has(a11y, "•••••••"));
+  assert(!has(classic::classicDump(d.store), "hunter2"));
+  d.openMenu("Password");
+  for (TextAction a : d.menu)
+    assert(a != TextAction::Cut && a != TextAction::Copy);
+}
+
+void testDockInput() {
+  Desk d;
+  const std::string start = d.a11y();
+  assert(has(start, "Files") && has(start, "Trash"));
+  assert(has(start, "Notes * value=running"));
+  assert(!has(start, "Web * value=running"));
+  const classic::DockLayout rest = classic::dockLayout(
+    classic::dockApps().size(), classic::kScreen.x / 2, std::nullopt, {}
+  );
+  const float baseline = classic::dockBaseline(classic::kScreen);
+  const auto centerOf = [&](std::size_t i) {
+    return Vec2{
+      rest.slots[i].x + rest.slots[i].size / 2,
+      baseline - rest.slots[i].size / 2,
+    };
+  };
+  // Pressing on the Web icon magnifies around it; scrubbing to Photos
+  // moves the bulge; releasing there opens Photos.
+  d.drag(centerOf(1), centerOf(1), 0);
+  assert(d.pointer() && near(*d.pointer(), centerOf(1).x));
+  const Box web = d.boxOf("Web");
+  assert(web.w > rest.slots[1].size + 20);
+  d.drag(centerOf(1), centerOf(4), 6);
+  const Box photos = d.boxOf("Photos");
+  assert(photos.w > d.boxOf("Web").w);
+  d.release({centerOf(4).x, centerOf(4).y});
+  assert(!d.pointer());
+  assert(has(d.a11y(), "Photos * value=running"));
+  assert(!has(d.a11y(), "Web * value=running"));
+  assert(near(d.boxOf("Web").w, rest.slots[1].size));
+  // A drag that leaves the Dock lets the icons settle.
+  d.drag(centerOf(2), {centerOf(2).x, 200}, 4);
+  assert(!d.pointer());
+  d.release({centerOf(2).x, 200});
+  assert(!has(d.a11y(), "Mail * value=running"));
+  // A tap opens; the keyboard opens the focused icon too.
+  d.tapOn("Clock");
+  assert(has(d.a11y(), "Clock * value=running"));
+  {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      if (n.id == "Music") d.screen.focus = n.focusIndex;
+  }
+  d.key(Key::Activate);
+  assert(has(d.a11y(), "Music * value=running"));
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc > 2 && std::string(argv[1]) == "--golden") {
+    Store store;
+    classic::stageGolden(store);
+    return glim::image::matchCpuGolden(
+             render(store, classic::kScreen),
+             argv[2],
+             argv[0],
+             "classic"
+           )
+             ? EXIT_SUCCESS
+             : EXIT_FAILURE;
+  }
+  // Headless eyeball: --paint out.png renders the golden's scene.
+  if (argc > 2 && std::string(argv[1]) == "--paint") {
+    Store store;
+    classic::stageGolden(store);
+    if (!glim::image::Png::write(
+          argv[2], render(store, classic::kScreen)
+        ))
+      return EXIT_FAILURE;
+    std::cout << "wrote " << argv[2] << "\n";
+    return EXIT_SUCCESS;
+  }
+  testDock();
+  testNotes();
+  testShelfHit();
+  testText();
+  testDockInput();
+  // Determinism: the scene renders identically twice.
+  {
+    Store a, b;
+    classic::stageGolden(a);
+    classic::stageGolden(b);
+    assert(
+      render(a, classic::kScreen).rgba ==
+      render(b, classic::kScreen).rgba
+    );
+  }
+  std::cout << "classic_test ok\n";
+  return EXIT_SUCCESS;
+}

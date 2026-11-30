@@ -15,6 +15,7 @@ constexpr const char* kScopeDirs[] = {
   "packages/glim-toolkit/include/glim/toolkit/elements",
   "examples/smarthome/src/widgets",
   "examples/infotainment/src/widgets",
+  "examples/classic/src/widgets",
   "packages/glim-toolkit/include/glim/toolkit/tags",
 };
 // Composition scope: everywhere UI trees are written.
@@ -24,6 +25,7 @@ constexpr const char* kTreeDirs[] = {
   "examples/infotainment/src",
   "examples/glass/src",
   "examples/video/src",
+  "examples/classic/src",
 };
 constexpr const char* kScopeFiles[] = {
   "packages/glim-toolkit/include/glim/toolkit/theme/Themed.h",

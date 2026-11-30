@@ -1,0 +1,102 @@
+#pragma once
+
+// The Dock's rules as plain values: which apps it holds, how big each
+// icon grows near the pointer, and where every icon and the shelf sit.
+// Views draw these boxes; the pointer pad reads them back to launch.
+
+#include <glim/math.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace glim::classic {
+
+enum class DockArt : std::uint8_t {
+  Files,
+  Web,
+  Mail,
+  Notes,
+  Photos,
+  Music,
+  Clock,
+  Settings,
+  Trash,
+};
+
+struct DockApp {
+  std::string name;
+  DockArt art = DockArt::Files;
+  bool runningAtStart = false;
+};
+
+const std::vector<DockApp>& dockApps();
+
+struct DockMetrics {
+  float base = 52.0f;
+  float peak = 84.0f;
+  float gap = 10.0f;
+  // How far from the pointer an icon still grows.
+  float reach = 150.0f;
+  // Shelf beyond the first and last icon.
+  float pad = 22.0f;
+};
+
+// An icon's size at distance px from the pointer: peak on it, easing
+// down to base at reach and beyond.
+float magnified(float distance, const DockMetrics& m);
+
+// x is the icon's left edge; every icon stands on the same baseline.
+struct DockSlot {
+  float x = 0.0f;
+  float size = 0.0f;
+};
+
+struct DockLayout {
+  std::vector<DockSlot> slots;
+  float left = 0.0f;
+  float width = 0.0f;
+};
+
+// Icons centered on centerX at rest. With a pointer, icons grow by
+// their rest distance to it, and the point under the pointer stays
+// under it, so the icon it is over never slides away.
+DockLayout dockLayout(
+  std::size_t count,
+  float centerX,
+  std::optional<float> pointerX,
+  const DockMetrics& m
+);
+
+// The icon whose column (icon plus half a gap each side) holds x.
+std::optional<std::size_t> slotAt(const DockLayout& layout, float x);
+
+// A tilted plane: depth px from far to near edge, about its center.
+struct Plane {
+  Vec2 center;
+  float depth = 0.0f;
+};
+
+// How a source box (size, origin at 0,0, centered at sourceCenterX)
+// lies mirrored on a plane: its bottom edge from (a share of depth) in
+// from the far edge, squashed so it reaches a further reach of depth
+// toward the near edge. anchor is a share of the source box; translate
+// moves that anchor to the plane's center, so the mirror tilts about
+// the same pivot as the plane.
+struct Mirror {
+  Vec2 anchor;
+  Vec2 translate;
+  float squash = 0.0f;
+};
+
+Mirror mirrorOnto(
+  Vec2 source,
+  float sourceCenterX,
+  const Plane& plane,
+  float from,
+  float reach
+);
+
+}  // namespace glim::classic

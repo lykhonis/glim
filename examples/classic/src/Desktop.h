@@ -1,0 +1,60 @@
+#pragma once
+
+// The desktop's views: they place and draw values the app computed and
+// wire taps back to it. No rules live here.
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "Dock.h"
+#include "glim/toolkit.h"
+
+namespace glim::classic {
+
+struct NotesView {
+  toolkit::State<toolkit::TextEdit> title;
+  toolkit::State<toolkit::TextEdit> body;
+  toolkit::State<toolkit::TextEdit> password;
+  std::string status;
+  toolkit::Action save;
+};
+
+struct DockIconView {
+  DockApp app;
+  bool running = false;
+};
+
+struct DockView {
+  Vec2 screen;
+  DockLayout layout;
+  std::vector<DockIconView> icons;
+  toolkit::State<std::optional<float>> pointer;
+  std::function<void(std::size_t)> launch;
+  // What the shelf mirrors, and where it stands.
+  toolkit::Block window;
+  Vec2 windowSize;
+  float windowCenterX = 0.0f;
+};
+
+struct DesktopView {
+  Vec2 screen;
+  NotesView notes;
+  DockView dock;
+};
+
+inline constexpr Vec2 kNotesSize{460.0f, 290.0f};
+inline constexpr float kNotesTop = 72.0f;
+
+toolkit::Block menuBar(float width);
+toolkit::Block notesWindow(const NotesView& v);
+// Where the shelf's middle line sits: icons stand on it.
+float dockBaseline(Vec2 screen);
+// The glass floor alone, laid down in place.
+toolkit::Block dockShelf(const DockView& v);
+toolkit::Block dock(const DockView& v);
+toolkit::Block desktop(const DesktopView& v);
+
+}  // namespace glim::classic

@@ -1,0 +1,29 @@
+#pragma once
+
+// The app: its state in the Store, the rules applied to it, and the
+// desktop built from the result.
+
+#include <glim/paint/Context.h>
+#include <glim/toolkit.h>
+#include <glim/toolkit/host/Paint.h>
+
+#include <string>
+
+namespace glim::classic {
+
+inline constexpr Vec2 kScreen{1024.0f, 640.0f};
+
+toolkit::Block classicTree(toolkit::Scope app, Vec2 screen);
+
+// The app's headless surface: what tests and the GPU golden read.
+std::string classicDump(toolkit::Store& store, Vec2 screen = kScreen);
+std::string classicA11yDump(
+  toolkit::Store& store, Vec2 screen = kScreen
+);
+void paintClassicScene(
+  paint::Context& ctx,
+  toolkit::host::LayerFeed& feed,
+  toolkit::Store& store
+);
+
+}  // namespace glim::classic
