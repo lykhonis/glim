@@ -86,7 +86,7 @@ inline void checkFade(const Pixels& px, const char* path) {
   expect(!filled(px, 200, 90) && !filled(px, 200, 210), "outside the plate stays canvas");
 }
 
-// A reflection under a turned page, as the toolkit composes it: inside a
+// A reflection under a turned page, as an app composes it: inside a
 // slight tilt, the plate drawn again flipped about its bottom edge and
 // faded. Two isolates, one inside the other.
 inline void recordNested(glim::paint::Context& ctx) {

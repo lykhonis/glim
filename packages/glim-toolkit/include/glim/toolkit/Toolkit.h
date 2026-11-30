@@ -26,7 +26,6 @@
 #include "glim/toolkit/Motion.h"
 #include "glim/toolkit/Ops.h"
 #include "glim/toolkit/Place.h"
-#include "glim/toolkit/Reflection.h"
 #include "glim/toolkit/Scope.h"
 #include "glim/toolkit/Screen.h"
 #include "glim/toolkit/State.h"

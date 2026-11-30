@@ -217,16 +217,10 @@ inline Block webPage(const WebScreen& s) {
   );
 }
 
-// The page over its mirror (K89 reflection recipe), fading out over
-// kWebReflect.
-inline Block webReflected(const WebScreen& s) {
-  return reflected(
-    {.content = webPage(s), .length = kWebReflect, .alpha = 0.35f}
-  );
-}
-
 // The chrome sits above the page; the page and its reflection move as
-// one plane, with room below for the reflection.
+// one plane, with room below for the reflection. The reflection is the
+// page drawn again, flipped about its bottom edge, fading out over
+// kWebReflect, and inert (K89).
 inline Block webTree(WebScreen s) {
   return column(
     expand(),
@@ -237,7 +231,20 @@ inline Block webTree(WebScreen s) {
       expand(),
       transform(webMotion(static_cast<WebMotion>(*s.motion), *s.amount)
       ),
-      webReflected(s),
+      stack(
+        webPage(s),
+        column(
+          transform({.scale = {1, -1}, .anchor = {0.5f, 1}}),
+          fade({
+            .edge = FadeEdge::Bottom,
+            .length = kWebReflect,
+            .fromAlpha = 0.35f,
+            .toAlpha = 0,
+          }),
+          inert(),
+          webPage(s)
+        )
+      ),
       row(pad(0, static_cast<int>(kWebReflect / 2)))
     )
   );

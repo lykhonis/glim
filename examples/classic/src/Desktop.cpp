@@ -91,7 +91,9 @@ Block windowMirror(const DockView& v, const ShelfReflection& r) {
 }
 
 // Icons stand on the bottom of a row as tall as the tallest, so one
-// mirror of the whole row reflects every icon about the baseline.
+// mirror of the whole row reflects every icon about the baseline: the
+// row drawn again, flipped about its bottom edge, fading out toward the
+// shelf's front, and inert (K89).
 Block icon(const DockView& v, std::size_t i, float tallest) {
   const DockSlot& s = v.layout.slots[i];
   const DockIconView& d = v.icons[i];
@@ -114,13 +116,23 @@ Block iconRow(const DockView& v, float top) {
   for (std::size_t i = 0; i < v.icons.size(); ++i)
     icons.children.push_back(icon(v, i, tallest));
   const float baseline = dockBaseline(v.screen);
+  Stack mirror = icons;
   return column(
     translate(0, baseline - tallest - top),
-    reflected({
-      .content = std::move(icons),
-      .length = frameOf(v).front - baseline,
-      .alpha = 0.55f,
-    })
+    stack(
+      std::move(icons),
+      column(
+        transform({.scale = {1, -1}, .anchor = {0.5f, 1}}),
+        fade({
+          .edge = FadeEdge::Bottom,
+          .length = frameOf(v).front - baseline,
+          .fromAlpha = 0.55f,
+          .toAlpha = 0,
+        }),
+        inert(),
+        std::move(mirror)
+      )
+    )
   );
 }
 
