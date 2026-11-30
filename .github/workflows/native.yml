@@ -36,6 +36,12 @@ on:
         required: false
         type: number
         default: 30
+      # Below the job limit, so a hung step fails on its own and keeps its log
+      # (GitHub drops the logs of a job cancelled at its limit).
+      ci-timeout-minutes:
+        required: false
+        type: number
+        default: 25
       nx:
         required: true
         type: string
@@ -98,6 +104,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: CI
+        timeout-minutes: ${{ inputs.ci-timeout-minutes }}
         shell: bash
         env:
           GLIM_GOLDEN_STRICT: "1"

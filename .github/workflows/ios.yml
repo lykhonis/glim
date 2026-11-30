@@ -12,6 +12,7 @@ jobs:
       # Two cold simulator boots (iOS, tvOS) alone take 10-12 minutes; three
       # runs in a row were cancelled at the old 40-minute limit.
       timeout-minutes: 55
+      ci-timeout-minutes: 50
       nx: |
         pnpm exec nx run examples:build-ios-sim
         pnpm exec nx run-many -t run-ios --projects=tag:example --parallel=1 --smoke=15

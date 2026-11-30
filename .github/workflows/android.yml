@@ -24,6 +24,7 @@ jobs:
       name: android-e2e
       runs-on: ubuntu-24.04
       timeout-minutes: 40
+      ci-timeout-minutes: 35
       packages: ninja-build glslang-tools
       ndk: r26d
       nx: |
