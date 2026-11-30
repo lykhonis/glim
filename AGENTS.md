@@ -20,9 +20,11 @@ recipe of existing primitives, not a new primitive.
   renderers (software and GPU) → shells where native content is
   involved. Hit testing, focus and a11y follow paint's geometry through
   the same transform.
-- **Recipes live where they are used.** A composition repeated in two
-  places becomes a plain function returning a `Block` in the toolkit,
-  built only from public primitives.
+- **Recipes live where they are used.** The toolkit ships primitives,
+  never effect recipes: no `reflected`, no mirror helper. An effect is
+  composed in the app that shows it. A composition repeated inside one
+  app becomes a plain function returning a `Block` in that app, built
+  only from public primitives.
 
 ### When a one-off is justified
 
@@ -35,6 +37,7 @@ later.
 
 - Can this be written with existing tags and elements?
 - Does any new field name an effect rather than a capability?
+- Does the toolkit gain an effect recipe? It belongs in the app.
 - Does the new primitive work on Glim content, Texture and native layers,
   or state where it cannot?
 - Do paint and hit testing agree, by sharing one transform?

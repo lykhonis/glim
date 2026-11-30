@@ -32,8 +32,7 @@ class Window final {
   void setSize(int width, int height);
   void setTitle(const std::string&);
   void center();
-  // No native titlebar or window buttons here: these are no-ops (macOS
-  // draws its own).
+  // Window chrome is macOS's alone: no-ops here.
   void setCustomTitlebar(bool enabled);
   void dragWindow();
   void setWindowButtonsVisible(bool visible);

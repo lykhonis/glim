@@ -40,7 +40,7 @@ class Window final {
   // consume — empty chrome drags, controls still click.
   void dragWindow();
   // Shows or hides the window's close, minimize and zoom buttons (the
-  // traffic lights) together. Other shells draw none: a no-op there.
+  // traffic lights) together.
   void setWindowButtonsVisible(bool visible);
   void center();
   void show();
