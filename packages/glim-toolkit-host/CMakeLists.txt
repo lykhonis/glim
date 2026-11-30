@@ -61,7 +61,7 @@ if(GLIM_HOST_TESTS)
         # N8 gate: the view is the NSTextInputClient of the focused owned field.
         add_executable(glim-text-input-macos-test tests/text_input_macos_test.mm)
         set_source_files_properties(tests/text_input_macos_test.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
-        target_link_libraries(glim-text-input-macos-test PRIVATE glim::toolkit-host "-framework AppKit")
+        target_link_libraries(glim-text-input-macos-test PRIVATE glim::toolkit-host "-framework AppKit" "-framework Carbon")
         glim_test_defaults(glim-text-input-macos-test)
         add_test(NAME glim-text-input-macos-test COMMAND glim-text-input-macos-test)
         # Quit must not exit() under the test: only a finished run passes.

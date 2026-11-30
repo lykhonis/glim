@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- macOS text (N8.5): a focused secure field holds secure event input while its window is key (released on blur, resign key, window close and quit); `characterIndexForPoint` answers from the field's stops, so the IME and dictation can place by point. Tested with a Japanese composition.
 - Custom host keys (N8.11): `Window::injectKey(TextKeyChord)` runs the PC key bindings on the focused field, so an embedder sends key chords instead of mapping keys to edits itself.
 - Fixed: cut deleted the selection even when the clipboard refused the write (a shell without a clipboard, or a failed write), losing the text. The edit menu and `ClipboardEdits::cutSelection` now delete only what the clipboard took; the clipboard write is injectable for tests.
 - PC key bindings for text (N8): `shell::textKeyCommand(TextKeyChord)` maps Ctrl, Shift and Alt chords (word and line moves, Home/End, Delete, Ctrl+Backspace, select all, undo and redo, Ctrl+X/C/V and Shift+Delete/Insert) onto field changes or clipboard edits, and `textKeyEdits` applies them. One table for Wayland, Android hardware keyboards and custom hosts; Cocoa shells keep `textCommand`.

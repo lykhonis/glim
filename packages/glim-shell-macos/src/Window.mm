@@ -184,6 +184,16 @@ using glim::shell::Window;
   [self notifyResized];
 }
 
+- (void)windowDidBecomeKey:(NSNotification*)notification {
+  (void)notification;
+  glim::shell::detail::syncSecureInput(self, true);
+}
+
+- (void)windowDidResignKey:(NSNotification*)notification {
+  (void)notification;
+  glim::shell::detail::syncSecureInput(self, false);
+}
+
 - (void)windowWillClose:(NSNotification*)notification {
   (void)notification;
   if (eventCallback_) {
@@ -280,6 +290,7 @@ Window::~Window() {
   }
 #endif
   if (view_) {
+    detail::syncSecureInput((__bridge GlimView*)view_, false);
     CFRelease(view_);
     view_ = nullptr;
   }

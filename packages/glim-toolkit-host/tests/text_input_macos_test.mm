@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 
 #include <glim/shell/Application.h>
 #include <glim/shell/Window.h>
@@ -53,13 +54,15 @@ int main() {
     e.store = store;
     State<TextEdit> value = rootScope(e).state("name", TextEdit{});
     Screen screen;
+    glim::shell::TextInputState published;
     const auto build = [&] {
       return column(pad(20), textField({.value = value, .width = 240}));
     };
     const auto publish = [&] {
       Block tree = build();
       const Box box = e.place(tree, {0, 480, 0, 320});
-      window.setTextInput(host::shellTextInput(screen.textFocus(tree, box, e)));
+      published = host::shellTextInput(screen.textFocus(tree, box, e));
+      window.setTextInput(published);
     };
     window.setTextInputCallback([&](const glim::shell::TextInputChange& change) {
       Block tree = build();
@@ -102,6 +105,31 @@ int main() {
     expect(NSEqualRanges([view selectedRange], NSMakeRange(4, 0)), "selection counts UTF-16 units");
     NSString* sub = [[view attributedSubstringForProposedRange:NSMakeRange(2, 2) actualRange:nullptr] string];
     expect([sub isEqualToString:@"你好"], "substring by UTF-16 range");
+
+    // A point on screen maps to the nearest boundary, in UTF-16 units.
+    {
+      const auto& stops = published.stops;
+      const auto atStop = [&](std::size_t i) {
+        const glim::Rect c = published.caret;
+        const NSRect inView = NSMakeRect(stops[i].x + 1, c.origin.y + 1, 0, 0);
+        return [view.window convertRectToScreen:[view convertRect:inView toView:nil]].origin;
+      };
+      expect(stops.size() == 5, "a stop per cluster boundary");
+      expect([view characterIndexForPoint:atStop(0)] == 0, "the first stop is index 0");
+      expect([view characterIndexForPoint:atStop(3)] == 3, "a stop after 你 is UTF-16 index 3");
+      expect([view characterIndexForPoint:atStop(4)] == 4, "the last stop is the end");
+    }
+
+    // Japanese: kana composes, then commits as kanji.
+    [view setMarkedText:@"にほん" selectedRange:NSMakeRange(3, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
+    expect(value->text == "hi你好にほん" && value->marked, "kana marks a composition");
+    expect(NSEqualRanges([view markedRange], NSMakeRange(4, 3)), "kana marked range in UTF-16");
+    [view insertText:@"日本" replacementRange:NSMakeRange(NSNotFound, 0)];
+    expect(value->text == "hi你好日本" && ![view hasMarkedText], "kanji replace the kana");
+    expect(NSEqualRanges([view selectedRange], NSMakeRange(6, 0)), "caret after the kanji");
+    [view keyDown:key(@"\x7f", 51)];
+    [view keyDown:key(@"\x7f", 51)];
+    expect(value->text == "hi你好", "backspace removes the kanji");
 
     // Deletion and caret moves through key bindings.
     [view keyDown:key(@"\x7f", 51)];
@@ -159,6 +187,45 @@ int main() {
     [view tryToPerform:@selector(cut:) with:nil];
     expect([board stringForType:NSPasteboardTypeString] == nil, "secure fields never reach the clipboard");
     expect(value->text == "!你", "secure cut deletes nothing");
+    // Secure input follows the key window, which needs the app active.
+    [NSApp finishLaunching];
+    NSDate* deadline = [NSDate dateWithTimeIntervalSinceNow:5];
+    while (!view.window.keyWindow && deadline.timeIntervalSinceNow > 0) {
+      NSEvent* ev = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                       untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
+                                          inMode:NSDefaultRunLoopMode
+                                         dequeue:YES];
+      if (ev) [NSApp sendEvent:ev];
+    }
+    expect(view.window.keyWindow, "the window is key");
+    expect(IsSecureEventInputEnabled(), "a focused secure field holds secure input");
+    publish();
+    expect(!IsSecureEventInputEnabled(), "a plain field releases secure input");
+    window.setTextInput({.active = false, .secure = true});
+    expect(!IsSecureEventInputEnabled(), "an unfocused secure field holds nothing");
+    window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
+    {
+      NSWindow* other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100)
+                                                    styleMask:NSWindowStyleMaskTitled
+                                                      backing:NSBackingStoreBuffered
+                                                        defer:NO];
+      other.releasedWhenClosed = NO;
+      [other makeKeyAndOrderFront:nil];
+      expect(!IsSecureEventInputEnabled(), "secure input ends with the key window");
+      [view.window makeKeyWindow];
+      expect(IsSecureEventInputEnabled(), "secure input resumes with the key window");
+      [other close];
+    }
+    {
+      glim::shell::Window gone;
+      gone.show();
+      NSWindow* goneWindow = ((__bridge NSView*)gone.nativeView()).window;
+      [goneWindow makeKeyWindow];
+      gone.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
+      expect(goneWindow.keyWindow && IsSecureEventInputEnabled(), "a second window's secure field holds");
+    }
+    expect(!IsSecureEventInputEnabled(), "a destroyed window releases secure input");
+    [view.window makeKeyWindow];
     publish();
     for (NSString* k : @[ @"h", @"m", @"w", @"q" ]) {
       expect(menuItem(k, NSEventModifierFlagCommand) != nil, std::string("menu has Cmd+") + k.UTF8String);
@@ -187,6 +254,8 @@ int main() {
 
     // Quit closes the windows, so the host's loop ends the way a closed
     // window ends it; the process is not torn down under the app.
+    window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
+    expect(IsSecureEventInputEnabled(), "secure again before quit");
     bool closed = false;
     window.setEventCallback([&](const glim::shell::Event& ev) {
       closed |= ev.type() == glim::shell::EventType::WindowClosed;
@@ -196,6 +265,7 @@ int main() {
       "Cmd+Q is a menu shortcut"
     );
     expect(closed, "Cmd+Q closes the window");
+    expect(!IsSecureEventInputEnabled(), "quit releases secure input");
     expect(!view.window.visible, "the window is gone");
   }
   if (failures == 0) std::cout << "text input macos: typed, composed, deleted, edited by shortcut, quit\n";

@@ -30,4 +30,4 @@ set_source_files_properties(
 set_source_files_properties(src/Window.mm PROPERTIES COMPILE_DEFINITIONS GLIM_SOFTWARE=1)
 
 target_link_libraries(glim-shell PUBLIC
-    "-framework AppKit" "-framework Metal" "-framework QuartzCore" "-framework CoreVideo" "-framework CoreFoundation")
+    "-framework AppKit" "-framework Metal" "-framework QuartzCore" "-framework CoreVideo" "-framework CoreFoundation" "-framework Carbon")

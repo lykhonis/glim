@@ -12,6 +12,7 @@
 @property(nonatomic, strong) GlimA11yBridge* a11yBridge;
 @property(nonatomic, strong) GlimTextInput* textInput;
 @property(nonatomic, strong) GlimSlotLayers* slotLayers;
+@property(nonatomic) BOOL holdsSecureInput;
 - (void)setEventCallback:(glim::shell::Window::EventCallback)callback;
 - (void)dispatchEvent:(const glim::shell::Event&)event;
 @end
@@ -19,3 +20,11 @@
 // Implemented in TextInput.mm.
 @interface GlimView (TextInput) <NSTextInputClient>
 @end
+
+namespace glim::shell::detail {
+
+// Secure event input is process-wide: held only while a secure field is
+// focused and its window is key, and released on every other path.
+void syncSecureInput(GlimView* view, bool key);
+
+}  // namespace glim::shell::detail

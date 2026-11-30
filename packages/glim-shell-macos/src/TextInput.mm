@@ -1,5 +1,8 @@
 #import "GlimView.h"
 
+#import <Carbon/Carbon.h>
+
+#include <glim/assert.h>
 #include <glim/shell/TextCommands.h>
 
 #include <algorithm>
@@ -116,8 +119,9 @@ using glim::shell::TextInputState;
 }
 
 - (NSUInteger)characterIndexForPoint:(NSPoint)point {
-  (void)point;
-  return NSNotFound;
+  if (!self.textInput.active || !self.window) return NSNotFound;
+  const NSPoint inWindow = [self.window convertPointFromScreen:point];
+  return [self.textInput nearest:[self convertPoint:inWindow fromView:nil].x from:0 to:NSIntegerMax];
 }
 
 // The candidate window sits under the caret, in screen coordinates.
@@ -133,10 +137,19 @@ using glim::shell::TextInputState;
 
 namespace glim::shell {
 
+void detail::syncSecureInput(GlimView* view, bool key) {
+  const bool hold = key && view.textInput.active && view.textInput.state.secure;
+  if (hold == view.holdsSecureInput) return;
+  const OSStatus status = hold ? EnableSecureEventInput() : DisableSecureEventInput();
+  GLIM_ASSERT(status == noErr, "secure event input out of balance");
+  if (status == noErr) view.holdsSecureInput = hold;
+}
+
 void Window::setTextInput(TextInputState state) {
   GlimView* view = (__bridge GlimView*)view_;
   const BOOL wasActive = view.textInput.active;
   const BOOL moved = [view.textInput publish:std::move(state)];
+  detail::syncSecureInput(view, view.window.keyWindow);
   if (wasActive && !view.textInput.active) {
     [view.inputContext discardMarkedText];
   } else if (moved) {
