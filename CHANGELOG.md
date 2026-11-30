@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Android text (N8.8): the InputConnection answers `getExtractedText` (withheld for a secure field) and `performContextMenuAction` (select all, cut, copy, paste); pointer presses carry Shift. The platform copy, cut and paste rule has one home, `shell/ClipboardEdits.h`, shared with the Apple shells.
 - Composition first (K89, `AGENTS.md`): effects are recipes of general primitives. A reflection is the content drawn again under `transform` (flip), `fade` and `inert`; there is no reflection feature.
 - `transform({...})`: one tag for translate, rotate, scale (negative flips), skew and 3D tilt about an anchor, with `fit` to keep the result inside the node's box. It replaces `rotate` and `tilt`; `translate(dx, dy)` stays as shorthand. Paint and hit testing share `transformMatrix`; custom elements push `transformAt`. `PushRotate` and `PushTilt` are gone: `PushTransform` carries the matrix (op archive v9, which still reads v8 rotate and tilt).
 - `fade({.edge, .length, .fromAlpha, .toAlpha})` ramps a subtree's alpha from an edge inward, over the new paint `GroupParams::fade` (software and GPU). `inert()` keeps a subtree out of hit testing, focus and a11y.

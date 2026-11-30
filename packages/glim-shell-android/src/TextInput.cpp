@@ -1,3 +1,4 @@
+#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/Utf16.h>
@@ -90,6 +91,25 @@ void deleteForward(JNIEnv*, jclass) {
   });
 }
 
+void selectAll(JNIEnv*, jclass) {
+  post([](const TextInputState&) {
+    return std::vector<TextInputChange>{{.op = TextInputOp::SelectAll}};
+  });
+}
+
+void cut(JNIEnv*, jclass) { post(cutSelection); }
+
+void copy(JNIEnv*, jclass) {
+  post([](const TextInputState& s) {
+    copySelection(s);
+    return std::vector<TextInputChange>{};
+  });
+}
+
+void paste(JNIEnv*, jclass) {
+  post([](const TextInputState&) { return pasteClipboard(); });
+}
+
 // App classes are not visible to FindClass off the UI thread; the
 // activity's class loader finds them.
 void registerNatives(JNIEnv* env, jobject activity) {
@@ -111,6 +131,10 @@ void registerNatives(JNIEnv* env, jobject activity) {
     {"nativeDeleteSurrounding", "(II)V", reinterpret_cast<void*>(deleteSurrounding)},
     {"nativeDeleteBackward", "()V", reinterpret_cast<void*>(deleteBackward)},
     {"nativeDeleteForward", "()V", reinterpret_cast<void*>(deleteForward)},
+    {"nativeSelectAll", "()V", reinterpret_cast<void*>(selectAll)},
+    {"nativeCut", "()V", reinterpret_cast<void*>(cut)},
+    {"nativeCopy", "()V", reinterpret_cast<void*>(copy)},
+    {"nativePaste", "()V", reinterpret_cast<void*>(paste)},
   };
   env->RegisterNatives(view, methods, sizeof(methods) / sizeof(methods[0]));
 }

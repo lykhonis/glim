@@ -149,6 +149,7 @@ void emitPointer(EventType type, AInputEvent* event, int32_t index) {
   );
   e.setButton(PointerButton::Left);
   e.setPointerId(static_cast<int>(AMotionEvent_getPointerId(event, static_cast<size_t>(index))));
+  e.setShift((AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0);
   dispatchAll(e);
 }
 

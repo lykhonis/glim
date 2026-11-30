@@ -6,6 +6,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 
@@ -18,6 +20,7 @@ final class TextInputView extends View {
   private String value = "";
   private int selStart;
   private int selEnd;
+  private int extractToken = -1;
 
   TextInputView(Context context) {
     super(context);
@@ -43,6 +46,7 @@ final class TextInputView extends View {
       clearFocus();
     } else if (active) {
       imm.updateSelection(this, selStart, selEnd, -1, -1);
+      if (extractToken >= 0) imm.updateExtractedText(this, extractToken, extracted());
     }
   }
 
@@ -59,6 +63,7 @@ final class TextInputView extends View {
     info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
     info.initialSelStart = selStart;
     info.initialSelEnd = selEnd;
+    extractToken = -1;
     return new Connection();
   }
 
@@ -127,6 +132,43 @@ final class TextInputView extends View {
       if (secure || selStart == selEnd) return null;
       return value.substring(Math.min(selStart, selEnd), Math.max(selStart, selEnd));
     }
+
+    @Override
+    public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
+      if ((flags & GET_EXTRACTED_TEXT_MONITOR) != 0) extractToken = request.token;
+      return extracted();
+    }
+
+    @Override
+    public boolean performContextMenuAction(int id) {
+      switch (id) {
+        case android.R.id.selectAll:
+          nativeSelectAll();
+          return true;
+        case android.R.id.cut:
+          nativeCut();
+          return true;
+        case android.R.id.copy:
+          nativeCopy();
+          return true;
+        case android.R.id.paste:
+          nativePaste();
+          return true;
+        default:
+          return false;
+      }
+    }
+  }
+
+  // A secure field's text is withheld from the IME, as surrounding text is.
+  private ExtractedText extracted() {
+    final ExtractedText out = new ExtractedText();
+    out.text = secure ? "" : value;
+    out.selectionStart = secure ? 0 : selStart;
+    out.selectionEnd = secure ? 0 : selEnd;
+    out.partialStartOffset = -1;
+    out.partialEndOffset = -1;
+    return out;
   }
 
   private static native void nativeCompose(String text);
@@ -136,4 +178,8 @@ final class TextInputView extends View {
   private static native void nativeDeleteSurrounding(int before, int after);
   private static native void nativeDeleteBackward();
   private static native void nativeDeleteForward();
+  private static native void nativeSelectAll();
+  private static native void nativeCut();
+  private static native void nativeCopy();
+  private static native void nativePaste();
 }
