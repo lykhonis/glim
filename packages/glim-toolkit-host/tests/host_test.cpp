@@ -1029,6 +1029,15 @@ int main() {
     router.pick(A::SelectAll, 0);
     value = TextEdit{.text = "hi"};
     assert(router.runPending(s, two, e) && value->selection.length == 2);
+    // A field gone from the tree offers nothing, as a pick on it does
+    // nothing.
+    {
+      Block tree = tap(lines("menu"), [] {});
+      const Box box = e.place(tree, {0, 300, 0, 100});
+      s.focus = -1;
+      router.noteFocus(s, tree, box, e);
+    }
+    assert(commands.available().empty());
   }
 
   // paintScreen draws the focused field's caret only in its on phase.

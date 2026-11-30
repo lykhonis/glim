@@ -72,8 +72,11 @@ void EditRouter::noteFocus(
   const Screen& screen, const Block& tree, const Box& box, const Engine& engine
 ) {
   std::optional<TextFocus> focus = screen.textFocus(tree, box, engine);
-  if (!focus) return;
-  field_ = screen.focus;
+  if (focus) {
+    field_ = screen.focus;
+  } else if (field_ >= 0) {
+    focus = textFocusAt(tree, box, field_, engine);
+  }
   focus_ = std::move(focus);
 }
 

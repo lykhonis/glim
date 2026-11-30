@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Fixed: an app's edit menu offered actions for a text field gone from the tree, and a pick did nothing. `EditRouter::noteFocus` checks the field again each frame, so a gone field offers nothing.
 - The toolkit ships primitives, not effect recipes: `reflected()` (`Reflection.h`) is gone. The webview and classic examples compose their reflections from `transform`, `fade` and `inert` and paint the same ops.
 - Fixed: apps linking `Glim.xcframework` through Swift Package Manager failed to link on macOS (`EnableSecureEventInput` undefined): `Package.swift` now links Carbon, which the macOS shell's secure event input needs (N8.5).
 - Classic: the shelf is a literal mirror of the window (`shelfReflection`): a window point h px above the shelf's back edge shows h px into its depth, at the same x, cut to the shelf with `clip()` and fading from the window's bottom edge. A window higher above the shelf than the shelf is deep shows no image and builds no mirror (5 -> 3 isolates); as it comes down, the image enters at the near edge and grows toward the back. `windowMirrorSpot` and `mirrorOnto` are gone; `classic-mirror.png` (CPU and Metal) shows the image entering.

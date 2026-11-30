@@ -60,7 +60,8 @@ EditCommands editCommands(const Engine& engine);
 class EditRouter {
  public:
   explicit EditRouter(ClipboardAccess clipboard = {}) : clipboard_(clipboard) {}
-  // Notes the focused field, if it edits text, after the screen changed.
+  // Notes the focused field, if it edits text, after the screen changed;
+  // else checks again the field last noted, which offers nothing once gone.
   void noteFocus(const Screen& screen, const Block& tree, const Box& box, const Engine& engine);
   void pick(TextAction action, int field);
   // Bound to this router, which must outlive them.

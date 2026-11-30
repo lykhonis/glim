@@ -271,7 +271,7 @@ int run(
       }
     }
     // Owned text (N8): the shell's text input client follows focus.
-    if (screen.focus >= 0) edits.noteFocus(screen, tree, box, active);
+    edits.noteFocus(screen, tree, box, active);
     if (screen.focus >= 0 || textInputActive) {
       shell::TextInputState text = shellTextInput(screen.textFocus(tree, box, active));
       textInputActive = text.active;
