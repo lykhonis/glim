@@ -133,6 +133,12 @@ for (const f of stale) {
   if (f.endsWith(".gcda")) rmSync(path.join(buildDir, f));
 }
 checks.hostTests(preset);
+if (process.platform === "linux") {
+  execFileSync(path.join(root, "tools/wayland-text-e2e.sh"), [], {
+    stdio: "inherit",
+    env: { ...process.env, GLIM_BUILD_DIR: buildDir },
+  });
+}
 const got = floorsOf(measure(preset));
 const report = table(host, got, floor);
 console.log(report);
