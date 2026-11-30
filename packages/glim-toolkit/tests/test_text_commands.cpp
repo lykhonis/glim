@@ -247,5 +247,8 @@ void test_text_commands() {
     assert(copyText(e) == e.text && !copyText(at("ab", 1)));
     assert(shownText(e.text, secure) == "•••" && shownText(e.text, {}) == e.text);
     assert(shownOffset(e.text, 9, secure) == 6 && shownOffset(e.text, 9, {}) == 9);
+    const TextRange shown = shownRange(e.text, {1, 9}, secure);
+    assert(shown.start == 3 && shown.length == 6);
+    assert(shownRange(e.text, {1, 9}, {}).start == 1 && shownRange(e.text, {1, 9}, {}).length == 9);
   }
 }

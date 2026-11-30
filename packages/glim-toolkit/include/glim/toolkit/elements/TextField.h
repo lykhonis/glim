@@ -66,9 +66,7 @@ struct TextField : WithSemantic, WithA11y {
   }
   void paint(const Box& box, AnySink& sink, const Engine& e) const;
   bool handleAt(const Box& box, const Event& ev) const;
-  A11yTraits a11yTraits() const {
-    return {.role = A11yRole::TextField, .value = shownText(value->text, rules)};
-  }
+  A11yTraits a11yTraits() const;
 };
 
 template <class... As>

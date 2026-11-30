@@ -63,6 +63,22 @@ int main() {
       {0, A11yCommand::Focus},
     };
     expect(got == want, "activate, increment, decrement and OS focus reach the host in order");
+
+#if !TARGET_OS_TV
+    if (@available(iOS 18.1, *)) {
+      UITextField* input = [[UITextField alloc] init];
+      bridge.textInput = input;
+      [bridge publish:{
+        {.role = A11yRole::TextField, .label = "Name", .selection = glim::shell::TextInputRange{}},
+        {.role = A11yRole::TextField, .label = "Password", .focused = true, .secure = true},
+      }];
+      NSArray* fields = [bridge elements];
+      expect([fields[0] accessibilityTextInputResponder] == nil,
+             "an unfocused field has no text input client");
+      expect([fields[1] accessibilityTextInputResponder] == input,
+             "the focused field reads selection and secure entry from the text input client");
+    }
+#endif
   }
   if (failures == 0) std::cout << "ios a11y bridge: elements, actions and focus ok\n";
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;

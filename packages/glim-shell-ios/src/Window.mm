@@ -474,6 +474,7 @@ Window::Window() {
         view_ = (__bridge_retained void*)vc.view;
         GlimView* view = (GlimView*)vc.view;
         view.a11yBridge = [[GlimA11yBridge alloc] initWithView:view];
+        view.a11yBridge.textInput = view.text;
         a11y_ = (__bridge void*)view.a11yBridge;
     }
 }

@@ -128,6 +128,12 @@ NSString* text(const std::string& s) {
     n.accessibilityLabel = text(e.label);
     n.accessibilityValue = e.value.empty() ? nil : text(e.value);
     n.accessibilityTraits = traitsOf(e);
+#if !TARGET_OS_TV
+    if (@available(iOS 18.1, *)) {
+      n.accessibilityTextInputResponder =
+          e.role == A11yRole::TextField && e.focused ? self.textInput : nil;
+    }
+#endif
   }
   const int focused = glim::shell::focusedIndex(published_);
   // Layout changed with an element moves VoiceOver's cursor onto it.

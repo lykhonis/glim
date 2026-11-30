@@ -28,6 +28,11 @@ shell::A11yRole roleOf(const A11yNode& n) {
   return shell::A11yRole::Group;
 }
 
+std::optional<shell::TextInputRange> selectionOf(const A11yTraits& t) {
+  if (!t.selection) return std::nullopt;
+  return shell::TextInputRange{t.selection->start, t.selection->length};
+}
+
 std::string valueOf(const A11yTraits& t) {
   if (!t.value.empty() || !t.range) return t.value;
   std::ostringstream os;
@@ -52,6 +57,8 @@ std::vector<shell::A11yElement> shellA11y(const std::vector<A11yNode>& nodes, in
       .adjustable =
         n.traits.actions.has(A11yAction::Increment) || n.traits.actions.has(A11yAction::Decrement),
       .focused = focus >= 0 && n.focusIndex == focus,
+      .secure = n.traits.states.has(A11yState::Secure),
+      .selection = selectionOf(n.traits),
     });
   }
   return out;

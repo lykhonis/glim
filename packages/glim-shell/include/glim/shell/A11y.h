@@ -1,10 +1,12 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <glim/math.h>
+#include <glim/shell/TextInput.h>
 
 namespace glim::shell {
 
@@ -24,6 +26,10 @@ struct A11yElement {
   bool adjustable = false;
   // Holds the app's keyboard focus; the OS cursor follows it.
   bool focused = false;
+  // The value is a mask; the OS must treat the element as secure text.
+  bool secure = false;
+  // Selected text as a byte range into value; a caret when empty.
+  std::optional<TextInputRange> selection;
 };
 
 inline bool operator==(const A11yElement& a, const A11yElement& b) {
@@ -31,7 +37,10 @@ inline bool operator==(const A11yElement& a, const A11yElement& b) {
          a.frame.origin.x == b.frame.origin.x && a.frame.origin.y == b.frame.origin.y &&
          a.frame.size.x == b.frame.size.x && a.frame.size.y == b.frame.size.y &&
          a.parent == b.parent && a.checked == b.checked && a.disabled == b.disabled &&
-         a.adjustable == b.adjustable && a.focused == b.focused;
+         a.adjustable == b.adjustable && a.focused == b.focused && a.secure == b.secure &&
+         a.selection.has_value() == b.selection.has_value() &&
+         (!a.selection ||
+          (a.selection->start == b.selection->start && a.selection->length == b.selection->length));
 }
 
 // Index of the focused element; -1 when none is.

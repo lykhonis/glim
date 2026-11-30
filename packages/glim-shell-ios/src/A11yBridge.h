@@ -10,6 +10,9 @@
 // rebuilt only when the published list changes. Asking marks it active.
 @interface GlimA11yBridge : NSObject
 @property(nonatomic, readonly) BOOL active;
+// The focused field's text input client; VoiceOver reads its selection and
+// secure entry there (iOS 18.1+).
+@property(nonatomic, weak) id<UITextInput> textInput;
 - (instancetype)initWithView:(UIView*)view;
 - (NSArray*)elements;
 - (void)publish:(std::vector<glim::shell::A11yElement>)elements;

@@ -1,4 +1,5 @@
 #import "A11yBridge.h"
+#import "TextInputBridge.h"
 
 #include <glim/shell/Window.h>
 
@@ -79,6 +80,12 @@ NSAccessibilityRole roleOf(A11yRole r) {
   return NSAccessibilityGroupRole;
 }
 
+NSAccessibilitySubrole subroleOf(const A11yElement& e) {
+  if (e.role == A11yRole::Switch) return NSAccessibilitySwitchSubrole;
+  if (e.secure) return NSAccessibilitySecureTextFieldSubrole;
+  return nil;
+}
+
 NSString* text(const std::string& s) {
   NSString* t = [NSString stringWithUTF8String:s.c_str()];
   return t ? t : @"";
@@ -157,7 +164,10 @@ NSString* text(const std::string& s) {
     n.index = static_cast<int>(i);
     n.logical = NSMakeRect(e.frame.origin.x, e.frame.origin.y, e.frame.size.x, e.frame.size.y);
     n.accessibilityRole = roleOf(e.role);
-    n.accessibilitySubrole = e.role == A11yRole::Switch ? NSAccessibilitySwitchSubrole : nil;
+    n.accessibilitySubrole = subroleOf(e);
+    n.accessibilityProtectedContent = e.secure;
+    n.accessibilitySelectedTextRange =
+        e.selection ? glim::shell::detail::utf16(e.value, *e.selection) : NSMakeRange(0, 0);
     n.accessibilityLabel = text(e.label);
     if (e.role == A11yRole::Switch) {
       n.accessibilityValue = @(e.checked ? 1 : 0);

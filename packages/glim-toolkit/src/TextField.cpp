@@ -138,5 +138,15 @@ bool TextField::handleAt(const Box& box, const Event& ev) const {
   return ev.is<PointerUp>() || ev.is<Activate>();
 }
 
+A11yTraits TextField::a11yTraits() const {
+  const TextEdit& edit = value.get();
+  return {
+    .role = A11yRole::TextField,
+    .value = shownText(edit.text, rules),
+    .selection = shownRange(edit.text, edit.selection, rules),
+    .states = A11yStates{}.with(A11yState::Secure, rules.secure),
+  };
+}
+
 }  // namespace toolkit
 }  // namespace glim

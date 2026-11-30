@@ -574,6 +574,21 @@ int main() {
     assert(glim::shell::focusedIndex(glim::toolkit::host::shellA11y(nodes, 4)) == 2);
     nodes[0].id.clear();
     assert(glim::toolkit::host::shellA11y(nodes)[0].label.empty());
+    assert(!el[0].selection && !el[0].secure);
+    nodes[0].traits = {
+      .role = A11yRole::TextField,
+      .value = "••",
+      .selection = glim::toolkit::TextRange{3, 3},
+      .states = {A11yState::Secure},
+    };
+    const glim::shell::A11yElement field = glim::toolkit::host::shellA11y(nodes)[0];
+    assert(field.role == Out::TextField && field.secure);
+    assert(field.selection && field.selection->start == 3 && field.selection->length == 3);
+    glim::shell::A11yElement moved = field;
+    moved.selection = glim::shell::TextInputRange{3, 0};
+    glim::shell::A11yElement shown = field;
+    shown.secure = false;
+    assert(field == field && !(moved == field) && !(shown == field));
   }
 
   // performA11y: each OS command becomes the toolkit input it stands for.

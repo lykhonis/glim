@@ -124,6 +124,26 @@ int main() {
     commands.clear();
     [find(roots, @"Play") setAccessibilityFocused:YES];
     expect(commands == std::vector{glim::shell::A11yCommand::Focus}, "AX focus reaches the host");
+
+    window.setA11y({{.role = glim::shell::A11yRole::TextField,
+                     .label = "Name",
+                     .value = "𝄞你a",
+                     .selection = glim::shell::TextInputRange{4, 3}},
+                    {.role = glim::shell::A11yRole::TextField,
+                     .label = "Password",
+                     .value = "••",
+                     .secure = true}});
+    roots = [view accessibilityChildren];
+    id name = find(roots, @"Name");
+    id password = find(roots, @"Password");
+    expect(NSEqualRanges([name accessibilitySelectedTextRange], NSMakeRange(2, 1)),
+           "the selection reaches AX in UTF-16 units");
+    expect([name accessibilitySubrole] == nil && ![name isAccessibilityProtectedContent],
+           "a plain field is not secure");
+    expect([[password accessibilitySubrole] isEqualToString:NSAccessibilitySecureTextFieldSubrole] &&
+             [password isAccessibilityProtectedContent],
+           "a secure field is a protected secure text field");
+    expect([[password accessibilityValue] isEqualToString:@"••"], "a secure field shows only its mask");
   }
   // The live host: once the OS asks, run() publishes the tree, and a
   // screen-reader press taps the node it names.

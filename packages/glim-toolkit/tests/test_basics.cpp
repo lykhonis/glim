@@ -119,6 +119,8 @@ void test_basics() {
     assert(top.states == (A11yStates{A11yState::Checked, A11yState::Selected}));
     assert(top.states.with(A11yState::Checked, false) == A11yStates{A11yState::Selected});
     assert(top.actions == A11yActions{A11yAction::Activate});
+    const std::optional<TextRange> picked = overlay(top, {.selection = TextRange{1, 2}}).selection;
+    assert(!top.selection && picked && picked->length == 2);
   }
   {
     // N5: an embedded component's subtree grafts under its host, boxes

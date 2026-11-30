@@ -121,6 +121,8 @@ const char* nameOf(A11yState s) {
       return "selected";
     case A11yState::Disabled:
       return "disabled";
+    case A11yState::Secure:
+      return "secure";
   }
   return "?";
 }
@@ -151,6 +153,7 @@ void dumpTraits(std::ostream& os, const A11yTraits& t) {
   if (!t.value.empty()) os << " value=" << t.value;
   if (t.range) os << " range=" << t.range->now << "/" << t.range->min << ".." << t.range->max;
   dumpSet(os, " states=", t.states);
+  if (t.selection) os << " selection=" << t.selection->start << "+" << t.selection->length;
   if (t.live != A11yLive::Off)
     os << (t.live == A11yLive::Polite ? " live=polite" : " live=assertive");
   dumpSet(os, " actions=", t.actions);

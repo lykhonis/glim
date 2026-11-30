@@ -202,6 +202,22 @@ void test_text_field() {
   const auto nodes = a11yNodes(tree, tb, e);
   assert(nodes.back().traits.role == A11yRole::TextField && nodes.back().traits.value == "你a");
 
+  // Its selection is a byte range into the reported value; a secure field
+  // reports the mask, the selection mapped into it, and the Secure state.
+  {
+    value = TextEdit{.text = "你ab", .selection = {3, 1}};
+    const A11yTraits plain = a11yNodes(build(), tb, e).back().traits;
+    assert(plain.selection && plain.selection->start == 3 && plain.selection->length == 1);
+    assert(!plain.states.has(A11yState::Secure));
+    const Block hidden = column(textField({.value = value, .rules = {.secure = true}}));
+    const A11yTraits mask = a11yNodes(hidden, tb, e).back().traits;
+    assert(mask.value == "•••" && mask.states.has(A11yState::Secure));
+    assert(mask.selection && mask.selection->start == 3 && mask.selection->length == 3);
+    std::ostringstream os;
+    dumpA11y(os, a11yNodes(hidden, tb, e));
+    assert(os.str().find(" states=secure selection=3+3") != std::string::npos);
+  }
+
   // Pointer: a tap places the caret at the nearest boundary, a drag
   // selects, and the selection paints a highlight under the text.
   {
