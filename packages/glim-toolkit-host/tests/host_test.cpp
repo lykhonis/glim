@@ -157,16 +157,74 @@ int main() {
 
     // Cocoa command names map onto commands; unknown ones pass through.
     using glim::shell::TextInputUnit;
-    const auto cmd = [](const char* name) { return *glim::shell::textCommand(name); };
-    assert(cmd("deleteForward:").op == TextInputOp::DeleteForward);
-    assert(cmd("deleteWordBackward:").unit == TextInputUnit::Word);
-    assert(cmd("moveToEndOfLine:").op == TextInputOp::MoveRight);
-    assert(cmd("moveToEndOfLine:").unit == TextInputUnit::Line && !cmd("moveToEndOfLine:").extend);
-    const auto ext = cmd("moveWordLeftAndModifySelection:");
-    assert(ext.op == TextInputOp::MoveLeft && ext.unit == TextInputUnit::Word && ext.extend);
-    assert(cmd("moveToBeginningOfDocumentAndModifySelection:").unit == TextInputUnit::Document);
-    assert(cmd("undo:").op == TextInputOp::Undo && cmd("redo:").op == TextInputOp::Redo);
-    assert(!glim::shell::textCommand("insertNewline:") && !glim::shell::textCommand("bogus:"));
+    {
+      using O = TextInputOp;
+      using U = TextInputUnit;
+      struct Expected {
+        const char* name;
+        TextInputOp op;
+        TextInputUnit unit;
+        bool extend;
+      };
+      static constexpr Expected kExpected[] = {
+        {"deleteBackward:", O::DeleteBackward, U::Character, false},
+        {"deleteBackwardByDecomposingPreviousCharacter:", O::DeleteBackward, U::Character, false},
+        {"deleteForward:", O::DeleteForward, U::Character, false},
+        {"deleteWordBackward:", O::DeleteBackward, U::Word, false},
+        {"deleteWordForward:", O::DeleteForward, U::Word, false},
+        {"deleteToBeginningOfLine:", O::DeleteBackward, U::Line, false},
+        {"deleteToEndOfLine:", O::DeleteForward, U::Line, false},
+        {"deleteToBeginningOfParagraph:", O::DeleteBackward, U::Line, false},
+        {"deleteToEndOfParagraph:", O::DeleteForward, U::Line, false},
+        {"moveLeft:", O::MoveLeft, U::Character, false},
+        {"moveRight:", O::MoveRight, U::Character, false},
+        {"moveBackward:", O::MoveLeft, U::Character, false},
+        {"moveForward:", O::MoveRight, U::Character, false},
+        {"moveWordLeft:", O::MoveLeft, U::Word, false},
+        {"moveWordRight:", O::MoveRight, U::Word, false},
+        {"moveWordBackward:", O::MoveLeft, U::Word, false},
+        {"moveWordForward:", O::MoveRight, U::Word, false},
+        {"moveToLeftEndOfLine:", O::MoveLeft, U::Line, false},
+        {"moveToRightEndOfLine:", O::MoveRight, U::Line, false},
+        {"moveToBeginningOfLine:", O::MoveLeft, U::Line, false},
+        {"moveToEndOfLine:", O::MoveRight, U::Line, false},
+        {"moveToBeginningOfParagraph:", O::MoveLeft, U::Line, false},
+        {"moveToEndOfParagraph:", O::MoveRight, U::Line, false},
+        {"moveUp:", O::MoveLeft, U::Document, false},
+        {"moveDown:", O::MoveRight, U::Document, false},
+        {"moveToBeginningOfDocument:", O::MoveLeft, U::Document, false},
+        {"moveToEndOfDocument:", O::MoveRight, U::Document, false},
+        {"moveLeftAndModifySelection:", O::MoveLeft, U::Character, true},
+        {"moveRightAndModifySelection:", O::MoveRight, U::Character, true},
+        {"moveBackwardAndModifySelection:", O::MoveLeft, U::Character, true},
+        {"moveForwardAndModifySelection:", O::MoveRight, U::Character, true},
+        {"moveWordLeftAndModifySelection:", O::MoveLeft, U::Word, true},
+        {"moveWordRightAndModifySelection:", O::MoveRight, U::Word, true},
+        {"moveWordBackwardAndModifySelection:", O::MoveLeft, U::Word, true},
+        {"moveWordForwardAndModifySelection:", O::MoveRight, U::Word, true},
+        {"moveToLeftEndOfLineAndModifySelection:", O::MoveLeft, U::Line, true},
+        {"moveToRightEndOfLineAndModifySelection:", O::MoveRight, U::Line, true},
+        {"moveToBeginningOfLineAndModifySelection:", O::MoveLeft, U::Line, true},
+        {"moveToEndOfLineAndModifySelection:", O::MoveRight, U::Line, true},
+        {"moveParagraphBackwardAndModifySelection:", O::MoveLeft, U::Line, true},
+        {"moveParagraphForwardAndModifySelection:", O::MoveRight, U::Line, true},
+        {"moveUpAndModifySelection:", O::MoveLeft, U::Document, true},
+        {"moveDownAndModifySelection:", O::MoveRight, U::Document, true},
+        {"moveToBeginningOfDocumentAndModifySelection:", O::MoveLeft, U::Document, true},
+        {"moveToEndOfDocumentAndModifySelection:", O::MoveRight, U::Document, true},
+        {"selectAll:", O::SelectAll, U::Character, false},
+        {"selectWord:", O::SelectWord, U::Character, false},
+        {"undo:", O::Undo, U::Character, false},
+        {"redo:", O::Redo, U::Character, false},
+      };
+      static_assert(std::size(kExpected) == 49);
+      for (const Expected& e : kExpected) {
+        const auto c = glim::shell::textCommand(e.name);
+        assert(c && c->op == e.op && c->unit == e.unit && c->extend == e.extend);
+        assert(c->text.empty() && c->selection.start == 0 && c->selection.length == 0);
+      }
+      assert(!glim::shell::textCommand("insertNewline:") && !glim::shell::textCommand("bogus:"));
+    }
 
     // PC key chords (Wayland, Android hardware keys, custom hosts) map onto
     // the same changes, or onto the clipboard; every entry is checked.
