@@ -47,6 +47,26 @@ std::optional<Key> mapKey(shell::Key key) {
   }
 }
 
+void HoverQueue::move(Vec2 at) {
+  pending_ = true;
+  at_ = at;
+}
+
+void HoverQueue::leave() {
+  pending_ = true;
+  at_.reset();
+}
+
+bool HoverQueue::flush(
+  Screen& screen, const std::function<std::pair<Block, Box>()>& build, const Engine& engine
+) {
+  if (!pending_) return false;
+  pending_ = false;
+  if (!at_) return screen.pointerLeave(engine);
+  auto [tree, box] = build();
+  return screen.pointerMove(tree, box, at_->x, at_->y, false, 0, engine);
+}
+
 int run(
   const Config& config,
   Screen& screen,
@@ -344,6 +364,7 @@ int run(
   // coalesces into the next Frame's one paint, so queued input is not
   // stuck behind a GPU-bound paint per event.
   const auto invalidate = [&] { screen.dirty.invalidate(); };
+  HoverQueue hovers;
   // Reported at close: on iOS the run loop never returns to the caller.
   std::optional<bool> driveOk;
   const auto reportDrive = [&] {
@@ -404,12 +425,18 @@ int run(
       return;
     }
     if (e.type() == T::PointerMove) {
-      const bool pressed = e.button() != shell::PointerButton::None;
-      if (!pressed) return;
+      if (e.button() == shell::PointerButton::None) {
+        hovers.move({e.x(), e.y()});
+        return;
+      }
       auto [tree, box] = buildFresh(window.size());
-      if (screen.pointerMove(tree, box, e.x(), e.y(), pressed, e.pointerId(), active)) {
+      if (screen.pointerMove(tree, box, e.x(), e.y(), true, e.pointerId(), active)) {
         invalidate();
       }
+      return;
+    }
+    if (e.type() == T::PointerLeave) {
+      hovers.leave();
       return;
     }
     if (e.type() == T::Wheel) {
@@ -483,6 +510,8 @@ int run(
         auto [tree, box] = buildFresh(window.size());
         screen.tick(tree, box, active);
       }
+      // Hover handlers write State; the revision they move repaints.
+      hovers.flush(screen, [&] { return buildFresh(window.size()); }, active);
       if (screen.needsPaint(store)) {
         paintBody(now, lastFrameMs);
         paintedSize = window.size();

@@ -107,6 +107,35 @@ int main() {
   using glim::shell::Key;
   using glim::toolkit::host::mapKey;
 
+  // Hover between two frames coalesces: a burst of moves costs one build
+  // and one dispatch at the latest point; a leave needs no tree.
+  {
+    using namespace glim::toolkit;
+    std::vector<std::optional<glim::Vec2>> heard;
+    int builds = 0;
+    const auto build = [&] {
+      ++builds;
+      Block tree =
+        column(pad(10), hover([&](std::optional<glim::Vec2> at) { heard.push_back(at); }));
+      const Box box = place(tree, {0, 100, 0, 100});
+      return std::pair<Block, Box>(std::move(tree), box);
+    };
+    Screen screen;
+    host::HoverQueue queue;
+    assert(!queue.flush(screen, build, Engine{}) && builds == 0);
+    for (int i = 0; i < 8; ++i) queue.move({static_cast<float>(i), 3.0f});
+    assert(queue.flush(screen, build, Engine{}));
+    assert(builds == 1 && heard.size() == 1 && heard.back()->x == 7.0f);
+    assert(!queue.flush(screen, build, Engine{}) && builds == 1);
+    queue.move({4, 4});
+    queue.leave();
+    assert(queue.flush(screen, build, Engine{}));
+    assert(builds == 1 && heard.size() == 2 && !heard.back());
+    queue.leave();
+    queue.move({5, 5});
+    assert(queue.flush(screen, build, Engine{}) && builds == 2 && heard.back()->x == 5.0f);
+  }
+
   // Text input maps both ways: the focused field out, platform changes in.
   {
     using glim::shell::TextInputOp;

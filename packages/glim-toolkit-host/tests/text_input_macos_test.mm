@@ -252,6 +252,46 @@ int main() {
       expect(shifts == std::vector<bool>{false, true}, "Shift reaches the pointer event");
     }
 
+    // Hover: a tracking area over the whole view turns moves with no button
+    // into unpressed pointer moves, and the exit into a leave.
+    {
+      bool tracks = false;
+      for (NSTrackingArea* a in view.trackingAreas) {
+        const NSTrackingAreaOptions want = NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                           NSTrackingInVisibleRect;
+        tracks |= a.owner == view && (a.options & want) == want;
+      }
+      expect(tracks, "the view tracks moves and exits over its visible rect");
+      std::vector<glim::shell::Event> seen;
+      window.setEventCallback([&](const glim::shell::Event& ev) { seen.push_back(ev); });
+      const NSPoint inWindow = [view convertPoint:NSMakePoint(30, 40) toView:nil];
+      [view mouseMoved:[NSEvent mouseEventWithType:NSEventTypeMouseMoved
+                                          location:inWindow
+                                     modifierFlags:0
+                                         timestamp:0
+                                      windowNumber:view.window.windowNumber
+                                           context:nil
+                                       eventNumber:0
+                                        clickCount:0
+                                          pressure:0]];
+      [view mouseExited:[NSEvent enterExitEventWithType:NSEventTypeMouseExited
+                                               location:inWindow
+                                          modifierFlags:0
+                                              timestamp:0
+                                           windowNumber:view.window.windowNumber
+                                                context:nil
+                                            eventNumber:0
+                                         trackingNumber:0
+                                               userData:nullptr]];
+      expect(seen.size() == 2, "a move and a leave");
+      if (seen.size() == 2) {
+        expect(seen[0].type() == glim::shell::EventType::PointerMove, "mouseMoved is a pointer move");
+        expect(seen[0].button() == glim::shell::PointerButton::None, "with no button down");
+        expect(seen[0].x() == 30.0f && seen[0].y() == 40.0f, "at the point in the view");
+        expect(seen[1].type() == glim::shell::EventType::PointerLeave, "mouseExited is a leave");
+      }
+    }
+
     // Quit closes the windows, so the host's loop ends the way a closed
     // window ends it; the process is not torn down under the app.
     window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});

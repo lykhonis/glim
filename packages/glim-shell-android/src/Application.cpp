@@ -140,14 +140,16 @@ void onAppCmd(android_app* app, int32_t cmd) {
   }
 }
 
-void emitPointer(EventType type, AInputEvent* event, int32_t index) {
+void emitPointer(
+  EventType type, AInputEvent* event, int32_t index, PointerButton button = PointerButton::Left
+) {
   const float r = detail::pixelRatio();
   Event e(type);
   e.setPoint(
     AMotionEvent_getX(event, static_cast<size_t>(index)) / r,
     AMotionEvent_getY(event, static_cast<size_t>(index)) / r
   );
-  e.setButton(PointerButton::Left);
+  e.setButton(button);
   e.setPointerId(static_cast<int>(AMotionEvent_getPointerId(event, static_cast<size_t>(index))));
   e.setShift((AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0);
   dispatchAll(e);
@@ -198,6 +200,13 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
       }
       return 1;
     }
+    // A mouse or stylus over the screen with nothing pressed hovers.
+    case AMOTION_EVENT_ACTION_HOVER_MOVE:
+      emitPointer(EventType::PointerMove, event, 0, PointerButton::None);
+      return 1;
+    case AMOTION_EVENT_ACTION_HOVER_EXIT:
+      dispatchAll(Event(EventType::PointerLeave));
+      return 1;
     default:
       return 0;
   }

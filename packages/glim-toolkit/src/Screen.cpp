@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -89,7 +90,7 @@ bool Screen::pointerMove(
   int pointerId,
   const Engine& engine
 ) {
-  if (!pressed) return false;
+  if (!pressed) return hover(hoversAt(tree, box, x, y, engine), engine);
   if (held && (std::abs(x - held->x) > kTextTapSlop || std::abs(y - held->y) > kTextTapSlop)) {
     held.reset();
   }
@@ -103,6 +104,28 @@ bool Screen::pointerMove(
     drag = -1;
   }
   return dispatchPointer(tree, box, x, y, moved, engine);
+}
+
+bool Screen::pointerLeave(const Engine& engine) { return hover({}, engine); }
+
+bool Screen::hover(std::vector<HoverAt> now, const Engine& engine) {
+  Store* store = engine.store ? &engine.store->get() : nullptr;
+  bool ran = false;
+  for (const HoverAt& was : hovered_) {
+    const bool stays =
+      std::any_of(now.begin(), now.end(), [&](const HoverAt& h) { return h.path == was.path; });
+    if (stays) continue;
+    detail::AutoHandle scope(store, was.path);
+    was.fn(std::nullopt);
+    ran = true;
+  }
+  for (const HoverAt& h : now) {
+    detail::AutoHandle scope(store, h.path);
+    h.fn(h.at);
+    ran = true;
+  }
+  hovered_ = std::move(now);
+  return ran;
 }
 
 bool Screen::wheel(

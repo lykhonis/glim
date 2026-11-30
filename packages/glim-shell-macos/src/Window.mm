@@ -117,6 +117,24 @@ using glim::shell::Window;
   eventCallback_(e);
 }
 
+// Hover: moves with no button down, through the view's tracking area.
+- (void)mouseMoved:(NSEvent*)event {
+  if (!eventCallback_) {
+    return;
+  }
+  const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+  Event e(EventType::PointerMove);
+  e.setPoint(static_cast<float>(p.x), static_cast<float>(p.y));
+  eventCallback_(e);
+}
+
+- (void)mouseExited:(NSEvent*)event {
+  (void)event;
+  if (eventCallback_) {
+    eventCallback_(Event(EventType::PointerLeave));
+  }
+}
+
 - (void)mouseUp:(NSEvent*)event {
   if ([self.slotLayers route:event]) {
     return;
@@ -256,6 +274,12 @@ Window::Window() {
   view.postsFrameChangedNotifications = YES;
   view.wantsLayer = YES;
   view.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
+  [view addTrackingArea:[[NSTrackingArea alloc]
+                            initWithRect:NSZeroRect
+                                 options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                         NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+                                   owner:view
+                                userInfo:nil]];
   window.delegate = view;
   window.releasedWhenClosed = NO;
   window.colorSpace = [NSColorSpace sRGBColorSpace];

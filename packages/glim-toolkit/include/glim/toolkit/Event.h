@@ -31,7 +31,8 @@ struct PointerUp {
 struct PointerMove {
   float x = 0;
   float y = 0;
-  // Set on drags; hover moves arrive clear and must be ignored.
+  // Set on drags. Screen sends unpressed moves to hover tags, never to
+  // handlers; one built clear by hand is a hover and is ignored.
   bool pressed = false;
   float time = 0;
   const Engine* engine = nullptr;

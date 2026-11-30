@@ -230,6 +230,11 @@ Block dock(const DockView& v) {
               if (const auto i = slotAt(layout, x)) launch(*i);
             },
         },
+        // The pad spans the screen from its left edge, so its own x is
+        // the screen's.
+        hover([pointer = v.pointer](std::optional<Vec2> at) {
+          pointer = at ? std::optional<float>(at->x) : std::nullopt;
+        }),
         std::move(iconRow)
       )
     )

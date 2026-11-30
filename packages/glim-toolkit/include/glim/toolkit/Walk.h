@@ -283,10 +283,11 @@ inline bool claimsHit(const Block& b) {
   return found;
 }
 
-// Layout-only wrappers never claim, so stacked invisibles can't steal taps.
+// Layout-only wrappers never claim, so stacked invisibles can't steal taps;
+// a hover tag makes a wrapper a region of its own.
 inline bool hitParticipates(const Block& b) {
   if (auto c = b.get<Custom>()) {
-    if (c->get().handles() || c->get().paints()) return true;
+    if (c->get().handles() || c->get().paints() || c->get().hasTag(typeid(HoverTag))) return true;
     return c->get().childCount() == 0;
   }
   bool visual = false, handle = false, kids = false;

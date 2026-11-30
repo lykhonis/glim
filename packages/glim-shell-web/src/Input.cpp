@@ -35,11 +35,18 @@ EM_BOOL onMouse(int type, const EmscriptenMouseEvent* m, void* user) {
                                                          : EventType::PointerMove;
   Event e(t);
   e.setPoint(static_cast<float>(m->targetX), static_cast<float>(m->targetY));
-  e.setButton(button(m->button));
+  // A move with no button held hovers; button names the last one pressed.
+  const bool hover = t == EventType::PointerMove && m->buttons == 0;
+  e.setButton(hover ? PointerButton::None : button(m->button));
   e.setShift(m->shiftKey);
   window->dispatch(e);
   // A handled press keeps the page from moving focus off the text bridge.
   return t == EventType::PointerDown;
+}
+
+EM_BOOL onLeave(int, const EmscriptenMouseEvent*, void* user) {
+  static_cast<Window*>(user)->dispatch(Event(EventType::PointerLeave));
+  return false;
 }
 
 EM_BOOL onWheel(int, const EmscriptenWheelEvent* w, void* user) {
@@ -80,6 +87,7 @@ void listen(Window* window, const std::string& selector) {
   emscripten_set_mousedown_callback(target, window, true, onMouse);
   emscripten_set_mouseup_callback(target, window, true, onMouse);
   emscripten_set_mousemove_callback(target, window, true, onMouse);
+  emscripten_set_mouseleave_callback(target, window, true, onLeave);
   emscripten_set_wheel_callback(target, window, true, onWheel);
   emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, window, true, onKey);
   emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, window, true, onKey);

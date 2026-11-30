@@ -112,6 +112,31 @@ HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine&
   return found;
 }
 
+std::vector<HoverAt> hoversAt(const Block& b, const Box& box, float x, float y, const Engine& e) {
+  if (!hitWithBox(b, box, x, y, e).node) return {};
+  const std::vector<int> target = detail::AutoCtx::found();
+  std::vector<HoverAt> out;
+  detail::PointStack points(x, y);
+  walk(
+    b,
+    box,
+    e,
+    [&](const Block& n, const Box& bx, const Engine&) -> bool {
+      points.enter(n, bx);
+      const std::vector<int>& path = detail::AutoCtx::path();
+      if (path.size() > target.size() || !std::equal(path.begin(), path.end(), target.begin()))
+        return false;
+      if (auto h = n.tag<HoverTag>(); h && h->get().fn) {
+        const auto [px, py] = points.point();
+        out.push_back({path, h->get().fn, {px - bx.x, py - bx.y}});
+      }
+      return true;
+    },
+    [&](const Block&, const Box&, const Engine&) { points.exit(); }
+  );
+  return out;
+}
+
 BlockRef hit(const Block& b, const Box& box, float x, float y, const Engine& e) {
   return hitWithBox(b, box, x, y, e).node;
 }

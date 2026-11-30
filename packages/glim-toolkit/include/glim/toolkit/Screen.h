@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "glim/toolkit/Block.h"
 #include "glim/toolkit/DirtyGate.h"
@@ -46,7 +47,7 @@ struct Screen {
   // wheel streams.
   bool smoothScroll = false;
 
-  // Captured drags return false (Frame tick presents them); hover moves never dispatch.
+  // Captured drags return false (Frame tick presents them).
   bool pointerDown(
     const Block& tree,
     const Box& box,
@@ -64,6 +65,9 @@ struct Screen {
   bool pointerUp(
     const Block& tree, const Box& box, float x, float y, const Engine& engine = Engine{}
   );
+  // An unpressed move goes to hover tags only (see HoverTag): the nodes
+  // it left hear nullopt, those on its hit path hear the point. True
+  // when a hover handler ran.
   bool pointerMove(
     const Block& tree,
     const Box& box,
@@ -73,6 +77,8 @@ struct Screen {
     int pointerId,
     const Engine& engine = Engine{}
   );
+  // The pointer left the window: every hovered node hears its leave.
+  bool pointerLeave(const Engine& engine = Engine{});
   bool key(const Block& tree, const Box& box, Key key, const Engine& engine = Engine{});
   // A shell's text change for the focused field; false when focus edits no text.
   bool text(
@@ -101,6 +107,10 @@ struct Screen {
 
  private:
   void armFling(const Roll& r, const RollMetrics& m, float offset, float delta);
+  bool hover(std::vector<HoverAt> now, const Engine& engine);
+  // Hovered nodes by walk path, with the handler that hears their leave
+  // even once a rebuild drops them.
+  std::vector<HoverAt> hovered_;
   // Release coast: scroll cell under decay plus its tween.
   State<float> flingCell_;
   Tween fling_;

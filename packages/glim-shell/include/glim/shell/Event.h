@@ -11,7 +11,10 @@ enum class EventType {
   KeyUp,
   PointerDown,
   PointerUp,
+  // Without a button down (PointerButton::None) a move hovers.
   PointerMove,
+  // The pointer left the window.
+  PointerLeave,
   Wheel,
 };
 

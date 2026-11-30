@@ -69,6 +69,23 @@ struct Frame {
 // Shell-to-toolkit key mapping. Unmapped keys yield nullopt.
 std::optional<Key> mapKey(shell::Key key);
 
+// Hover input between two frames: only the latest move or leave counts,
+// so a burst of moves costs one build and one dispatch per frame.
+class HoverQueue {
+ public:
+  void move(Vec2 at);
+  void leave();
+  // Delivers what is pending; builds only for a move. True when a hover
+  // handler ran.
+  bool flush(
+    Screen& screen, const std::function<std::pair<Block, Box>()>& build, const Engine& engine
+  );
+
+ private:
+  bool pending_ = false;
+  std::optional<Vec2> at_;
+};
+
 using Build = std::function<Block(const Engine&)>;
 using Record = std::function<void(Frame&, const Block&, const Box&)>;
 // A11y publish seam: shells bridge the node map to OS a11y APIs. Null sink

@@ -30,6 +30,8 @@ thread_local std::unordered_map<wl_surface*, Window*> gSurfaces;
 thread_local Window* gPointerFocus = nullptr;
 thread_local double gPointerX = 0;
 thread_local double gPointerY = 0;
+// The button held, so a motion is a drag rather than a hover.
+thread_local PointerButton gPressed = PointerButton::None;
 
 PointerButton mapButton(uint32_t btn) {
   switch (btn) {
@@ -83,7 +85,12 @@ void pointerEnter(void*, wl_pointer*, uint32_t, wl_surface* surface, wl_fixed_t 
   e.setPoint(gPointerX, gPointerY);
   gPointerFocus->dispatch(e);
 }
-void pointerLeave(void*, wl_pointer*, uint32_t, wl_surface*) { gPointerFocus = nullptr; }
+void pointerLeave(void*, wl_pointer*, uint32_t, wl_surface*) {
+  if (gPointerFocus) {
+    gPointerFocus->dispatch(Event(EventType::PointerLeave));
+  }
+  gPointerFocus = nullptr;
+}
 void pointerMotion(void*, wl_pointer*, uint32_t, wl_fixed_t x, wl_fixed_t y) {
   if (!gPointerFocus) {
     return;
@@ -92,10 +99,12 @@ void pointerMotion(void*, wl_pointer*, uint32_t, wl_fixed_t x, wl_fixed_t y) {
   gPointerY = wl_fixed_to_double(y);
   Event e(EventType::PointerMove);
   e.setPoint(gPointerX, gPointerY);
+  e.setButton(gPressed);
   gPointerFocus->dispatch(e);
 }
 void pointerButton(void*, wl_pointer*, uint32_t serial, uint32_t, uint32_t button, uint32_t state) {
   gWl.inputSerial = serial;
+  gPressed = state == WL_POINTER_BUTTON_STATE_PRESSED ? mapButton(button) : PointerButton::None;
   if (!gPointerFocus) {
     return;
   }

@@ -14,6 +14,7 @@ void test_slider();
 void test_scoped();
 void test_theme();
 void test_hit();
+void test_hover();
 void test_text_edit();
 void test_text_commands();
 void test_text_field();
@@ -35,6 +36,7 @@ int main() {
   test_scoped();
   test_theme();
   test_hit();
+  test_hover();
   test_text_edit();
   test_text_commands();
   test_text_field();

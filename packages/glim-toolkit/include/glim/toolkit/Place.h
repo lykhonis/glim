@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "glim/math.h"
+#include "glim/toolkit/Action.h"
 #include "glim/toolkit/Event.h"
 #include "glim/toolkit/Layout.h"
 #include "glim/toolkit/State.h"
@@ -78,6 +79,19 @@ struct HitAt {
 };
 
 HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine& e = Engine{});
+
+// A hover node on the hit path: its walk path, its handler, and the
+// pointer in its box.
+struct HoverAt {
+  std::vector<int> path;
+  Hover fn;
+  Vec2 at;
+};
+
+// The hit target's hover nodes, outermost first; empty on a miss.
+std::vector<HoverAt> hoversAt(
+  const Block& b, const Box& box, float x, float y, const Engine& e = Engine{}
+);
 
 bool dispatchPointer(
   const Block& b, const Box& box, float x, float y, const Event& ev, const Engine& e = Engine{}

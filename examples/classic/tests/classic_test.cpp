@@ -141,6 +141,11 @@ struct Desk {
       );
     }
   }
+  // A move with no button down, as the host flushes it each frame.
+  bool hover(Vec2 at) {
+    auto [tree, box] = frame();
+    return screen.pointerMove(tree, box, at.x, at.y, false, 0, engine);
+  }
   void release(Vec2 at) {
     auto [tree, box] = frame();
     screen.pointerUp(tree, box, at.x, at.y, engine);
@@ -512,6 +517,38 @@ void testDockInput() {
   assert(has(d.a11y(), "Music * value=running"));
 }
 
+// The Dock magnifies under a hovering pointer as under a pressed one,
+// settles when it moves off the Dock or out of the window, and a press
+// after hovering still scrubs and launches.
+void testDockHover() {
+  Desk d;
+  const classic::DockLayout rest = classic::dockLayout(
+    classic::dockApps().size(), classic::kScreen.x / 2, std::nullopt, {}
+  );
+  const float baseline = classic::dockBaseline(classic::kScreen);
+  const auto centerOf = [&](std::size_t i) {
+    return Vec2{
+      rest.slots[i].x + rest.slots[i].size / 2,
+      baseline - rest.slots[i].size / 2,
+    };
+  };
+  assert(d.hover(centerOf(1)));
+  assert(d.pointer() && near(*d.pointer(), centerOf(1).x));
+  assert(d.boxOf("Web").w > rest.slots[1].size + 20);
+  assert(d.hover(centerOf(4)));
+  assert(d.boxOf("Photos").w > d.boxOf("Web").w);
+  assert(d.hover({centerOf(4).x, 200}));
+  assert(!d.pointer());
+  assert(near(d.boxOf("Photos").w, rest.slots[4].size));
+  assert(d.hover(centerOf(2)) && d.pointer());
+  assert(d.screen.pointerLeave(d.engine));
+  assert(!d.pointer());
+  assert(d.hover(centerOf(5)));
+  d.drag(centerOf(5), centerOf(6), 3);
+  d.release(centerOf(6));
+  assert(has(d.a11y(), "Clock * value=running"));
+}
+
 // The caret paints on the focused field, wherever the window sits.
 void testCaret() {
   Desk d;
@@ -614,6 +651,7 @@ int main(int argc, char** argv) {
   testShelfHit();
   testText();
   testDockInput();
+  testDockHover();
   testCaret();
   testWindowDrag();
   testLiveSize();
