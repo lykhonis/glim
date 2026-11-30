@@ -1,5 +1,6 @@
 #include <glim/shell/Window.h>
 
+#include <optional>
 #include <utility>
 
 namespace glim::shell {
@@ -110,6 +111,14 @@ void Window::setTextInputCallback(TextInputCallback callback) {
 bool Window::injectText(const TextInputChange& change) {
   if (!textInput_.active || !textCallback_) return false;
   textCallback_(change);
+  return true;
+}
+
+bool Window::injectKey(const TextKeyChord& chord) {
+  if (!textInput_.active || !textCallback_) return false;
+  const std::optional<TextKeyCommand> command = textKeyCommand(chord);
+  if (!command) return false;
+  for (const TextInputChange& change : textKeyEdits(textInput_, *command)) textCallback_(change);
   return true;
 }
 

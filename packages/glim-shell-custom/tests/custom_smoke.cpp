@@ -67,9 +67,30 @@ int main() {
     std::cerr << "custom text edits mismatch\n";
     return EXIT_FAILURE;
   }
+
+  // Keys: the embedder sends chords; the PC bindings turn them into edits.
+  // Ctrl+Shift+Left selects a word; Ctrl+X on a host without a clipboard
+  // keeps the text; a plain letter is not a command.
+  using glim::shell::TextKey;
+  if (!window.injectKey({.key = TextKey::Left, .shift = true, .ctrl = true}) || edits.size() != 3 ||
+      edits[2].op != glim::shell::TextInputOp::MoveLeft ||
+      edits[2].unit != glim::shell::TextInputUnit::Word || !edits[2].extend) {
+    std::cerr << "custom key edit mismatch\n";
+    return EXIT_FAILURE;
+  }
+  window.setTextInput({.active = true, .text = "ab", .selection = {0, 2}});
+  if (!window.injectKey({.key = TextKey::X, .ctrl = true}) || edits.size() != 3 ||
+      window.injectKey({.key = TextKey::A}) || edits.size() != 3) {
+    std::cerr << "custom key cut or letter mismatch\n";
+    return EXIT_FAILURE;
+  }
   window.setTextInput({});
-  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 2) {
+  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 3) {
     std::cerr << "custom text after blur\n";
+    return EXIT_FAILURE;
+  }
+  if (window.injectKey({.key = TextKey::Left}) || edits.size() != 3) {
+    std::cerr << "custom key after blur\n";
     return EXIT_FAILURE;
   }
 

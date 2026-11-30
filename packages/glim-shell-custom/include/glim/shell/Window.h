@@ -10,6 +10,7 @@
 #include <glim/shell/Present.h>
 #include <glim/shell/Slot.h>
 #include <glim/shell/TextInput.h>
+#include <glim/shell/TextKeys.h>
 
 #include <cstdint>
 #include <functional>
@@ -82,6 +83,10 @@ class Window final {
   // field is focused.
   const TextInputState& textInput() const { return textInput_; }
   bool injectText(const TextInputChange& change);
+  // A key chord through the PC bindings (shell/TextKeys.h). True when the
+  // chord is an edit command for a focused field; false, and dropped, when
+  // it types or no field is focused.
+  bool injectKey(const TextKeyChord& chord);
 
  private:
   std::string title_ = "Glim";
