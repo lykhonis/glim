@@ -7,6 +7,17 @@
 
 namespace glim::toolkit::host {
 
+namespace {
+
+std::vector<TextAction> focusActions(
+  const TextFocus& focus, const ClipboardAccess& clipboard, bool history
+) {
+  const bool canPaste = clipboard.read().status == shell::ClipboardStatus::Ok;
+  return textActions(focus.edit, focus.rules, canPaste, history);
+}
+
+}  // namespace
+
 std::vector<TextAction> editMenuActions(
   const Screen& screen,
   const Block& tree,
@@ -16,8 +27,7 @@ std::vector<TextAction> editMenuActions(
 ) {
   const std::optional<TextFocus> focus = screen.textFocus(tree, box, engine);
   if (!focus) return {};
-  const bool canPaste = clipboard.read().status == shell::ClipboardStatus::Ok;
-  return textActions(focus->edit, focus->rules, canPaste);
+  return focusActions(*focus, clipboard, false);
 }
 
 bool runEditAction(
@@ -73,8 +83,7 @@ EditCommands EditRouter::commands() {
   return {
     [this] {
       if (!focus_) return std::vector<TextAction>{};
-      const bool canPaste = clipboard_.read().status == shell::ClipboardStatus::Ok;
-      return textActions(focus_->edit, focus_->rules, canPaste, true);
+      return focusActions(*focus_, clipboard_, true);
     },
     [this](TextAction action) { pick(action, field_); },
   };
