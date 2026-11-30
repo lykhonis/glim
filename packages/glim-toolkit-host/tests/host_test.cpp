@@ -1,5 +1,6 @@
 #include <glim/paint/Software.h>
 #include <glim/shell/Clipboard.h>
+#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/TextCommands.h>
 #include <glim/shell/Utf16.h>
@@ -258,6 +259,28 @@ int main() {
       // No preedit and nothing to commit: the composition ends.
       e = run(composing, sh::imeUpdate(cs, {}));
       assert(e.text == "ab" && !e.marked && e.selection.start == 1);
+    }
+
+    // The platform's copy takes the selection, never a secure field's;
+    // paste inserts the clipboard's text only when it has some.
+    {
+      namespace sh = glim::shell;
+      const sh::TextInputState part{.active = true, .text = "a你b", .selection = {1, 3}};
+      assert(sh::selectionToCopy(part) == "你");
+      sh::TextInputState s = part;
+      s.secure = true;
+      assert(!sh::selectionToCopy(s));
+      s = part;
+      s.selection.length = 0;
+      assert(!sh::selectionToCopy(s));
+      s = part;
+      s.active = false;
+      assert(!sh::selectionToCopy(s));
+      const auto pasted = sh::pasteText({.status = sh::ClipboardStatus::Ok, .text = "xy"});
+      assert(pasted.size() == 1 && pasted[0].op == sh::TextInputOp::Insert);
+      assert(pasted[0].text == "xy");
+      assert(sh::pasteText({.status = sh::ClipboardStatus::Empty}).empty());
+      assert(sh::pasteText({.status = sh::ClipboardStatus::Unsupported, .text = "x"}).empty());
     }
 
     // The clipboard round-trips text where the shell has one, and says

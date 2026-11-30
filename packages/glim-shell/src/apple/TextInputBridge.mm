@@ -1,6 +1,7 @@
 #import "TextInputBridge.h"
 
 #include <glim/shell/Clipboard.h>
+#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/Utf16.h>
 
 #include <algorithm>
@@ -60,7 +61,7 @@ TextInputRange bytes(const std::string& text, NSRange r) {
 }
 
 - (BOOL)canCopy {
-  return state_.active && !state_.secure && state_.selection.length > 0;
+  return glim::shell::selectionToCopy(state_).has_value();
 }
 
 - (BOOL)canPaste {
@@ -68,24 +69,15 @@ TextInputRange bytes(const std::string& text, NSRange r) {
 }
 
 - (void)copySelection {
-  if (!self.canCopy) return;
-  glim::shell::writeClipboard(
-    std::string_view(state_.text).substr(state_.selection.start, state_.selection.length)
-  );
+  glim::shell::copySelection(state_);
 }
 
 - (void)cutSelection {
-  if (!self.canCopy) return;
-  [self copySelection];
-  [self send:{.op = glim::shell::TextInputOp::DeleteBackward}];
+  for (const TextInputChange& c : glim::shell::cutSelection(state_)) [self send:c];
 }
 
 - (void)paste {
-  auto pasted = glim::shell::readClipboard();
-  if (pasted.status == glim::shell::ClipboardStatus::Ok) {
-    [self send:{.op = glim::shell::TextInputOp::Insert, .text = std::move(pasted.text)}];
-  }
+  for (const TextInputChange& c : glim::shell::pasteClipboard()) [self send:c];
 }
 
 @end
-
