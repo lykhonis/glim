@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Fixed: cut deleted the selection even when the clipboard refused the write (a shell without a clipboard, or a failed write), losing the text. The edit menu and `ClipboardEdits::cutSelection` now delete only what the clipboard took; the clipboard write is injectable for tests.
 - PC key bindings for text (N8): `shell::textKeyCommand(TextKeyChord)` maps Ctrl, Shift and Alt chords (word and line moves, Home/End, Delete, Ctrl+Backspace, select all, undo and redo, Ctrl+X/C/V and Shift+Delete/Insert) onto field changes or clipboard edits, and `textKeyEdits` applies them. One table for Wayland, Android hardware keyboards and custom hosts; Cocoa shells keep `textCommand`.
 - Android text (N8.8): the InputConnection answers `getExtractedText` (withheld for a secure field) and `performContextMenuAction` (select all, cut, copy, paste); pointer presses carry Shift. The platform copy, cut and paste rule has one home, `shell/ClipboardEdits.h`, shared with the Apple shells.
 - Composition first (K89, `AGENTS.md`): effects are recipes of general primitives. A reflection is the content drawn again under `transform` (flip), `fade` and `inert`; there is no reflection feature.

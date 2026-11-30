@@ -373,6 +373,12 @@ int main() {
       assert(pasted[0].text == "xy");
       assert(sh::pasteText({.status = sh::ClipboardStatus::Empty}).empty());
       assert(sh::pasteText({.status = sh::ClipboardStatus::Unsupported, .text = "x"}).empty());
+      // Cut deletes only what the clipboard took.
+      const auto refuse = [](std::string_view) { return sh::ClipboardStatus::Unsupported; };
+      const auto accept = [](std::string_view) { return sh::ClipboardStatus::Ok; };
+      assert(sh::cutSelection(part, refuse).empty());
+      const auto cut = sh::cutSelection(part, accept);
+      assert(cut.size() == 1 && cut[0].op == sh::TextInputOp::DeleteBackward);
     }
 
     // The clipboard round-trips text where the shell has one, and says
@@ -860,6 +866,12 @@ int main() {
     t = build();
     value = TextEdit{.text = "hi", .selection = {0, 2}};
     assert(!host::runEditAction(s, t, tb, A::Copy, e, clip) && board == "hi");
+    // A clipboard that refuses the write keeps the cut text in the field.
+    const host::ClipboardAccess refuses{clip.read, [](std::string_view) {
+                                          return glim::shell::ClipboardStatus::Unsupported;
+                                        }};
+    t = build();
+    assert(!host::runEditAction(s, t, tb, A::Cut, e, refuses) && value->text == "hi");
     // Overlay: only while open, with one button per action.
     std::optional<A> picked;
     const auto pick = [&](A a) { picked = a; };

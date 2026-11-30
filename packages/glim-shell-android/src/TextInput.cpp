@@ -97,7 +97,9 @@ void selectAll(JNIEnv*, jclass) {
   });
 }
 
-void cut(JNIEnv*, jclass) { post(cutSelection); }
+void cut(JNIEnv*, jclass) {
+  post([](const TextInputState& s) { return cutSelection(s); });
+}
 
 void copy(JNIEnv*, jclass) {
   post([](const TextInputState& s) {

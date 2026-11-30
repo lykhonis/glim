@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -25,14 +26,18 @@ inline std::vector<TextInputChange> pasteText(ClipboardText pasted) {
   return {{.op = TextInputOp::Insert, .text = std::move(pasted.text)}};
 }
 
-inline void copySelection(const TextInputState& state) {
-  if (auto text = selectionToCopy(state)) writeClipboard(*text);
+using ClipboardWrite = ClipboardStatus (*)(std::string_view);
+
+inline void copySelection(const TextInputState& state, ClipboardWrite write = writeClipboard) {
+  if (auto text = selectionToCopy(state)) write(*text);
 }
 
-inline std::vector<TextInputChange> cutSelection(const TextInputState& state) {
+// Cut deletes only what the clipboard took, so a refused write loses nothing.
+inline std::vector<TextInputChange> cutSelection(
+  const TextInputState& state, ClipboardWrite write = writeClipboard
+) {
   const std::optional<std::string> text = selectionToCopy(state);
-  if (!text) return {};
-  writeClipboard(*text);
+  if (!text || write(*text) != ClipboardStatus::Ok) return {};
   return {{.op = TextInputOp::DeleteBackward}};
 }
 

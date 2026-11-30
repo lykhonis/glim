@@ -37,7 +37,7 @@ bool runEditAction(
     pasted = std::move(read.text);
   }
   const TextActionStep step = textActionStep(action, focus->edit, focus->rules, pasted);
-  if (step.copy) clipboard.write(*step.copy);
+  if (step.copy && clipboard.write(*step.copy) != shell::ClipboardStatus::Ok) return false;
   return step.change && screen.text(tree, box, *step.change, engine);
 }
 
