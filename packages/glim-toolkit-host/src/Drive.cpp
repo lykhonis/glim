@@ -121,21 +121,28 @@ DriveScript parseDriveScript(std::string_view text) {
         out.steps.push_back({t + kClickHoldSec, pointer(EventType::PointerUp, x, y)});
         t += every;
       }
-    } else if (cmd == "drag") {
+    } else if (cmd == "drag" || cmd == "hover") {
       float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f, s = 0.5f, hz = 120.f;
       if (!(in >> x0 >> y0 >> x1 >> y1)) return fail();
       if (in >> s) in >> hz;
       if (s <= 0.f || hz <= 0.f) return fail();
+      const bool pressed = cmd == "drag";
       const int n = std::max(1, static_cast<int>(s * hz));
-      out.steps.push_back({t, pointer(EventType::PointerDown, x0, y0)});
+      if (pressed) out.steps.push_back({t, pointer(EventType::PointerDown, x0, y0)});
       for (int i = 1; i <= n; ++i) {
         const float f = static_cast<float>(i) / static_cast<float>(n);
-        out.steps.push_back(
-          {t + s * f, pointer(EventType::PointerMove, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)}
-        );
+        shell::Event move = pointer(EventType::PointerMove, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+        if (!pressed) move.setButton(shell::PointerButton::None);
+        out.steps.push_back({t + s * f, move});
       }
       t += s;
-      out.steps.push_back({t, pointer(EventType::PointerUp, x1, y1)});
+      if (pressed) out.steps.push_back({t, pointer(EventType::PointerUp, x1, y1)});
+    } else if (cmd == "resize") {
+      int w = 0, h = 0;
+      if (!(in >> w >> h) || w <= 0 || h <= 0) return fail();
+      shell::Event e(EventType::WindowResized);
+      e.setSize(w, h);
+      out.steps.push_back({t, e});
     } else if (cmd == "key") {
       std::string name;
       shell::Key key{};
@@ -287,7 +294,12 @@ float DriveRun::poll(shell::Window& window) {
   while (next_ < steps_.size() && sinceStartMs() >= steps_[next_].at * 1000.f) {
     const DriveStep& s = steps_[next_++];
     const float dispatchMs = sinceStartMs();
-    window.dispatch(s.event);
+    // A resize goes through the real window, which then reports it.
+    if (s.event.type() == EventType::WindowResized) {
+      window.setSize(s.event.width(), s.event.height());
+    } else {
+      window.dispatch(s.event);
+    }
     report_.event(
       dispatchMs, s.event.type(), dispatchMs - s.at * 1000.f, sinceStartMs() - dispatchMs
     );

@@ -1,0 +1,8 @@
+# The Dock's magnification under a hovering pointer, no press, at the
+# default 1024x640 window: sweeps across the icons at mouse rate.
+#   glim-classic --drive examples/classic/drive/dock-hover.drive
+wait 1.0
+hover 200 580 820 580 1.5 120
+hover 820 580 200 580 1.5 120
+hover 200 580 820 580 0.4 120   # a fast pass
+wait 0.5

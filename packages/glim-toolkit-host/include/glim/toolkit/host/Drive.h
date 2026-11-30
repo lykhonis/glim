@@ -10,6 +10,8 @@
 //   wait <s>
 //   click <x> <y> [count=1] [every=0.15]
 //   drag <x0> <y0> <x1> <y1> [s=0.5] [hz=120]
+//   hover <x0> <y0> <x1> <y1> [s=0.5] [hz=120]   (no button down)
+//   resize <w> <h>
 //   key <enter|escape|back|up|down|left|right|center>
 // After the last step the run drains for half a second, closes the
 // window and prints the report. The app exits 1 when the run stalled,

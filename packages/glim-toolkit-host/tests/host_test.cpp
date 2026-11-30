@@ -1283,6 +1283,19 @@ int main() {
     assert(host::parseDriveScript("wait 1\nfly 2\n").steps.empty());
     assert(!host::parseDriveScript("key warp\n").error.empty());
 
+    // Hover sweeps move with no button down; a resize carries the size.
+    const host::DriveScript h = host::parseDriveScript("hover 0 5 100 5 0.5 10\nresize 800 600\n");
+    assert(h.error.empty() && h.steps.size() == 5 + 1);
+    for (std::size_t i = 0; i < 5; ++i) {
+      assert(h.steps[i].event.type() == EventType::PointerMove);
+      assert(h.steps[i].event.button() == glim::shell::PointerButton::None);
+    }
+    assert(h.steps[4].event.x() == 100.0f && std::fabs(h.steps[4].at - 0.5f) < 1e-5f);
+    assert(h.steps[5].event.type() == EventType::WindowResized);
+    assert(h.steps[5].event.width() == 800 && h.steps[5].event.height() == 600);
+    assert(!host::parseDriveScript("hover 1 2 3\n").error.empty());
+    assert(!host::parseDriveScript("resize 0 600\n").error.empty());
+
     // Report: percentiles over what was recorded; a long wait or a
     // frozen frame is a stall.
     host::DriveReport r;
