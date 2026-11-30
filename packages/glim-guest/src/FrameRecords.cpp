@@ -390,6 +390,9 @@ bool appendArray(std::vector<T>& into, w::RecordView record, Fields fields) {
   }
   const std::size_t first = into.size();
   const std::size_t count = tail->size() / stride;
+  if (count == 0) {
+    return true;
+  }
   into.resize(first + count);
   bool ok = true;
   if (kMemcpy<T> && stride == sizeof(T)) {
