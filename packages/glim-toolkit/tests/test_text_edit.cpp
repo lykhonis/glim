@@ -112,6 +112,18 @@ void test_text_actions() {
   // A secure cut gives nothing away and deletes nothing.
   const TextActionStep secret = textActionStep(A::Cut, part, {.secure = true}, "");
   assert(!secret.copy && !secret.change);
+  // With history, undo and redo lead while the field has steps to take;
+  // the edit menu's list stays without them.
+  TextEdit typed = insertText({}, "ab");
+  assert((textActions(typed, {}, false, true) == std::vector<A>{A::Undo, A::SelectAll}));
+  assert((actions(typed, false) == std::vector<A>{A::SelectAll}));
+  const TextActionStep undone = textActionStep(A::Undo, typed, {}, "");
+  assert(!undone.copy && undone.change && undone.change->op == TextOp::Undo);
+  typed = applyText(typed, *undone.change);
+  assert(typed.text.empty());
+  assert((textActions(typed, {}, false, true) == std::vector<A>{A::Redo}));
+  const TextActionStep redone = textActionStep(A::Redo, typed, {}, "");
+  assert(applyText(typed, *redone.change).text == "ab");
 }
 
 void test_text_field() {

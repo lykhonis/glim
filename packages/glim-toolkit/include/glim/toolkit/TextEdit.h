@@ -136,10 +136,13 @@ TextEdit applyText(TextEdit edit, const TextChange& change, const TextRules& rul
 // empty selection.
 std::optional<std::string> copyText(const TextEdit& edit, const TextRules& rules = {});
 // Edit menu actions, in menu order.
-enum class TextAction : std::uint8_t { Cut, Copy, Paste, SelectAll };
+enum class TextAction : std::uint8_t { Undo, Redo, Cut, Copy, Paste, SelectAll };
 // The actions that apply now: cut and copy need copyText, paste needs
-// clipboard text, select all needs text not yet all selected.
-std::vector<TextAction> textActions(const TextEdit& edit, const TextRules& rules, bool canPaste);
+// clipboard text, select all needs text not yet all selected. With
+// history, undo and redo come first while the field has steps to take.
+std::vector<TextAction> textActions(
+  const TextEdit& edit, const TextRules& rules, bool canPaste, bool history = false
+);
 // What an action does: text for the clipboard, then a change to the field.
 struct TextActionStep {
   std::optional<std::string> copy;

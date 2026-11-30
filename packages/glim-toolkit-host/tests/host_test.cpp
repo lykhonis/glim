@@ -987,6 +987,48 @@ int main() {
     s.menuAt = glim::Vec2{10, 10};
     Block open = host::withEditMenu(build(), s, {A::Copy, A::Paste}, pick);
     assert(taps(open, e.place(open, {0, 300, 0, 100}), e) == 2);
+
+    // An app's own edit menu reaches the field last focused, though the
+    // press that picks moved focus to the menu: the pick runs once the
+    // press is done, with focus back on that field.
+    s.menuAt.reset();
+    value = TextEdit{.text = "hi", .selection = {0, 2}};
+    full = false;
+    host::EditRouter router(clip);
+    const host::EditCommands commands = router.commands();
+    assert(commands.available().empty());
+    const auto two = [&] {
+      Block tree = row(textField({.value = value, .width = 100}), tap(lines("menu"), [] {}));
+      Box box = e.place(tree, {0, 300, 0, 100});
+      return std::pair<Block, Box>(std::move(tree), box);
+    };
+    {
+      auto [tree, box] = two();
+      s.focus = 0;
+      router.noteFocus(s, tree, box, e);
+    }
+    assert((commands.available() == std::vector<A>{A::Cut, A::Copy}));
+    s.focus = 1;
+    commands.pick(A::Cut);
+    assert(router.runPending(s, two, e) && value->text.empty() && board == "hi");
+    assert(s.focus == 0 && !router.runPending(s, two, e));
+    {
+      auto [tree, box] = two();
+      router.noteFocus(s, tree, box, e);
+    }
+    assert((commands.available() == std::vector<A>{A::Undo, A::Paste}));
+    // Focus elsewhere than a field keeps the field it last held.
+    {
+      auto [tree, box] = two();
+      s.focus = 1;
+      router.noteFocus(s, tree, box, e);
+    }
+    commands.pick(A::Undo);
+    assert(router.runPending(s, two, e) && value->text == "hi");
+    // The context menu routes its pick the same way.
+    router.pick(A::SelectAll, 0);
+    value = TextEdit{.text = "hi"};
+    assert(router.runPending(s, two, e) && value->selection.length == 2);
   }
 
   // paintScreen draws the focused field's caret only in its on phase.

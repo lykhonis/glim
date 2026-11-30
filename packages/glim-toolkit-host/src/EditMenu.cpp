@@ -53,4 +53,43 @@ Block withEditMenu(
   );
 }
 
+EditCommands editCommands(const Engine& engine) {
+  const auto commands = engine.get<EditCommands>();
+  return commands ? commands->get() : EditCommands{};
+}
+
+void EditRouter::noteFocus(
+  const Screen& screen, const Block& tree, const Box& box, const Engine& engine
+) {
+  std::optional<TextFocus> focus = screen.textFocus(tree, box, engine);
+  if (!focus) return;
+  field_ = screen.focus;
+  focus_ = std::move(focus);
+}
+
+void EditRouter::pick(TextAction action, int field) { pending_ = {action, field}; }
+
+EditCommands EditRouter::commands() {
+  return {
+    [this] {
+      if (!focus_) return std::vector<TextAction>{};
+      const bool canPaste = clipboard_.read().status == shell::ClipboardStatus::Ok;
+      return textActions(focus_->edit, focus_->rules, canPaste, true);
+    },
+    [this](TextAction action) { pick(action, field_); },
+  };
+}
+
+bool EditRouter::runPending(
+  Screen& screen, const std::function<std::pair<Block, Box>()>& build, const Engine& engine
+) {
+  if (!pending_) return false;
+  const auto [action, field] = *pending_;
+  pending_.reset();
+  screen.focus = field;
+  screen.drag = -1;
+  auto [tree, box] = build();
+  return runEditAction(screen, tree, box, action, engine, clipboard_);
+}
+
 }  // namespace glim::toolkit::host

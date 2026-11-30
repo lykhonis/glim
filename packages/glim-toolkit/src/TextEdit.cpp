@@ -275,8 +275,12 @@ std::optional<std::string> copyText(const TextEdit& edit, const TextRules& rules
   return edit.text.substr(r.start, r.length);
 }
 
-std::vector<TextAction> textActions(const TextEdit& edit, const TextRules& rules, bool canPaste) {
+std::vector<TextAction> textActions(
+  const TextEdit& edit, const TextRules& rules, bool canPaste, bool history
+) {
   std::vector<TextAction> out;
+  if (history && !edit.history.undo.empty()) out.push_back(TextAction::Undo);
+  if (history && !edit.history.redo.empty()) out.push_back(TextAction::Redo);
   if (copyText(edit, rules)) out.insert(out.end(), {TextAction::Cut, TextAction::Copy});
   if (canPaste) out.push_back(TextAction::Paste);
   if (clamp(edit.text, edit.selection).length < edit.text.size()) {
@@ -289,6 +293,10 @@ TextActionStep textActionStep(
   TextAction action, const TextEdit& edit, const TextRules& rules, std::string_view pasted
 ) {
   switch (action) {
+    case TextAction::Undo:
+      return {std::nullopt, TextChange{.op = TextOp::Undo}};
+    case TextAction::Redo:
+      return {std::nullopt, TextChange{.op = TextOp::Redo}};
     case TextAction::Cut: {
       std::optional<std::string> copy = copyText(edit, rules);
       if (!copy) return {};

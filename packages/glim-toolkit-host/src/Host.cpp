@@ -188,16 +188,20 @@ int run(
   const Env presentEnv{&presenter, &typeid(Presenter), engine.env};
   const WindowChrome chrome = windowChrome(window);
   const Env chromeEnv{&chrome, &typeid(WindowChrome), presentEnv};
+  // Glim's edit menu: actions fixed at open; its picks and the app's own
+  // menus' run after the press, on their field.
+  EditRouter edits;
+  const EditCommands commands = edits.commands();
+  const Env editEnv{&commands, &typeid(EditCommands), chromeEnv};
   Engine active = engine;
-  active.env = chromeEnv;
+  active.env = editEnv;
   active.store = store;
-  // Glim's edit menu: actions fixed at open, a pick runs after the press.
   std::vector<TextAction> menuActions;
-  std::optional<TextAction> menuPick;
   int menuField = -1;
   const auto buildFresh = [&](const Vec2& size) {
-    Block tree =
-      withEditMenu(build(active), screen, menuActions, [&](TextAction a) { menuPick = a; });
+    Block tree = withEditMenu(build(active), screen, menuActions, [&](TextAction a) {
+      edits.pick(a, menuField);
+    });
     Box box = active.place(tree, {0, size.x, 0, size.y});
     return std::pair<Block, Box>(std::move(tree), box);
   };
@@ -267,6 +271,7 @@ int run(
       }
     }
     // Owned text (N8): the shell's text input client follows focus.
+    if (screen.focus >= 0) edits.noteFocus(screen, tree, box, active);
     if (screen.focus >= 0 || textInputActive) {
       shell::TextInputState text = shellTextInput(screen.textFocus(tree, box, active));
       textInputActive = text.active;
@@ -408,13 +413,7 @@ int run(
     if (e.type() == T::PointerDown) {
       auto [tree, box] = buildFresh(window.size());
       if (screen.pointerDown(tree, box, e.x(), e.y(), e.pointerId(), active, e.shift())) {
-        if (menuPick) {
-          screen.focus = menuField;
-          screen.drag = -1;
-          auto [fresh, freshBox] = buildFresh(window.size());
-          runEditAction(screen, fresh, freshBox, *menuPick, active);
-          menuPick.reset();
-        }
+        edits.runPending(screen, [&] { return buildFresh(window.size()); }, active);
         invalidate();
       } else if (config.customTitlebar && e.y() < config.titleDragHeight) {
         // Empty chrome drags: toolkit ignored the press inside the

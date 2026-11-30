@@ -10,6 +10,10 @@ namespace toolkit {
 
 std::string_view textActionLabel(TextAction action) {
   switch (action) {
+    case TextAction::Undo:
+      return "Undo";
+    case TextAction::Redo:
+      return "Redo";
     case TextAction::Cut:
       return "Cut";
     case TextAction::Copy:
