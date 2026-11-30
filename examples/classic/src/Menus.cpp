@@ -1,38 +1,46 @@
 #include "Menus.h"
 
+#include <glim/toolkit/EditMenu.h>
+
 #include <algorithm>
+#include <array>
+#include <string>
+#include <utility>
 
 namespace glim::classic {
 
 using toolkit::TextAction;
 
+namespace {
+
+constexpr std::array<std::pair<MenuCommand, TextAction>, 6>
+  kEditCommands{{
+    {MenuCommand::Undo, TextAction::Undo},
+    {MenuCommand::Redo, TextAction::Redo},
+    {MenuCommand::Cut, TextAction::Cut},
+    {MenuCommand::Copy, TextAction::Copy},
+    {MenuCommand::Paste, TextAction::Paste},
+    {MenuCommand::SelectAll, TextAction::SelectAll},
+  }};
+
+}  // namespace
+
 std::optional<TextAction> editAction(MenuCommand command) {
-  switch (command) {
-    case MenuCommand::Undo:
-      return TextAction::Undo;
-    case MenuCommand::Redo:
-      return TextAction::Redo;
-    case MenuCommand::Cut:
-      return TextAction::Cut;
-    case MenuCommand::Copy:
-      return TextAction::Copy;
-    case MenuCommand::Paste:
-      return TextAction::Paste;
-    case MenuCommand::SelectAll:
-      return TextAction::SelectAll;
-    default:
-      return std::nullopt;
-  }
+  for (const auto& [c, a] : kEditCommands)
+    if (c == command) return a;
+  return std::nullopt;
 }
 
 std::vector<Menu> menuBarMenus(const MenuAbilities& can) {
-  const auto edit = [&](const char* label, MenuCommand command) {
-    const std::optional<TextAction> a = editAction(command);
+  std::vector<MenuItem> edits;
+  for (const auto& [command, action] : kEditCommands) {
     const bool on =
-      a && std::find(can.edits.begin(), can.edits.end(), *a) !=
-             can.edits.end();
-    return MenuItem{label, command, on};
-  };
+      std::find(can.edits.begin(), can.edits.end(), action) !=
+      can.edits.end();
+    edits.push_back(
+      {std::string(toolkit::textActionLabel(action)), command, on}
+    );
+  }
   return {
     {"Notes",
      {
@@ -44,15 +52,7 @@ std::vector<Menu> menuBarMenus(const MenuAbilities& can) {
        {"New Note", MenuCommand::NewNote, true},
        {"Save", MenuCommand::Save, true},
      }},
-    {"Edit",
-     {
-       edit("Undo", MenuCommand::Undo),
-       edit("Redo", MenuCommand::Redo),
-       edit("Cut", MenuCommand::Cut),
-       edit("Copy", MenuCommand::Copy),
-       edit("Paste", MenuCommand::Paste),
-       edit("Select All", MenuCommand::SelectAll),
-     }},
+    {"Edit", std::move(edits)},
     {"Format", {{"Show Fonts", MenuCommand::ShowFonts, false}}},
     {"Window",
      {
