@@ -31,3 +31,9 @@ target_link_options(glim-shell PUBLIC
     "LINKER:-u,android_main"
     "LINKER:-u,glim_app_main")
 glim_target_defaults(glim-shell)
+
+add_library(glim-android-text-keys-test OBJECT tests/text_keys_test.cpp)
+target_include_directories(glim-android-text-keys-test PRIVATE src)
+target_link_libraries(glim-android-text-keys-test PRIVATE glim::core glim::shell-api)
+glim_test_defaults(glim-android-text-keys-test)
+add_dependencies(glim-shell glim-android-text-keys-test)

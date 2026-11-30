@@ -118,7 +118,7 @@ bool Window::injectText(const TextInputChange& change) {
 
 bool Window::injectKey(const TextKeyChord& chord) {
   if (!textInput_.active || !textCallback_) return false;
-  const std::optional<TextKeyCommand> command = textKeyCommand(chord);
+  const std::optional<TextKeyCommand> command = textKeyCommand(chord, textInput_.multiline);
   if (!command) return false;
   for (const TextInputChange& change : textKeyEdits(textInput_, *command)) textCallback_(change);
   return true;

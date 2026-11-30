@@ -84,12 +84,23 @@ int main() {
     std::cerr << "custom key cut or letter mismatch\n";
     return EXIT_FAILURE;
   }
+  // Up and Down stay focus moves in a single-line field.
+  if (window.injectKey({.key = TextKey::Up}) || edits.size() != 3) {
+    std::cerr << "custom single-line field took Up\n";
+    return EXIT_FAILURE;
+  }
+  window.setTextInput({.active = true, .multiline = true, .text = "ab", .selection = {2, 0}});
+  if (!window.injectKey({.key = TextKey::Up}) || edits.size() != 4 ||
+      edits[3].op != glim::shell::TextInputOp::MoveLeft) {
+    std::cerr << "custom multi-line field left Up\n";
+    return EXIT_FAILURE;
+  }
   window.setTextInput({});
-  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 3) {
+  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 4) {
     std::cerr << "custom text after blur\n";
     return EXIT_FAILURE;
   }
-  if (window.injectKey({.key = TextKey::Left}) || edits.size() != 3) {
+  if (window.injectKey({.key = TextKey::Left}) || edits.size() != 4) {
     std::cerr << "custom key after blur\n";
     return EXIT_FAILURE;
   }

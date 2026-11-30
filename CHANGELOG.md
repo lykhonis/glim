@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Up and Down in a text field: `TextInputState::multiline` and `textKeyCommand(chord, multiline)` decide them once for Wayland, Android, web and custom hosts; a multi-line field goes to its start and end, and a single-line field (every toolkit `TextField` today) leaves them as focus moves on keyboards and D-pads alike.
 - `HitAt` carries the hit target's walk path (`path`); `hoversAt` and `dispatchPointer` read it there instead of hidden thread-local state, which is gone.
 - `toolkit::resolveSize` (`Place.h`) is public: the box an element with a natural size takes under a proposal. `detail::resolveSize` stays only as an alias for the smarthome example.
 - Fixed: an app's edit menu offered actions for a text field gone from the tree, and a pick did nothing. `EditRouter::noteFocus` checks the field again each frame, so a gone field offers nothing.

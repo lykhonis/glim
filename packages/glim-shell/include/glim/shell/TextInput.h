@@ -55,10 +55,12 @@ struct TextInputStop {
 
 // The focused field as the platform's text input client sees it. Inactive
 // when focus edits no text; caret is window-logical, the candidate anchor.
-// A secure field shows only its mask and never copies.
+// A secure field shows only its mask and never copies. Only a multi-line
+// field takes Up and Down; a single-line one leaves them to focus.
 struct TextInputState {
   bool active = false;
   bool secure = false;
+  bool multiline = false;
   std::string text;
   TextInputRange selection;
   std::optional<TextInputRange> marked;
@@ -90,8 +92,8 @@ inline bool sameTextInput(const TextInputState& a, const TextInputState& b) {
     return x.origin.x == y.origin.x && x.origin.y == y.origin.y && x.size.x == y.size.x &&
            x.size.y == y.size.y;
   };
-  return a.active == b.active && a.secure == b.secure && a.text == b.text &&
-         range(a.selection, b.selection) && marked && rect(a.caret, b.caret) &&
+  return a.active == b.active && a.secure == b.secure && a.multiline == b.multiline &&
+         a.text == b.text && range(a.selection, b.selection) && marked && rect(a.caret, b.caret) &&
          rect(a.field, b.field) && stopsEqual(a.stops, b.stops);
 }
 

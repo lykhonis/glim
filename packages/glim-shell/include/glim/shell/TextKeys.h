@@ -43,8 +43,10 @@ using TextKeyCommand = std::variant<TextInputChange, TextClipboard>;
 
 // The PC key bindings (Windows, GNOME, KDE, Android hardware keyboards) as
 // changes or clipboard edits; nullopt when the chord types or is not an
-// edit. A single-line field reads up and down as its start and end.
-inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord) {
+// edit. Up and Down go to a multi-line field's start and end (fields do not
+// move by line yet) and stay focus moves in a single-line field, so a
+// D-pad sending the same codes is never trapped.
+inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord, bool multiline) {
   using K = TextKey;
   using O = TextInputOp;
   using U = TextInputUnit;
@@ -64,8 +66,10 @@ inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord) {
     case K::End:
       return change(O::MoveRight, line, chord.shift);
     case K::Up:
+      if (!multiline) return std::nullopt;
       return change(O::MoveLeft, U::Document, chord.shift);
     case K::Down:
+      if (!multiline) return std::nullopt;
       return change(O::MoveRight, U::Document, chord.shift);
     case K::Backspace:
       return change(O::DeleteBackward, step, false);

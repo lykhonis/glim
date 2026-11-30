@@ -81,6 +81,14 @@ set_source_files_properties(src/Window.cpp PROPERTIES COMPILE_DEFINITIONS GLIM_S
 set_source_files_properties(${GLIM_WL_PROTOCOL_SOURCES} PROPERTIES COMPILE_FLAGS "-w")
 glim_target_defaults(glim-shell)
 
+if(GLIM_HOST_TESTS)
+    add_executable(glim-wayland-text-keys-test tests/text_keys_test.cpp)
+    target_include_directories(glim-wayland-text-keys-test PRIVATE src ${XKBCOMMON_INCLUDE_DIRS})
+    target_link_libraries(glim-wayland-text-keys-test PRIVATE glim::core glim::shell-api ${XKBCOMMON_LIBRARIES})
+    glim_test_defaults(glim-wayland-text-keys-test)
+    add_test(NAME glim-wayland-text-keys-test COMMAND glim-wayland-text-keys-test)
+endif()
+
 # The pointer, keyboard and input method tools/wayland-text-e2e.sh drives under sway (N8.9).
 if(GLIM_HOST_TESTS AND GLIM_HAS_TEXT_INPUT_V3)
     set(GLIM_WL_PROTOCOL_SOURCES)

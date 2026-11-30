@@ -1,5 +1,4 @@
 #include <android/input.h>
-#include <android/keycodes.h>
 #include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/RunLoop.h>
@@ -8,6 +7,7 @@
 #include <glim/shell/Window.h>
 #include <jni.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -16,15 +16,18 @@
 #include <vector>
 
 #include "App.h"
+#include "TextKeyMap.h"
 
 namespace glim::shell {
 
 namespace {
 
 // The IME's calls arrive on the UI thread and run on the native thread,
-// where the field state and callback live.
+// where the field state and callback live. multiline is read on the UI
+// thread too, for the keys an IME passes on.
 struct Ime {
   TextInputState state;
+  std::atomic<bool> multiline = false;
   TextInputCallback callback;
   std::optional<RunLoop> loop;
   bool registered = false;
@@ -83,52 +86,20 @@ void deleteSurrounding(JNIEnv*, jclass, jint before, jint after) {
   });
 }
 
-// Up and Down stay focus moves: a TV remote's D-pad sends the same codes,
-// and a single-line field must not trap it.
-std::optional<TextKey> textKey(int32_t keyCode) {
-  switch (keyCode) {
-    case AKEYCODE_DPAD_LEFT:
-      return TextKey::Left;
-    case AKEYCODE_DPAD_RIGHT:
-      return TextKey::Right;
-    case AKEYCODE_MOVE_HOME:
-      return TextKey::Home;
-    case AKEYCODE_MOVE_END:
-      return TextKey::End;
-    case AKEYCODE_DEL:
-      return TextKey::Backspace;
-    case AKEYCODE_FORWARD_DEL:
-      return TextKey::Delete;
-    case AKEYCODE_INSERT:
-      return TextKey::Insert;
-    case AKEYCODE_A:
-      return TextKey::A;
-    case AKEYCODE_C:
-      return TextKey::C;
-    case AKEYCODE_V:
-      return TextKey::V;
-    case AKEYCODE_X:
-      return TextKey::X;
-    case AKEYCODE_Y:
-      return TextKey::Y;
-    case AKEYCODE_Z:
-      return TextKey::Z;
-    default:
-      return std::nullopt;
-  }
-}
-
 // Hardware keys reach native code through the input queue, and keys an
 // IME passes on through its InputConnection; both map here.
 std::optional<TextKeyCommand> keyCommand(int32_t keyCode, int32_t metaState) {
-  const std::optional<TextKey> key = textKey(keyCode);
+  const std::optional<TextKey> key = detail::textKey(keyCode);
   if (!key) return std::nullopt;
-  return textKeyCommand({
-    .key = *key,
-    .shift = (metaState & AMETA_SHIFT_ON) != 0,
-    .ctrl = (metaState & AMETA_CTRL_ON) != 0,
-    .alt = (metaState & AMETA_ALT_ON) != 0,
-  });
+  return textKeyCommand(
+    {
+      .key = *key,
+      .shift = (metaState & AMETA_SHIFT_ON) != 0,
+      .ctrl = (metaState & AMETA_CTRL_ON) != 0,
+      .alt = (metaState & AMETA_ALT_ON) != 0,
+    },
+    ime().multiline
+  );
 }
 
 void postKey(const TextKeyCommand& command) {
@@ -231,6 +202,7 @@ void Window::setTextInput(TextInputState state) {
   Ime& i = ime();
   const bool changed = !sameTextInput(state, i.state);
   i.state = std::move(state);
+  i.multiline = i.state.multiline;
   if (!changed) return;
   detail::withJni([&](JNIEnv* env, jobject activity) {
     if (!i.registered) {

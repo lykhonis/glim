@@ -1,4 +1,5 @@
 #include <glim/shell/ImeEdits.h>
+#include <glim/shell/TextKeys.h>
 #include <glim/shell/Window.h>
 
 #include <string>
@@ -54,7 +55,10 @@ std::vector<TextInputChange> changes(Edit kind, std::string text, int a, int b) 
 
 namespace detail {
 
-bool textInputFocused() { return ime().focused; }
+bool textInputTakes(TextKey key) {
+  const Ime& i = ime();
+  return i.focused && textKeyCommand({.key = key}, i.state.multiline).has_value();
+}
 
 }  // namespace detail
 

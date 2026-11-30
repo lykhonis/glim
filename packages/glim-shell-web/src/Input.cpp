@@ -1,6 +1,9 @@
 #include <glim/shell/Event.h>
 #include <glim/shell/Window.h>
 
+#include <optional>
+#include <string>
+
 #include "Shown.h"
 
 #if defined(__EMSCRIPTEN__)
@@ -57,21 +60,35 @@ EM_BOOL onWheel(int, const EmscriptenWheelEvent* w, void* user) {
   return true;
 }
 
-Key key(const char* name, bool editing) {
+std::optional<TextKey> arrow(const std::string& k) {
+  if (k == "ArrowUp") return TextKey::Up;
+  if (k == "ArrowDown") return TextKey::Down;
+  if (k == "ArrowLeft") return TextKey::Left;
+  if (k == "ArrowRight") return TextKey::Right;
+  return std::nullopt;
+}
+
+Key key(const char* name) {
   const std::string k = name;
   if (k == "Enter") return Key::Enter;
   if (k == "Escape") return Key::Escape;
-  // While a field edits, arrows move its caret in the text bridge.
-  if (editing) return Key::Unknown;
-  if (k == "ArrowUp") return Key::DpadUp;
-  if (k == "ArrowDown") return Key::DpadDown;
-  if (k == "ArrowLeft") return Key::DpadLeft;
-  if (k == "ArrowRight") return Key::DpadRight;
-  return Key::Unknown;
+  // The arrows a focused field takes move its caret in the text bridge.
+  const std::optional<TextKey> a = arrow(k);
+  if (!a || textInputTakes(*a)) return Key::Unknown;
+  switch (*a) {
+    case TextKey::Up:
+      return Key::DpadUp;
+    case TextKey::Down:
+      return Key::DpadDown;
+    case TextKey::Left:
+      return Key::DpadLeft;
+    default:
+      return Key::DpadRight;
+  }
 }
 
 EM_BOOL onKey(int type, const EmscriptenKeyboardEvent* k, void* user) {
-  const Key mapped = key(k->key, textInputFocused());
+  const Key mapped = key(k->key);
   if (mapped == Key::Unknown) return false;
   Event e(type == EMSCRIPTEN_EVENT_KEYDOWN ? EventType::KeyDown : EventType::KeyUp);
   e.setKey(mapped);

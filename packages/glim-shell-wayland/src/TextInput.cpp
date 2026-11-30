@@ -171,7 +171,7 @@ void textInputDisconnect() {
 
 bool textKeyDown(const TextKeyChord& chord) {
   if (!gIme.state.active) return false;
-  const std::optional<TextKeyCommand> command = textKeyCommand(chord);
+  const std::optional<TextKeyCommand> command = textKeyCommand(chord, gIme.state.multiline);
   if (!command) return false;
   apply(textKeyEdits(gIme.state, *command));
   return true;

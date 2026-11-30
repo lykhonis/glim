@@ -287,10 +287,6 @@ int main() {
         {{.key = TextKey::End, .ctrl = true}, O::MoveRight, U::Document, false},
         {{.key = TextKey::Home, .shift = true, .ctrl = true}, O::MoveLeft, U::Document, true},
         {{.key = TextKey::End, .shift = true, .ctrl = true}, O::MoveRight, U::Document, true},
-        {{.key = TextKey::Up}, O::MoveLeft, U::Document, false},
-        {{.key = TextKey::Down}, O::MoveRight, U::Document, false},
-        {{.key = TextKey::Up, .shift = true}, O::MoveLeft, U::Document, true},
-        {{.key = TextKey::Down, .shift = true}, O::MoveRight, U::Document, true},
         {{.key = TextKey::Backspace}, O::DeleteBackward, U::Character, false},
         {{.key = TextKey::Backspace, .shift = true}, O::DeleteBackward, U::Character, false},
         {{.key = TextKey::Delete}, O::DeleteForward, U::Character, false},
@@ -301,11 +297,29 @@ int main() {
         {{.key = TextKey::Y, .ctrl = true}, O::Redo, U::Character, false},
         {{.key = TextKey::Z, .shift = true, .ctrl = true}, O::Redo, U::Character, false},
       };
-      for (const Change& c : changes) {
-        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord);
+      const auto changesTo = [](const Change& c, bool multiline) {
+        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord, multiline);
         assert(got && std::holds_alternative<glim::shell::TextInputChange>(*got));
         const auto& change = std::get<glim::shell::TextInputChange>(*got);
         assert(change.op == c.op && change.unit == c.unit && change.extend == c.extend);
+      };
+      for (const Change& c : changes) {
+        changesTo(c, false);
+        changesTo(c, true);
+      }
+      // Only a multi-line field takes Up and Down, as its start and end
+      // until fields move by line; a single-line field leaves them to focus.
+      const Change vertical[] = {
+        {{.key = TextKey::Up}, O::MoveLeft, U::Document, false},
+        {{.key = TextKey::Down}, O::MoveRight, U::Document, false},
+        {{.key = TextKey::Up, .shift = true}, O::MoveLeft, U::Document, true},
+        {{.key = TextKey::Down, .shift = true}, O::MoveRight, U::Document, true},
+        {{.key = TextKey::Up, .ctrl = true}, O::MoveLeft, U::Document, false},
+        {{.key = TextKey::Down, .shift = true, .ctrl = true}, O::MoveRight, U::Document, true},
+      };
+      for (const Change& c : vertical) {
+        changesTo(c, true);
+        assert(!glim::shell::textKeyCommand(c.chord, false));
       }
       struct Clip {
         TextKeyChord chord;
@@ -320,9 +334,11 @@ int main() {
         {{.key = TextKey::Insert, .shift = true}, TextClipboard::Paste},
       };
       for (const Clip& c : clips) {
-        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord);
-        assert(got && std::holds_alternative<TextClipboard>(*got));
-        assert(std::get<TextClipboard>(*got) == c.op);
+        for (const bool multiline : {false, true}) {
+          const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord, multiline);
+          assert(got && std::holds_alternative<TextClipboard>(*got));
+          assert(std::get<TextClipboard>(*got) == c.op);
+        }
       }
       // Plain letters type through the IME; AltGr chords type characters.
       const TextKeyChord pass[] = {
@@ -332,7 +348,9 @@ int main() {
         {.key = TextKey::C, .ctrl = true, .alt = true},
         {.key = TextKey::Left, .alt = true},
       };
-      for (const TextKeyChord& c : pass) assert(!glim::shell::textKeyCommand(c));
+      for (const TextKeyChord& c : pass) {
+        assert(!glim::shell::textKeyCommand(c, false) && !glim::shell::textKeyCommand(c, true));
+      }
       // A command becomes the field's changes; clipboard edits follow
       // ClipboardEdits, so a secure field cuts nothing.
       const glim::shell::TextInputState secure{
@@ -434,6 +452,9 @@ int main() {
       assert(!sh::sameTextInput(cs, moved));
       moved = cs;
       moved.selection.length = 1;
+      assert(!sh::sameTextInput(cs, moved));
+      moved = cs;
+      moved.multiline = true;
       assert(!sh::sameTextInput(cs, moved));
       // No preedit and nothing to commit: the composition ends.
       e = run(composing, sh::imeUpdate(cs, {}));
