@@ -25,7 +25,8 @@ A11yPrefs a11yPrefs(const shell::A11yPrefs& os);
 using A11yBuild = std::function<std::pair<Block, Box>()>;
 
 // A screen reader's command on `node`, delivered as the input it stands
-// for: a tap at the frame's centre, an Adjust step there, or a focus move.
+// for: a tap at the frame's centre, an Adjust step to the node itself (at
+// the centre when it is not focusable), or a focus move.
 // True when the screen changed.
 bool performA11y(
   Screen& screen,

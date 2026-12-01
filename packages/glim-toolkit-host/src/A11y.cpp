@@ -89,6 +89,12 @@ bool performA11y(
   if (command != shell::A11yCommand::Activate) {
     const Adjust adjust{command == shell::A11yCommand::Increment ? 1 : -1};
     const auto [tree, box] = build();
+    // To the node itself: whatever covers its centre must not take it.
+    if (node.focusIndex >= 0) {
+      if (const std::optional<bool> r =
+            dispatchCaptured(tree, box, node.focusIndex, Event::borrow(adjust), e))
+        return *r;
+    }
     return dispatchPointer(tree, box, x, y, Event::borrow(adjust), e);
   }
   const auto [down, downBox] = build();

@@ -770,6 +770,37 @@ int main() {
     assert(!performA11y(screen, label, A11yCommand::Focus, build) && screen.focus == 1);
   }
 
+  // A screen reader's step reaches the node it names, even when another
+  // node covers the centre of its frame.
+  {
+    using namespace glim::toolkit;
+    using glim::shell::A11yCommand;
+    using glim::toolkit::host::performA11y;
+    Store store;
+    Engine e;
+    e.store = store;
+    State<float> v = rootScope(e).state("level", 5.0f);
+    int taps = 0;
+    const auto build = [&] {
+      Block t = stack(
+        slider({.value = v, .lo = 0, .hi = 10, .step = 1, .width = 200}),
+        column(translate(80, 0), tap(lines("Cover"), [&] { ++taps; }))
+      );
+      const Box b = e.place(t, {0, 320, 0, 200});
+      return std::pair<Block, Box>(std::move(t), b);
+    };
+    const auto [t, b] = build();
+    std::optional<A11yNode> knob;
+    for (const A11yNode& n : a11yNodes(t, b, e))
+      if (n.kind == "Slider") knob = n;
+    assert(knob && knob->focusIndex >= 0);
+    Screen screen;
+    assert(performA11y(screen, *knob, A11yCommand::Increment, build, e));
+    assert(*v == 6.0f);
+    assert(performA11y(screen, *knob, A11yCommand::Decrement, build, e));
+    assert(*v == 5.0f && taps == 0);
+  }
+
   // Present seam: the Engine's Presenter answers; without one, Unsupported.
   {
     using namespace glim::shell;
