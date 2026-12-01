@@ -179,6 +179,51 @@ void test_tags() {
     assert(pops == 2);
   }
 
+  // blur() wraps the node's own paint and its children, inside its shadow
+  // and outside its transform, and leaves pointer, focus and a11y alone.
+  {
+    int taps = 0;
+    const auto button = [&taps] { return tap(lines("ok"), [&taps] { ++taps; }, pad(10)); };
+    const TransformTag moved = translate(5, 0);
+    const Block plain = column(pad(20), button());
+    const Block blurred = column(pad(20), shadow(), blur(8), moved, button());
+    const Box pb = place(plain, {0, 720, 0, 480});
+    const Box bb = place(blurred, {0, 720, 0, 480});
+    OpsRecorder rec;
+    TestFeed feed;
+    paintTree(blurred, bb, Engine{}, rec, feed);
+    std::vector<Op::Kind> scopes;
+    int depth = 0, blurDepth = -1, paintsInside = 0;
+    for (const auto& o : rec.ops) {
+      if (o.kind == Op::Kind::PushShadow || o.kind == Op::Kind::PushBlur ||
+          o.kind == Op::Kind::PushTransform) {
+        scopes.push_back(o.kind);
+        if (o.kind == Op::Kind::PushBlur) {
+          assert(o.blur == 8.f);
+          blurDepth = depth;
+        }
+        ++depth;
+      }
+      const bool paints = o.kind == Op::Kind::Entry || o.kind == Op::Kind::Text;
+      if (paints && blurDepth >= 0) ++paintsInside;
+      if (o.kind == Op::Kind::Pop && --depth == blurDepth) blurDepth = -1;
+    }
+    assert(
+      (scopes ==
+       std::vector<Op::Kind>{Op::Kind::PushShadow, Op::Kind::PushBlur, Op::Kind::PushTransform})
+    );
+    // The blurred column's own entry and its button's label paint inside.
+    assert(paintsInside == 2 && depth == 0);
+    assert(focusables(blurred, bb, Engine{}).size() == focusables(plain, pb, Engine{}).size());
+    assert(a11yNodes(blurred, bb).size() == a11yNodes(plain, pb).size());
+    for (const auto& [tree, box] : {std::pair{plain, pb}, std::pair{blurred, bb}}) {
+      const Box fb = focusBox(tree, box, 0);
+      const float x = fb.x + fb.w / 2, y = fb.y + fb.h / 2;
+      assert(dispatchPointer(tree, box, x, y, Event::borrow(PointerDown{x, y})));
+    }
+    assert(taps == 2);
+  }
+
   // A fade ramps alpha from its edge inward in the node's own space, inside
   // its transform; an inert copy paints but takes no pointer, focus or a11y.
   {

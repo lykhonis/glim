@@ -103,6 +103,7 @@ packages/glim-toolkit/include/glim/toolkit/elements/Tap.h
 packages/glim-toolkit/include/glim/toolkit/elements/TextField.h
 packages/glim-toolkit/include/glim/toolkit/tags/A11y.h
 packages/glim-toolkit/include/glim/toolkit/tags/Align.h
+packages/glim-toolkit/include/glim/toolkit/tags/Blur.h
 packages/glim-toolkit/include/glim/toolkit/tags/Center.h
 packages/glim-toolkit/include/glim/toolkit/tags/Clip.h
 packages/glim-toolkit/include/glim/toolkit/tags/Expand.h

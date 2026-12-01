@@ -35,6 +35,12 @@ void emitTree(const Block& b, const Box& box, const Engine& e, S& sink, F& feed)
         sink.pushShadow(s.sigma, s.offsetX, s.offsetY, s.color, s.expandPx, s.opacity);
         transforms.push_back(std::cref(n));
       }
+      // Blur wraps self + children too, inside the shadow, so the shadow
+      // is cast by the blurred card.
+      if (auto bl = n.tag<BlurTag>()) {
+        sink.pushBlur(bl->get().sigma);
+        transforms.push_back(std::cref(n));
+      }
       paintSelf(n, bx, sink, feed, en);
       // Glass tags go on fill-only containers; text inside glass would frost.
       // Edge mask rides the group so flat plates skip the rim/hairline.

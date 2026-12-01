@@ -202,6 +202,12 @@ struct ContextSink {
     p.fade = f;
     ctx.pushGroup(p);
   }
+  // Paint snaps sigma to its tiers and blurs the group as one isolate.
+  void pushBlur(float sigma) {
+    ::glim::paint::GroupParams p;
+    p.contentBlur = sigma;
+    ctx.pushGroup(p);
+  }
   void pushTransform(const ::glim::Mat4& m) {
     ::glim::paint::GroupParams p;
     p.transform = m;

@@ -555,6 +555,86 @@ int main() {
     assert(same(legacy(8, 10, {3, -4}), glim::Mat4::translate(3, -4)));
   }
 
+  // PushBlur: the archive keeps sigma, and the paint sink blurs the group's
+  // content with it, the value paint snaps.
+  {
+    glim::toolkit::OpsRecorder rec;
+    rec.pushBlur(16.f);
+    rec.pop();
+    std::vector<std::uint8_t> bytes;
+    glim::toolkit::host::encodeOps(rec.ops, bytes);
+    std::vector<glim::toolkit::Op> back;
+    assert(glim::toolkit::host::decodeOps(bytes.data(), bytes.size(), back) && back == rec.ops);
+    assert(back[0].blur == 16.f);
+
+    glim::paint::Context ctx;
+    ctx.setSize({100, 100});
+    ctx.beginFrame();
+    glim::toolkit::host::ContextSink sink{ctx};
+    sink.pushBlur(16.f);
+    sink.fill({10, 10, 20, 20}, 0xffffffffu);
+    sink.pop();
+    ctx.finish();
+    const glim::paint::GroupParams& p = ctx.scene().root.children[0]->params;
+    assert(p.contentBlur == 16.f && p.backdropBlur == 0.f && !p.lens && !p.shadow);
+  }
+
+  // Every Op member is bound by name, so a new one fails to build until it
+  // is listed here, and each must reach operator==, or an op that changes
+  // only that member would compare equal to the old one.
+  {
+    using glim::toolkit::Op;
+    const auto members = [](const Op& o) {
+      [[maybe_unused]] const auto& [kind, entry, box, radius, plus, foreign, edge, tint, material, glassMerge, rgba, rgba2, image, slot, width, size, condense, textWeight, matrix, cut, thickness, startDeg, sweepDeg, dotPitch, sigma, sox, soy, expand, shadowColor, casterOpacity, opacity, fade, blur, pts, text, mark] =
+        o;
+      return 36;
+    };
+    const std::vector<void (*)(Op&)> changes = {
+      [](Op& o) { o.kind = Op::Kind::Fill; },
+      [](Op& o) { o.entry.text = "e"; },
+      [](Op& o) { o.box.w = 1; },
+      [](Op& o) { o.radius = 1; },
+      [](Op& o) { o.plus = true; },
+      [](Op& o) { o.foreign = true; },
+      [](Op& o) { o.edge = 1; },
+      [](Op& o) { o.tint = 1; },
+      [](Op& o) { o.material = 1; },
+      [](Op& o) { o.glassMerge = false; },
+      [](Op& o) { o.rgba = 1; },
+      [](Op& o) { o.rgba2 = 1; },
+      [](Op& o) { o.image = 1; },
+      [](Op& o) { o.slot = 1; },
+      [](Op& o) { o.width = 1; },
+      [](Op& o) { o.size = 1; },
+      [](Op& o) { o.condense = 2; },
+      [](Op& o) { o.textWeight = 1; },
+      [](Op& o) { o.matrix = glim::Mat4::translate(1, 0); },
+      [](Op& o) { o.cut = 1; },
+      [](Op& o) { o.thickness = 1; },
+      [](Op& o) { o.startDeg = 1; },
+      [](Op& o) { o.sweepDeg = 1; },
+      [](Op& o) { o.dotPitch = 1; },
+      [](Op& o) { o.sigma = 1; },
+      [](Op& o) { o.sox = 1; },
+      [](Op& o) { o.soy = 1; },
+      [](Op& o) { o.expand = 1; },
+      [](Op& o) { o.shadowColor = 1; },
+      [](Op& o) { o.casterOpacity = 0; },
+      [](Op& o) { o.opacity = 0; },
+      [](Op& o) { o.fade.toAlpha = 0.5f; },
+      [](Op& o) { o.blur = 1; },
+      [](Op& o) { o.pts = {1}; },
+      [](Op& o) { o.text = "t"; },
+      [](Op& o) { o.mark = "m"; },
+    };
+    assert(changes.size() == static_cast<std::size_t>(members(Op{})));
+    for (const auto change : changes) {
+      Op changed;
+      change(changed);
+      assert(changed != Op{});
+    }
+  }
+
   assert(mapKey(Key::DpadLeft) == glim::toolkit::Key::Left);
   assert(mapKey(Key::DpadRight) == glim::toolkit::Key::Right);
   assert(mapKey(Key::DpadUp) == glim::toolkit::Key::Up);
