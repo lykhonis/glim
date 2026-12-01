@@ -276,7 +276,7 @@ bool Renderer::TargetPool::ensure(
   }
   auto created = device.createFrameTarget(desc);
   if (!created.ok()) return false;
-  device.destroyFrameTarget(target);
+  if (target.native()) retired.push_back(std::move(target));
   target = std::move(created.value());
   return true;
 }
@@ -293,6 +293,8 @@ gpu::FrameTarget* Renderer::TargetPool::acquire(gpu::Device& device, int w, int 
 }
 
 void Renderer::TargetPool::nextFrame(gpu::Device& device) {
+  for (gpu::FrameTarget& t : retired) device.destroyFrameTarget(t);
+  retired.clear();
   for (const std::size_t i : slots.nextFrame()) device.destroyFrameTarget(pooled[i]);
 }
 
@@ -413,8 +415,8 @@ void* blurGlass(
   const float sigma = sigmaEff / std::sqrt(static_cast<float>(n));
   const int bw = std::max(1, contentW / div);
   const int bh = std::max(1, contentH / div);
-  Renderer::TargetPool::ensure(device, targets.glassBlurTmp, {bw, bh});
-  Renderer::TargetPool::ensure(device, targets.glassBlur, {bw, bh});
+  targets.ensure(device, targets.glassBlurTmp, {bw, bh});
+  targets.ensure(device, targets.glassBlur, {bw, bh});
   if (!targets.glassBlurTmp.native() || !targets.glassBlur.native()) {
     return sharp;
   }
@@ -545,17 +547,8 @@ void* snapshotBackdrop(
 ) {
   const int hw = std::max(1, viewportW / 2);
   const int hh = std::max(1, viewportH / 2);
-  if (!targets.backdrop.native() || targets.backdrop.width() != hw ||
-      targets.backdrop.height() != hh) {
-    gpu::FrameTargetDesc d;
-    d.width = hw;
-    d.height = hh;
-    d.mipmaps = true;
-    auto ft = device.createFrameTarget(d);
-    if (!ft.ok()) {
-      return nullptr;
-    }
-    targets.backdrop = std::move(ft.value());
+  if (!targets.ensure(device, targets.backdrop, {.width = hw, .height = hh, .mipmaps = true})) {
+    return nullptr;
   }
   if (encoder.copyColorTo(targets.backdrop)) {
     encoder.generateMips(targets.backdrop);

@@ -160,7 +160,7 @@ void Renderer::submitLayer(
       const int hw = std::max(1, viewportW / 2);
       const int hh = std::max(1, viewportH / 2);
       if (!glassFrozen) {
-        TargetPool::ensure(device_, targets_.glassSrc, {hw, hh});
+        targets_.ensure(device_, targets_.glassSrc, {hw, hh});
         void* src = nativeColor ? nativeColor : device_.colorNative();
         if (targets_.glassSrc.native() && src) {
           blitTexture(
@@ -238,9 +238,7 @@ void Renderer::submitLayer(
       if (!snapshotted) {
         const int hw = std::max(1, viewportW / 2);
         const int hh = std::max(1, viewportH / 2);
-        TargetPool::ensure(
-          device_, targets_.backdrop, {.width = hw, .height = hh, .mipmaps = true}
-        );
+        targets_.ensure(device_, targets_.backdrop, {.width = hw, .height = hh, .mipmaps = true});
         if (targets_.backdrop.native()) {
           if (!encoder.copyColorTo(targets_.backdrop)) {
             void* src = nativeColor ? nativeColor : device_.colorNative();

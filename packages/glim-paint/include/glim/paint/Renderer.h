@@ -161,12 +161,13 @@ class Renderer {
   // and when they go), and the glass and backdrop ones by size.
   struct TargetPool {
     gpu::FrameTarget* acquire(gpu::Device& device, int w, int h);
-    // Ends a frame: frees the targets the pool stopped using.
+    // Starts a frame: frees the targets the pool stopped using and those
+    // replaced during the last frame, which that frame's commands used.
     void nextFrame(gpu::Device& device);
     std::uint64_t bytes() const;
-    // Makes `target` desc's size, freeing the one it held; false, holding
-    // the old one, when the device cannot.
-    static bool ensure(gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc);
+    // Makes `target` desc's size; the one it held is freed at the next
+    // frame. False, holding the old one, when the device cannot.
+    bool ensure(gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc);
     gpu::FrameTarget backdrop;
     gpu::FrameTarget glassSrc;
     gpu::FrameTarget glassBlurTmp;
@@ -175,6 +176,7 @@ class Renderer {
     // By slot. A deque: nested isolates hold a target while inner ones
     // acquire more, so growth must not move handed-out targets.
     std::deque<gpu::FrameTarget> pooled;
+    std::vector<gpu::FrameTarget> retired;
   };
 
  private:

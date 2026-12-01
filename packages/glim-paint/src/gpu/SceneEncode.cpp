@@ -207,7 +207,7 @@ void Renderer::encodeGroup(
   const auto freezeGlassSrc = [&]() -> void* {
     const int hw = std::max(1, viewportW / 2);
     const int hh = std::max(1, viewportH / 2);
-    if (!TargetPool::ensure(device_, targets_.glassSrc, {hw, hh})) {
+    if (!targets_.ensure(device_, targets_.glassSrc, {hw, hh})) {
       return nullptr;
     }
     if (!nativeColor && encoder.copyColorTo(targets_.glassSrc)) {
