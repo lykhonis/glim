@@ -25,6 +25,8 @@ jobs:
         pnpm -s startup build/macos-metal-release/examples/infotainment/glim-infotainment --encoded --budget 1200
         pnpm -s startup build/macos-metal-release/examples/glass/glim-glass --encoded --budget 300
         pnpm -s bench-gate
+        # Input to screen in a live window: no stall, present p95 under its ceiling.
+        pnpm -s drive-gate
         pnpm exec nx run-many -t run run-software --projects=tag:example --exclude=web --parallel=1 --smoke=15
         pnpm exec nx run examples:build-web
         WEBGPU_ANGLE=metal pnpm -s web-goldens

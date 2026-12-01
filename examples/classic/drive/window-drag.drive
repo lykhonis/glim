@@ -1,0 +1,9 @@
+# Dragging the Notes window by its title bar at the default 1024x640
+# window, at mouse rate: input to screen while the whole desk repaints.
+#   glim-classic --drive examples/classic/drive/window-drag.drive
+# CI runs it through tools/drive-gate.mjs.
+wait 1.0
+drag 500 82 300 300 1.5 120
+drag 300 300 600 120 1.5 120
+drag 600 120 500 82 0.4 120   # a fast pass
+wait 0.5

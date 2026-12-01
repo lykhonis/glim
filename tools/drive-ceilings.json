@@ -1,0 +1,11 @@
+{
+  "measured": "2026-12-01, M-series Mac under load (load average 40-46), macos-metal-release, CADisplayLink loop: present p95 38-81 ms over 8 runs. Not yet measured on the GitHub macos-15 runner, which is 3-5x slower at drawing; the ceiling leaves about 1.5x over the loaded local p95 and should be tightened toward 90 ms once CI numbers exist.",
+  "gates": [
+    {
+      "example": "classic",
+      "drive": "examples/classic/drive/window-drag.drive",
+      "present_p95_ms": 120,
+      "measured_present_p95_ms": 81
+    }
+  ]
+}

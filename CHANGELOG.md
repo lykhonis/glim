@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- CI: `pnpm drive-gate` (`tools/drive-gate.mjs`, ceilings in `tools/drive-ceilings.json`) drives classic's window drag (`examples/classic/drive/window-drag.drive`) in a live window after the bench gate and fails on any stall or when `present` p95 is over 120 ms; where the runner gives no present times, GPU end plus one refresh stands in.
 - Fixed: the host's first frame tick reported the time since startup as its frame interval, so a drive that began before it counted a false frame gap (stall). `toolkit::host::TickInterval` reports none for the first tick.
 - Metal: the presented callback reads the GPU end time from the command buffer's completion instead of holding the command buffer, so a drawable no longer keeps itself alive through its own handler.
 - Fixed (macOS): what the run loop's tasks, event pumping and display link ticks autoreleased (events, drawables) was never drained, since Glim runs the loop itself. Each run loop iteration and each display link tick now drains its own autorelease pool (`RunLoop.mm`).
