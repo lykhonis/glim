@@ -2,10 +2,14 @@
 // hash skips lets the repeat check present the last frame for a changed scene.
 // Each struct's members are bound by name below, so a new member fails to
 // build until it is listed, and the table check then needs its change.
+//
+// The same Lens table gates glass fusion: merge melts adjacent glass markers
+// into one plate, shaded with one lens, only when their lenses match.
 
 #include <glim/paint/Reuse.h>
 #include <glim/paint/Scene.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -566,9 +570,62 @@ void groupKeys(int depth) {
   }
 }
 
+// Lens fields merge's lens match ignores today: markers differing only in
+// these fuse and shade with the first marker's lens.
+const std::vector<std::string> kFusesAcross = {
+  "material",
+  "edge",
+  "transmit",
+  "rippleAmp",
+  "timeSec",
+  "envSoft",
+  "absorbK",
+  "swellAmp",
+  "swellScale",
+  "motion",
+  "envLight",
+};
+
+// "Lens.swellScale/Vec2.x" -> "swellScale".
+std::string lensField(const std::string& change) {
+  const std::size_t dot = change.find('.');
+  const std::size_t end = change.find('/', dot);
+  return change.substr(dot + 1, end == std::string::npos ? std::string::npos : end - dot - 1);
+}
+
+// Two adjacent slot-tag markers: empty leaf glass groups with bounds.
+bool fuses(const Lens& a, const Lens& b) {
+  Group root;
+  float x = 0.f;
+  for (const Lens* l : {&a, &b}) {
+    auto marker = std::make_unique<Group>();
+    marker->params.lens = *l;
+    marker->params.bounds = Rect{{x, 10.f}, {40.f, 20.f}};
+    root.order.push_back({GroupItem::Child, static_cast<std::uint32_t>(root.children.size())});
+    root.children.push_back(std::move(marker));
+    x += 50.f;
+  }
+  const Group merged = merge(std::move(root));
+  return merged.children.size() == 1 && merged.children[0]->params.glassContainer;
+}
+
+void lensFusion() {
+  const Lens base = baseLens();
+  expect(fuses(base, base), "glass markers with one lens fuse");
+  for (const Change<Lens>& change : lens()) {
+    Lens other = base;
+    change.apply(other);
+    const std::string field = lensField(change.name);
+    const bool ignored =
+      std::find(kFusesAcross.begin(), kFusesAcross.end(), field) != kFusesAcross.end();
+    expect(fuses(base, other) == ignored, "glass fusion: " + change.name);
+  }
+}
+
 }  // namespace
 
 int main() {
+  lensFusion();
   for (int depth : {0, 2}) {
     shapeKeys(depth);
   }
