@@ -29,7 +29,7 @@ void Surface::setOpaque(bool) {}
 
 gpu::DeviceCreateInfo Surface::deviceCreateInfo() const {
   gpu::DeviceCreateInfo info;
-  info.backend = gpu::Backend::Vulkan;
+  info.backend = gpu::kBuildBackend;
   info.native[0] = display_;
   info.native[1] = surface_;
   info.native[2] = vsync_ ? reinterpret_cast<void*>(static_cast<uintptr_t>(1)) : nullptr;

@@ -15,7 +15,7 @@ void Surface::setOpaque(bool opaque) { opaque_ = opaque; }
 
 gpu::DeviceCreateInfo Surface::deviceCreateInfo() const {
   gpu::DeviceCreateInfo info{};
-  info.backend = gpu::Backend::WebGpu;
+  info.backend = gpu::kBuildBackend;
   info.native[0] =
     window_ ? static_cast<void*>(const_cast<char*>(window_->canvasSelector().c_str())) : nullptr;
   info.native[1] = nullptr;

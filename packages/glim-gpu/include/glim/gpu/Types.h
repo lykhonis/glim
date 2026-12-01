@@ -6,6 +6,15 @@ namespace glim::gpu {
 
 enum class Backend { Metal, Vulkan, WebGpu };
 
+// The backend this build links, from GLIM_GPU: one per binary (K22).
+#if defined(GLIM_GPU_METAL)
+inline constexpr Backend kBuildBackend = Backend::Metal;
+#elif defined(GLIM_GPU_VULKAN)
+inline constexpr Backend kBuildBackend = Backend::Vulkan;
+#elif defined(GLIM_GPU_WEBGPU)
+inline constexpr Backend kBuildBackend = Backend::WebGpu;
+#endif
+
 using Handle = std::uint32_t;
 
 // Shader slot convention, shared by every backend and the shader sources:

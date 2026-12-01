@@ -13,13 +13,8 @@
 namespace glim::examples {
 namespace {
 
-#if defined(GLIM_GOLDEN_METAL)
-constexpr gpu::Backend kBackend = gpu::Backend::Metal;
-constexpr const char* kName = "metal";
-#else
-constexpr gpu::Backend kBackend = gpu::Backend::Vulkan;
-constexpr const char* kName = "vulkan";
-#endif
+constexpr const char* kName =
+  gpu::kBuildBackend == gpu::Backend::Metal ? "metal" : "vulkan";
 
 int diagnose(const image::Image& got, const image::Image& want) {
   std::size_t buckets[4] = {};
@@ -73,7 +68,7 @@ int runGpuGolden(
   const int width = want.width;
   const int height = want.height;
   gpu::DeviceCreateInfo info{};
-  info.backend = kBackend;
+  info.backend = gpu::kBuildBackend;
   auto created = gpu::Device::create(info);
   if (!created.ok()) {
     std::cerr << "headless device failed: " << created.message()

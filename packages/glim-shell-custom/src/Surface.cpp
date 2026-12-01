@@ -2,13 +2,7 @@
 
 namespace glim::shell {
 
-Surface::Surface() {
-#if defined(__APPLE__)
-  info_.backend = gpu::Backend::Metal;
-#else
-  info_.backend = gpu::Backend::Vulkan;
-#endif
-}
+Surface::Surface() { info_.backend = gpu::kBuildBackend; }
 
 Surface::~Surface() = default;
 

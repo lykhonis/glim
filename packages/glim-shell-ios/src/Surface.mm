@@ -60,7 +60,7 @@ void Surface::setOpaque(bool opaque) {
 
 gpu::DeviceCreateInfo Surface::deviceCreateInfo() const {
   gpu::DeviceCreateInfo info;
-  info.backend = gpu::Backend::Metal;
+  info.backend = gpu::kBuildBackend;
   info.native[0] = layer_;
   CAMetalLayer* layer = (__bridge CAMetalLayer*)layer_;
   info.native[1] = layer ? (__bridge void*)layer.device : nullptr;
