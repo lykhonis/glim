@@ -154,6 +154,7 @@ int run(
 
   auto created = gpu::Device::create(surface.deviceCreateInfo());
   if (!created.ok()) {
+    std::cerr << "gpu device: " << created.message() << std::endl;
     return 1;
   }
   gpu::Device device = std::move(created.value());
