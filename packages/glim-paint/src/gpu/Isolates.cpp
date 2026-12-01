@@ -10,6 +10,60 @@
 
 namespace glim::paint {
 
+ScissorRect scissorRect(
+  const ClipState& clip, const Mat4& projection, int viewportW, int viewportH
+) {
+  const int vw = std::max(0, viewportW);
+  const int vh = std::max(0, viewportH);
+  if (!clip.active || vw <= 0 || vh <= 0 || emptyClip(clip)) {
+    return {0, 0, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh)};
+  }
+  const float x0 = clip.rect.origin.x;
+  const float y0 = clip.rect.origin.y;
+  const float x1 = x0 + clip.rect.size.x;
+  const float y1 = y0 + clip.rect.size.y;
+  const Vec2 corners[4] = {{x0, y0}, {x1, y0}, {x0, y1}, {x1, y1}};
+  float minX = 0.f;
+  float minY = 0.f;
+  float maxX = 0.f;
+  float maxY = 0.f;
+  for (int i = 0; i < 4; ++i) {
+    const Vec4 clipP = projection * Vec4{corners[i].x, corners[i].y, 0.f, 1.f};
+    const float iw = clipP.w != 0.f ? 1.f / clipP.w : 1.f;
+    const float fx = (clipP.x * iw * 0.5f + 0.5f) * static_cast<float>(vw);
+    const float fy = (0.5f - clipP.y * iw * 0.5f) * static_cast<float>(vh);
+    if (i == 0) {
+      minX = maxX = fx;
+      minY = maxY = fy;
+    } else {
+      minX = std::min(minX, fx);
+      minY = std::min(minY, fy);
+      maxX = std::max(maxX, fx);
+      maxY = std::max(maxY, fy);
+    }
+  }
+  // The round trip through the projection leaves a pixel edge a hair off
+  // its integer; floor or ceil of that would add a row or column.
+  const auto snap = [](float v) {
+    const float r = std::round(v);
+    return std::fabs(v - r) <= 1e-3f ? r : v;
+  };
+  int x = static_cast<int>(std::floor(snap(minX)));
+  int y = static_cast<int>(std::floor(snap(minY)));
+  int w = static_cast<int>(std::ceil(snap(maxX))) - x;
+  int h = static_cast<int>(std::ceil(snap(maxY))) - y;
+  x = std::max(0, std::min(x, vw));
+  y = std::max(0, std::min(y, vh));
+  w = std::max(0, std::min(w, vw - x));
+  h = std::max(0, std::min(h, vh - y));
+  return {
+    static_cast<std::uint32_t>(x),
+    static_cast<std::uint32_t>(y),
+    static_cast<std::uint32_t>(w),
+    static_cast<std::uint32_t>(h)
+  };
+}
+
 void setProjection(gpu::Pass& pass, const Mat4& m) {
   Uniforms u{};
   std::memcpy(u.projection, m.m, sizeof(u.projection));

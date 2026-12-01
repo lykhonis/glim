@@ -10,6 +10,8 @@
 #include <variant>
 #include <vector>
 
+#include "Strip.h"
+
 namespace glim::paint {
 namespace {
 
@@ -717,6 +719,10 @@ void offsetPacket(FramePacket& packet, float dx, float dy) {
   for (Isolate& iso : packet.isolates) {
     iso.destX += dx;
     iso.destY += dy;
+    if (clipOf(iso).active) {
+      iso.clip.origin.x += dx;
+      iso.clip.origin.y += dy;
+    }
     rebaseIsolateUv(iso, packet.logicalSize);
   }
 }

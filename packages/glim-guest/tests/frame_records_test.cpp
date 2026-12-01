@@ -77,6 +77,23 @@ p::Scene scene() {
   ctx.popGroup();
   ctx.popGroup();
 
+  // An isolate under a rounded clip, reaching past it; its shapes overlap,
+  // so merge keeps the group.
+  p::GroupParams cut;
+  cut.clip = glim::Rect{{4, 56}, {40, 12}};
+  cut.clipRadius = glim::Radius{4.f};
+  ctx.pushGroup(cut);
+  ctx.setFillColor(0x402080ff);
+  ctx.fill(glim::Rect{{8, 58}, {32, 8}});
+  p::GroupParams spill;
+  spill.opacity = 0.6f;
+  ctx.pushGroup(spill);
+  ctx.setFillColor(0xff4060ff);
+  ctx.fill(glim::Rect{{0, 60}, {60, 6}});
+  ctx.fill(glim::Rect{{10, 58}, {6, 10}});
+  ctx.popGroup();
+  ctx.popGroup();
+
   p::GroupParams glass;
   glass.lens = p::Lens{};
   glass.bounds = glim::Rect{{20, 48}, {56, 20}};
@@ -114,7 +131,11 @@ void goldenEquality() {
   if (!decoded) {
     return;
   }
-  expect(raster(*decoded) == raster(direct), "decoded packet renders the in-process golden");
+  const std::vector<std::uint8_t> drawn = raster(direct);
+  // Left of the cut, the spilling isolate must leave the background.
+  const auto at = [&](int x, int y) { return drawn.begin() + (y * kW + x) * 4; };
+  expect(std::equal(at(1, 62), at(1, 62) + 4, at(1, 70)), "an isolate stays inside its clip");
+  expect(raster(*decoded) == drawn, "decoded packet renders the in-process golden");
   expect(encoded(*decoded) == bytes, "re-encode is byte-identical");
   expect(
     decoded->logicalSize.x == kW && decoded->isolates.size() == direct.isolates.size(),

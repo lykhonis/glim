@@ -26,10 +26,19 @@ void encodeTree(
 );
 
 Isolate encodeIsolate(
-  const Group& g, const Mat4& extra, float pixelRatio, Vec2 logicalSize, Stats* stats
+  const Group& g,
+  const Mat4& extra,
+  const ClipState& clip,
+  float pixelRatio,
+  Vec2 logicalSize,
+  Stats* stats
 ) {
   Isolate iso;
   iso.opacity = g.params.opacity;
+  if (clip.active) {
+    iso.clip = clip.rect;
+    iso.clipRadius = clip.radius;
+  }
   const bool glassWork = hasGlassWork(g);
   const bool shadow = hasShadow(g);
   const bool content = hasContentBlur(g);
@@ -164,12 +173,16 @@ void encodeTree(
   Vec2 logicalSize
 ) {
   const ClipState clip = intersectClip(parentClip, clipOf(g.params, extra));
+  // Nothing inside can show, and an isolate's empty clip would read as none.
+  if (emptyClip(clip)) {
+    return;
+  }
   const bool isPlus = g.params.blend == Blend::Plus;
   GroupOrder runs;
   const auto flushWrap = [&](Group& wrap) {
     wrap.params.bounds = contentBounds(wrap);
     wrap.params.blend = g.params.blend;
-    isolates.push_back(encodeIsolate(wrap, Mat4::identity(), pixelRatio, logicalSize, stats));
+    isolates.push_back(encodeIsolate(wrap, Mat4::identity(), clip, pixelRatio, logicalSize, stats));
     if (stats) {
       ++stats->isolateCount;
     }
@@ -224,7 +237,7 @@ void encodeTree(
       const bool glassWork = hasGlassWork(child);
       runs.next(backdrop, glassWork);
       if (needsIsolate(child) || runs.seenBackdrop || runs.seenGlass) {
-        isolates.push_back(encodeIsolate(child, extra, pixelRatio, logicalSize, stats));
+        isolates.push_back(encodeIsolate(child, extra, clip, pixelRatio, logicalSize, stats));
         if (stats) {
           ++stats->isolateCount;
           if (backdrop && stats->backdropCount == 0) {

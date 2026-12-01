@@ -95,6 +95,13 @@ ClipState clipOf(const GroupParams& p, const Mat4& extra) {
   return c;
 }
 
+ClipState clipOf(const Isolate& iso) {
+  if (iso.clip.size.x <= 0.f || iso.clip.size.y <= 0.f) {
+    return {};
+  }
+  return {true, iso.clip, iso.clipRadius};
+}
+
 ClipState intersectClip(const ClipState& parent, const ClipState& child) {
   if (!parent.active) {
     return child;

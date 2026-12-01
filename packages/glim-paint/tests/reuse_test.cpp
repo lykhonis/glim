@@ -75,7 +75,9 @@ bool isolatesEqual(
         !nearly(x.backdropSigma, y.backdropSigma) || !nearly(x.backdropU0, y.backdropU0) ||
         !nearly(x.backdropV0, y.backdropV0) || !nearly(x.backdropU1, y.backdropU1) ||
         !nearly(x.backdropV1, y.backdropV1) || x.hasGlass != y.hasGlass ||
-        !nearly(x.glassU0, y.glassU0) || !nearly(x.glassU1, y.glassU1)) {
+        !nearly(x.glassU0, y.glassU0) || !nearly(x.glassU1, y.glassU1) ||
+        !nearly(x.clip.origin.x, y.clip.origin.x) || !nearly(x.clip.origin.y, y.clip.origin.y) ||
+        !nearly(x.clip.size.x, y.clip.size.x) || !nearly(x.clip.size.y, y.clip.size.y)) {
       return false;
     }
     if (!quadsEqual(x.quads, y.quads) || !isolatesEqual(x.isolates, y.isolates)) {
@@ -118,6 +120,28 @@ void recordFrost(glim::paint::Context& ctx, float dx = 0.f, float dy = 0.f) {
   ctx.pushGroup(frost);
   ctx.setFillColor(0xffffff66);
   ctx.fill(glim::Rect{{10, 10}, {60, 40}});
+  ctx.popGroup();
+  ctx.finish();
+}
+
+// An opacity group under a clip, reaching past it.
+void recordClippedFade(glim::paint::Context& ctx, float dx = 0.f, float dy = 0.f) {
+  ctx.setSize({120, 80});
+  ctx.beginFrame();
+  ctx.translate({dx, dy});
+  ctx.setFillColor(0xff0000ff);
+  ctx.fill(glim::Rect::fromSize({120, 80}));
+  glim::paint::GroupParams cut;
+  cut.clip = glim::Rect{{10, 10}, {60, 40}};
+  ctx.pushGroup(cut);
+  ctx.setFillColor(0x2040ffff);
+  ctx.fill(glim::Rect{{20, 20}, {40, 20}});
+  glim::paint::GroupParams fade;
+  fade.opacity = 0.5f;
+  ctx.pushGroup(fade);
+  ctx.fill(glim::Rect{{0, 25}, {100, 10}});
+  ctx.fill(glim::Rect{{30, 0}, {10, 80}});
+  ctx.popGroup();
   ctx.popGroup();
   ctx.finish();
 }
@@ -226,6 +250,25 @@ int main() {
       moved.isolates.size() == 1 &&
         nearly(moved.isolates[0].backdropU0, moved.isolates[0].destX / 120.f),
       "isolate UVs rebase to the new dest"
+    );
+  }
+
+  // 5b. A clipped isolate's clip moves with it.
+  {
+    glim::paint::ReuseCache cache;
+    glim::paint::Context a;
+    recordClippedFade(a);
+    const glim::paint::FramePacket first = cache.encode(a.scene(), 1.f);
+    expect(
+      first.isolates.size() == 1 && first.isolates[0].clip.size.x > 0.f, "fade keeps its clip"
+    );
+    glim::paint::Context b;
+    recordClippedFade(b, 5.f, 3.f);
+    const glim::paint::FramePacket moved = cache.encode(b.scene(), 1.f);
+    expect(moved.stats.reuseHits == 1, "translated clipped fade hits");
+    expect(
+      packetsEqual(moved, glim::paint::encode(b.scene(), 1.f)),
+      "translated clipped fade matches fresh encode"
     );
   }
 

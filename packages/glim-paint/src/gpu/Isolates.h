@@ -3,7 +3,25 @@
 #include <glim/paint/FramePacket.h>
 #include <glim/paint/Renderer.h>
 
+#include <cstdint>
+
+#include "../Strip.h"
+
 namespace glim::paint {
+
+struct ScissorRect {
+  std::uint32_t x = 0;
+  std::uint32_t y = 0;
+  std::uint32_t w = 0;
+  std::uint32_t h = 0;
+};
+
+// The pixels a clip's bounds cover on the viewport, through projection, on
+// whole pixels; the whole viewport without a clip. An empty clip also opens
+// the whole viewport, so callers draw nothing under one. A rounded clip
+// cuts only to its bounds: isolate composites, which have no strips to
+// fall back to, keep its corners on the GPU.
+ScissorRect scissorRect(const ClipState&, const Mat4& projection, int viewportW, int viewportH);
 
 std::uint64_t rgbaBytes(int width, int height);
 

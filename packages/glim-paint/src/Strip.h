@@ -34,6 +34,8 @@ struct Strip {
 };
 
 ClipState clipOf(const GroupParams&, const Mat4& extra);
+// The clip an encoded isolate lands inside.
+ClipState clipOf(const Isolate&);
 ClipState intersectClip(const ClipState& parent, const ClipState& child);
 Radius clampRadius(const Rect&, Radius);
 Rect intersectRect(Rect, Rect);

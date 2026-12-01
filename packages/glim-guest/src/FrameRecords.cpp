@@ -314,6 +314,11 @@ void isolateFields(Io& io, I& i) {
   if constexpr (!std::is_const_v<I>) {
     i.warp = warped ? std::optional<Mat3>(warp) : std::nullopt;
   }
+  rect(io, i.clip);
+  io.scalar(i.clipRadius.lt);
+  io.scalar(i.clipRadius.rt);
+  io.scalar(i.clipRadius.lb);
+  io.scalar(i.clipRadius.rb);
 }
 
 template <class Io, class F>

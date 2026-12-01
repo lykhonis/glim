@@ -347,7 +347,7 @@ void rasterIsolate(
       const Rect shRect{
         {iso.destX + iso.shadow.offset.x, iso.destY + iso.shadow.offset.y}, {iso.destW, iso.destH}
       };
-      blitBuffer(dest, w, h, sh, cw, ch, shRect, 1.f, {});
+      blitBuffer(dest, w, h, sh, cw, ch, shRect, 1.f, clipOf(iso));
     }
     for (std::size_t i = 0; i < card.size() && i < tmp.size(); ++i) {
       srcOver(tmp[i], card[i]);
@@ -356,11 +356,19 @@ void rasterIsolate(
     paintQuads(tmp, cw, ch, iso.quads, iso.blits, iso.gradients, iso.isolates, images, pixelRatio);
   }
   if (iso.warp) {
-    warpBuffer(dest, w, h, tmp, cw, ch, *iso.warp, iso.opacity, iso.fade, {});
+    warpBuffer(dest, w, h, tmp, cw, ch, *iso.warp, iso.opacity, iso.fade, clipOf(iso));
     return;
   }
   blitBuffer(
-    dest, w, h, tmp, cw, ch, Rect{{iso.destX, iso.destY}, {iso.destW, iso.destH}}, iso.opacity, {}
+    dest,
+    w,
+    h,
+    tmp,
+    cw,
+    ch,
+    Rect{{iso.destX, iso.destY}, {iso.destW, iso.destH}},
+    iso.opacity,
+    clipOf(iso)
   );
 }
 

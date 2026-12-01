@@ -383,6 +383,57 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  // An isolate keeps the clips around it: at the top level in logical
+  // units, and inside a clipped tilt in that isolate's surface units.
+  // Each opacity group overlaps itself, so merge cannot fold it away.
+  glim::paint::Context nestedCtx;
+  nestedCtx.setSize({200, 100});
+  nestedCtx.beginFrame();
+  glim::paint::GroupParams plain;
+  plain.clip = glim::Rect{{20, 20}, {60, 60}};
+  plain.clipRadius = glim::Radius{6.f};
+  nestedCtx.pushGroup(plain);
+  nestedCtx.setFillColor(0x302060ff);
+  nestedCtx.fill(glim::Rect{{30, 30}, {40, 40}});
+  glim::paint::GroupParams opaque50;
+  opaque50.opacity = 0.5f;
+  nestedCtx.pushGroup(opaque50);
+  nestedCtx.fill(glim::Rect{{0, 40}, {100, 20}});
+  nestedCtx.fill(glim::Rect{{40, 30}, {20, 40}});
+  nestedCtx.popGroup();
+  nestedCtx.popGroup();
+  glim::paint::GroupParams clippedTilt;
+  clippedTilt.clip = glim::Rect{{120, 20}, {60, 60}};
+  clippedTilt.transform = glim::Mat4::translate(150, 50) * glim::Mat4::perspective(300) *
+                          glim::Mat4::rotateY(0.4f) * glim::Mat4::translate(-150, -50);
+  nestedCtx.pushGroup(clippedTilt);
+  nestedCtx.fill(glim::Rect{{120, 20}, {60, 60}});
+  nestedCtx.pushGroup(opaque50);
+  nestedCtx.fill(glim::Rect{{100, 40}, {100, 20}});
+  nestedCtx.fill(glim::Rect{{140, 30}, {20, 40}});
+  nestedCtx.popGroup();
+  nestedCtx.popGroup();
+  nestedCtx.finish();
+  const glim::paint::FramePacket nestedPkt = glim::paint::encode(nestedCtx.scene(), 1.f);
+  const auto sameRect = [](const glim::Rect& a, const glim::Rect& b) {
+    return a.origin.x == b.origin.x && a.origin.y == b.origin.y && a.size.x == b.size.x &&
+           a.size.y == b.size.y;
+  };
+  if (nestedPkt.isolates.size() != 2 ||
+      !sameRect(nestedPkt.isolates[0].clip, glim::Rect{{20, 20}, {60, 60}}) ||
+      nestedPkt.isolates[0].clipRadius.lt != 6.f || nestedPkt.isolates[1].isolates.size() != 1) {
+    std::cerr << "an isolate under a clip should carry it\n";
+
+    return EXIT_FAILURE;
+  }
+  const glim::paint::Isolate& tilted = nestedPkt.isolates[1];
+  const glim::paint::Isolate& nested = tilted.isolates[0];
+  if (tilted.clip.size.x != 0.f || nested.clip.size.x <= 0.f ||
+      nested.clip.size.x > tilted.surface.x || nested.clip.size.y > tilted.surface.y) {
+    std::cerr << "an isolate in a clipped tilt should carry the clip in surface units\n";
+    return EXIT_FAILURE;
+  }
+
   std::cout << "encode_test ok\n";
   return EXIT_SUCCESS;
 }

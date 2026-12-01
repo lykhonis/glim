@@ -383,6 +383,8 @@ void Renderer::submitLayer(
     passDesc.nativeColor = nativeColor;
     pass = encoder.beginPass(passDesc);
     setProjection(pass, projection);
+    const ScissorRect cut = scissorRect(clipOf(iso), projection, viewportW, viewportH);
+    pass.setScissor(cut.x, cut.y, cut.w, cut.h);
     if (iso.hasShadow) {
       const float pr = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : 1.f;
       const float ssigma = iso.shadow.sigma * pr * 0.5f;

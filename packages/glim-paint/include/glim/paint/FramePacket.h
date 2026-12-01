@@ -73,6 +73,10 @@ struct Isolate {
   int contentH = 1;
   // The content's logical size; contentW/H may be smaller (half-res 3D).
   Vec2 surface{};
+  // The clips around the isolate, as one rounded rect it lands inside, in
+  // the units of destX/destY; an empty rect clips nothing.
+  Rect clip{};
+  Radius clipRadius{};
   float backdropSigma = 0;
   float backdropRadius = 0;
   float backdropU0 = 0;
