@@ -1,5 +1,7 @@
 #pragma once
 
+#include <glim/math.h>
+
 #include <cstdint>
 
 namespace glim::gpu {
@@ -28,14 +30,14 @@ constexpr int kBindingCount = kSamplerBinding + kMaxFragmentSamplers;
 
 enum class ShaderStage { Vertex, Fragment };
 
-enum class Blend { SrcOver, Plus };
+using glim::Blend;
 
 enum class LoadOp { DontCare, Clear, Load };
 enum class StoreOp { Store, DontCare };
 
 enum class IndexType { U16, U32 };
 
-enum class SampleFormat { Bgra8Unorm, Rgba8Unorm };
+using glim::SampleFormat;
 
 // One Linux dmabuf plane for importSurface. The producer keeps the fd
 // (the import dups it); stride and offset in bytes; modifier 0 is linear.

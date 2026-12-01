@@ -9,15 +9,6 @@
 #include <iostream>
 
 namespace glim::paint {
-namespace {
-
-gpu::SampleFormat toGpu(SampleFormat f) {
-  return f == SampleFormat::Bgra8Unorm ? gpu::SampleFormat::Bgra8Unorm
-                                       : gpu::SampleFormat::Rgba8Unorm;
-}
-
-}  // namespace
-
 std::uint64_t rgbaBytes(int width, int height) {
   return static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4ull;
 }
@@ -60,7 +51,7 @@ void* Renderer::TextureCache::get(std::uint32_t imageId) {
     return im.native;
   }
   if (im.native) {
-    auto imported = device_.importSurface(im.native, im.width, im.height, toGpu(im.format));
+    auto imported = device_.importSurface(im.native, im.width, im.height, im.format);
     if (!imported.ok()) {
       failed_[imageId] = true;
       std::cerr << "glim: image " << imageId << " import failed: " << imported.message()

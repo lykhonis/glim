@@ -98,6 +98,28 @@ Vec3 projectPlane(const Mat4& t, Vec2 p) noexcept;
 // or the point lies behind the eye.
 std::optional<Vec2> unprojectPlane(const Mat4& t, Vec2 screen) noexcept;
 
+// How a layer composites over what is under it, from the toolkit down to
+// the GPU.
+enum class Blend : std::uint8_t { SrcOver, Plus };
+
+// Pixel layout of an imported texture or surface.
+enum class SampleFormat { Bgra8Unorm, Rgba8Unorm };
+
+// Sides of a plate, as a mask: Full is the jeweled plate, None a flat
+// frost, Bottom alone a divider under a frosted bar.
+enum class Edge : std::uint8_t {
+  None = 0,
+  Left = 1,
+  Right = 2,
+  Top = 4,
+  Bottom = 8,
+  Full = 15,
+};
+
+constexpr bool hasEdge(Edge e, Edge side) {
+  return (static_cast<std::uint8_t>(e) & static_cast<std::uint8_t>(side)) != 0;
+}
+
 // A linear alpha ramp between two points: fromAlpha at from, toAlpha at
 // to, held beyond both.
 struct Fade {

@@ -11,7 +11,7 @@
 
 namespace glim::paint {
 
-enum class Blend { SrcOver, Plus };
+using glim::Blend;
 
 enum class MatterKind { Solid, Sampled, Foreign, Gradient };
 
@@ -24,7 +24,7 @@ struct GradientStop {
 
 constexpr int kMaxGradientStops = 8;
 
-enum class SampleFormat { Bgra8Unorm, Rgba8Unorm };
+using glim::SampleFormat;
 // Texture: a backend texture on Glim's device. Surface: a shareable buffer
 // the renderer imports once per image id: IOSurfaceRef (Apple),
 // AHardwareBuffer* (Android), gpu::DmaBuf* (Linux), WGPUTexture (web).
@@ -62,20 +62,8 @@ struct ImageStore {
 
 enum class LensVariant { Regular, Clear, Identity };
 
-// Edge light is a per-side mask: Full is the jeweled plate, None a
-// flat frost, Bottom alone a divider under a frosted bar.
-enum class LensEdge : std::uint8_t {
-  None = 0,
-  Left = 1,
-  Right = 2,
-  Top = 4,
-  Bottom = 8,
-  Full = 15,
-};
-
-constexpr bool hasEdge(LensEdge e, LensEdge side) {
-  return (static_cast<std::uint8_t>(e) & static_cast<std::uint8_t>(side)) != 0;
-}
+// Edge light is a per-side mask (glim::Edge).
+using LensEdge = glim::Edge;
 
 enum class LensMaterial : std::uint8_t { Glass, LiquidMetal, Water };
 

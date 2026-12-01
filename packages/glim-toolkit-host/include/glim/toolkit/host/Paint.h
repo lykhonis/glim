@@ -138,18 +138,7 @@ struct ContextSink {
     p.clipRadius = Radius{static_cast<float>(radius)};
     // Glass thickness is a physical constant, never a scoped token, so read
     // the default directly instead of plumbing an engine through the sink.
-    // Twin enums; the asserts pin the shared bit layout so drift fails the build.
-    using PaintEdge = ::glim::paint::LensEdge;
-    static_assert(static_cast<int>(toolkit::GlassEdge::None) == static_cast<int>(PaintEdge::None));
-    static_assert(static_cast<int>(toolkit::GlassEdge::Left) == static_cast<int>(PaintEdge::Left));
-    static_assert(
-      static_cast<int>(toolkit::GlassEdge::Right) == static_cast<int>(PaintEdge::Right)
-    );
-    static_assert(static_cast<int>(toolkit::GlassEdge::Top) == static_cast<int>(PaintEdge::Top));
-    static_assert(
-      static_cast<int>(toolkit::GlassEdge::Bottom) == static_cast<int>(PaintEdge::Bottom)
-    );
-    static_assert(static_cast<int>(toolkit::GlassEdge::Full) == static_cast<int>(PaintEdge::Full));
+    // Twin enums; the asserts pin the shared layout so drift fails the build.
     using PaintMaterial = ::glim::paint::LensMaterial;
     static_assert(
       static_cast<int>(toolkit::GlassMaterial::Glass) == static_cast<int>(PaintMaterial::Glass)
@@ -174,10 +163,10 @@ struct ContextSink {
       g.thicknessPx = Tokens::kGlassThickness;
     }
     if (tint != 0) g.tint = ::glim::Color{tint};
-    g.edge = static_cast<PaintEdge>(edge);
+    g.edge = static_cast<Edge>(edge);
     // Flat plates are panels, not droplets: they never melt into neighbors
     // and have no lens bevel, so their sides stay square.
-    if (edge == static_cast<std::uint8_t>(toolkit::GlassEdge::None)) {
+    if (edge == static_cast<std::uint8_t>(Edge::None)) {
       g.mergeKPx = 0.f;
       g.thicknessPx = 0.f;
     }
@@ -194,7 +183,7 @@ struct ContextSink {
   // toward gray like SrcOver white does. Merge keeps it a pipeline switch.
   void pushBlend(BlendMode m) {
     ::glim::paint::GroupParams p;
-    p.blend = m == BlendMode::Plus ? ::glim::paint::Blend::Plus : ::glim::paint::Blend::SrcOver;
+    p.blend = m;
     ctx.pushGroup(p);
   }
   // Merge folds a lone shape's fade into its tint; anything more
