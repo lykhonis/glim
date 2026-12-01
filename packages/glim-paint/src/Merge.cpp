@@ -742,10 +742,22 @@ bool isIdentityMatrix(const Mat4& t) {
   return true;
 }
 
+bool sameMotion(const LensMotion& a, const LensMotion& b) {
+  return a.period == b.period && a.travel == b.travel && a.moveShare == b.moveShare &&
+         a.curve == b.curve && a.bounce == b.bounce;
+}
+
+// A fused run is shaded with one lens, so every field must match
+// (glim-hash-fields-test binds this to each Lens member).
 bool sameLens(const Lens& a, const Lens& b) {
-  return a.variant == b.variant && a.tint.rgba == b.tint.rgba && a.interactive == b.interactive &&
-         a.ior == b.ior && a.thicknessPx == b.thicknessPx && a.mergeKPx == b.mergeKPx &&
-         a.refDistance == b.refDistance && a.dispersion == b.dispersion && a.flatten == b.flatten;
+  return a.variant == b.variant && a.material == b.material && a.tint.rgba == b.tint.rgba &&
+         a.interactive == b.interactive && a.ior == b.ior && a.thicknessPx == b.thicknessPx &&
+         a.mergeKPx == b.mergeKPx && a.refDistance == b.refDistance &&
+         a.dispersion == b.dispersion && a.flatten == b.flatten && a.edge == b.edge &&
+         a.transmit == b.transmit && a.rippleAmp == b.rippleAmp && a.timeSec == b.timeSec &&
+         a.envSoft == b.envSoft && a.absorbK == b.absorbK && a.swellAmp == b.swellAmp &&
+         a.swellScale.x == b.swellScale.x && a.swellScale.y == b.swellScale.y &&
+         sameMotion(a.motion, b.motion) && a.envLight == b.envLight;
 }
 
 // Slot-tag markers: empty leaf glass groups with explicit bounds; nothing else is reinterpreted.

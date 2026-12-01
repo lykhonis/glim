@@ -9,7 +9,6 @@
 #include <glim/paint/Reuse.h>
 #include <glim/paint/Scene.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -570,29 +569,6 @@ void groupKeys(int depth) {
   }
 }
 
-// Lens fields merge's lens match ignores today: markers differing only in
-// these fuse and shade with the first marker's lens.
-const std::vector<std::string> kFusesAcross = {
-  "material",
-  "edge",
-  "transmit",
-  "rippleAmp",
-  "timeSec",
-  "envSoft",
-  "absorbK",
-  "swellAmp",
-  "swellScale",
-  "motion",
-  "envLight",
-};
-
-// "Lens.swellScale/Vec2.x" -> "swellScale".
-std::string lensField(const std::string& change) {
-  const std::size_t dot = change.find('.');
-  const std::size_t end = change.find('/', dot);
-  return change.substr(dot + 1, end == std::string::npos ? std::string::npos : end - dot - 1);
-}
-
 // Two adjacent slot-tag markers: empty leaf glass groups with bounds.
 bool fuses(const Lens& a, const Lens& b) {
   Group root;
@@ -615,10 +591,7 @@ void lensFusion() {
   for (const Change<Lens>& change : lens()) {
     Lens other = base;
     change.apply(other);
-    const std::string field = lensField(change.name);
-    const bool ignored =
-      std::find(kFusesAcross.begin(), kFusesAcross.end(), field) != kFusesAcross.end();
-    expect(fuses(base, other) == ignored, "glass fusion: " + change.name);
+    expect(!fuses(base, other), "glass fusion: " + change.name);
   }
 }
 
