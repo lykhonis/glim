@@ -135,7 +135,7 @@ click 60 16 right
 sleep 0.5
 click 78 30 left
 until_log app 'text value ' "cut from the edit menu"
-[ "$(wl-paste -n)" = 日 ] || fail "another client read '$(wl-paste -n 2>&1)', not the cut text"
+until_paste 日 "offered the cut text to another client"
 
 # Clipboard in: text copied by another client is the empty field's only
 # menu item, Paste.
