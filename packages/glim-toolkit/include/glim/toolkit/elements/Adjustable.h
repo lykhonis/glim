@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -34,9 +35,9 @@ struct Adjustable : WithSemantic, WithA11y {
   float step = 0.0f;
   // Values land on lo + k * grid; 0 leaves them as they are.
   float grid = 0.0f;
-  // The drag and the value at the press to the next value. None: the
-  // pointer leaves the value be.
-  std::function<float(const Drag&, float from)> drag;
+  // The drag and the value at the press to the next value, or none to
+  // leave it as it is. No mapping: the pointer leaves the value be.
+  std::function<std::optional<float>(const Drag&, float from)> drag;
   // The control's kind in dumps and records.
   const char* kindName = "Adjustable";
   std::vector<Block> children;

@@ -64,8 +64,9 @@ bool Adjustable::handleAt(const Box& box, const Event& ev) const {
   const std::optional<Drag> d = track.track(box, ev);
   if (!d) return handle(ev);
   if (d->phase == Drag::Phase::Down) from = *value;
-  if (!drag) return d->phase != Drag::Phase::Move;
-  const float next = detail::snapValue(drag(*d, *from), lo, hi, grid);
+  const std::optional<float> mapped = drag ? drag(*d, *from) : std::nullopt;
+  if (!mapped) return d->phase != Drag::Phase::Move;
+  const float next = detail::snapValue(*mapped, lo, hi, grid);
   if (next == *value) return d->phase != Drag::Phase::Move;
   value = next;
   return true;
