@@ -50,7 +50,7 @@ foreach(_scene nested empty rounded)
             ARGS clip-${_scene} ${_ratio})
     endforeach()
 endforeach()
-foreach(_scene frost)
+foreach(_scene frost content)
     foreach(_ratio 1 2)
         glim_add_gpu_golden(paint-blur-${_scene}-${_ratio}x
             GOLDEN "${_glim_paint_tests}/golden/blur-${_scene}-${_ratio}x.png"

@@ -10,64 +10,68 @@ var<private> out_color: vec4<f32>;
 fn main_1() {
     var sigma: f32;
     var radius: i32;
-    var ts: vec2<i32>;
-    var texel: vec2<f32>;
+    var last: vec2<f32>;
+    var local: vec2<f32>;
     var acc: vec4<f32>;
     var wt: f32;
     var k: i32;
     var d: f32;
     var w: f32;
 
-    let _e29 = v_extra_1[0u];
-    sigma = max(_e29, 0.001f);
-    let _e31 = sigma;
-    radius = clamp(i32(ceil((3f * _e31))), 1i, 12i);
-    let _e36 = textureDimensions(tex, 0i);
-    ts = vec2<i32>(_e36);
-    let _e39 = v_extra_1[1u];
-    let _e41 = ts[0u];
-    let _e46 = v_extra_1[2u];
-    let _e48 = ts[1u];
-    texel = vec2<f32>((_e39 / max(f32(_e41), 1f)), (_e46 / max(f32(_e48), 1f)));
+    let _e28 = v_extra_1[0u];
+    sigma = max(_e28, 0.001f);
+    let _e30 = sigma;
+    radius = clamp(i32(ceil((3f * _e30))), 1i, 12i);
+    let _e36 = v_extra_1[1u];
+    if (_e36 != 0f) {
+        let _e39 = v_extra_1[3u];
+        local = vec2<f32>(_e39, 1000000f);
+    } else {
+        let _e42 = v_extra_1[3u];
+        local = vec2<f32>(1000000f, _e42);
+    }
+    let _e44 = local;
+    last = _e44;
     acc = vec4<f32>(0f, 0f, 0f, 0f);
     wt = 0f;
     k = -12i;
     loop {
-        let _e53 = k;
-        if (_e53 <= 12i) {
-            let _e55 = k;
-            let _e57 = radius;
-            if (abs(_e55) > _e57) {
+        let _e45 = k;
+        if (_e45 <= 12i) {
+            let _e47 = k;
+            let _e49 = radius;
+            if (abs(_e47) > _e49) {
                 continue;
             }
-            let _e59 = k;
-            let _e61 = sigma;
-            d = (f32(_e59) / _e61);
-            let _e63 = d;
-            let _e65 = d;
-            w = exp(((-0.5f * _e63) * _e65));
-            let _e68 = v_uv_1;
-            let _e69 = texel;
-            let _e70 = k;
-            let _e74 = textureSampleLevel(tex, samp, (_e68 + (_e69 * f32(_e70))), 0f);
-            let _e75 = w;
-            let _e77 = acc;
-            acc = (_e77 + (_e74 * _e75));
-            let _e79 = w;
-            let _e80 = wt;
-            wt = (_e80 + _e79);
+            let _e51 = k;
+            let _e53 = sigma;
+            d = (f32(_e51) / _e53);
+            let _e55 = d;
+            let _e57 = d;
+            w = exp(((-0.5f * _e55) * _e57));
+            let _e60 = v_uv_1;
+            let _e61 = v_extra_1;
+            let _e63 = k;
+            let _e67 = last;
+            let _e69 = textureSampleLevel(tex, samp, min((_e60 + (_e61.yz * f32(_e63))), _e67), 0f);
+            let _e70 = w;
+            let _e72 = acc;
+            acc = (_e72 + (_e69 * _e70));
+            let _e74 = w;
+            let _e75 = wt;
+            wt = (_e75 + _e74);
             continue;
         } else {
             break;
         }
         continuing {
-            let _e82 = k;
-            k = (_e82 + 1i);
+            let _e77 = k;
+            k = (_e77 + 1i);
         }
     }
-    let _e84 = acc;
-    let _e85 = wt;
-    out_color = (_e84 / vec4(max(_e85, 0.00001f)));
+    let _e79 = acc;
+    let _e80 = wt;
+    out_color = (_e79 / vec4(max(_e80, 0.00001f)));
     return;
 }
 

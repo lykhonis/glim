@@ -72,24 +72,7 @@ float fieldSdf(vec2 p) {
     return sdf;
 }
 
-vec3 sampleBlur(vec2 uv, float sigma, vec2 texel) {
-    uv = clamp(uv, 0.0, 1.0);
-    const float span = mix(1.0, 2.6, clamp(sigma / 12.0, 0.0, 1.0));
-    const vec2 s = texel * span;
-    const float w[5] = float[](0.0625, 0.25, 0.375, 0.25, 0.0625);
-    vec3 c = vec3(0.0);
-    for (int j = 0; j < 5; ++j) {
-        const float y = float(j - 2) * s.y;
-        for (int i = 0; i < 5; ++i) {
-            const vec2 p = uv + vec2(float(i - 2) * s.x, y);
-            c += textureLod(sampler2D(tex, samp), clamp(p, 0.0, 1.0), 0.0).rgb * (w[i] * w[j]);
-        }
-    }
-    return c;
-}
-
 void main() {
-    const float sigma = inst.extra.x;
     const bool flatten = ((int(inst.extra.w) >> 3) & 1) != 0;
     const vec2 size = inst.rect.zw;
     const vec2 p = v_local * size;
@@ -100,9 +83,8 @@ void main() {
         out_color = vec4(0.0);
         return;
     }
-    const vec2 texel = 1.0 / vec2(textureSize(sampler2D(tex, samp), 0));
-    const vec2 uv = clamp(v_uv, 0.0, 1.0);
-    vec3 col = sampleBlur(uv, sigma, texel);
+    // The backdrop arrives blurred (blurGlass); the plate masks it.
+    vec3 col = textureLod(sampler2D(tex, samp), clamp(v_uv, 0.0, 1.0), 0.0).rgb;
     if (flatten) {
         const float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(0.18), vec3(0.92), step(0.45, lum));
