@@ -19,6 +19,11 @@
         "preset": "macos-metal-debug",
         "target": "glim-text",
         "install": true
+      },
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
       }
     },
     "run": {
@@ -30,6 +35,11 @@
       "options": {
         "preset": "macos-metal-debug",
         "binary": "examples/text/glim-text"
+      },
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
       }
     },
     "build-android": {

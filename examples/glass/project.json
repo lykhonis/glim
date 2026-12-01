@@ -13,6 +13,11 @@
         "preset": "macos-metal-debug",
         "target": "glim-glass",
         "install": true
+      },
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
       }
     },
     "run": {
@@ -22,6 +27,11 @@
       "options": {
         "preset": "macos-metal-debug",
         "binary": "examples/glass/glim-glass"
+      },
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
       }
     },
     "build-software": {

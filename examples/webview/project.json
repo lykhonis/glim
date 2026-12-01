@@ -19,7 +19,12 @@
       },
       "dependsOn": [
         "gpu-vulkan:shaders"
-      ]
+      ],
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
+      }
     },
     "run": {
       "executor": "@glim/native:run",
@@ -30,6 +35,11 @@
       "options": {
         "preset": "macos-metal-debug",
         "binary": "examples/webview/glim-webview"
+      },
+      "configurations": {
+        "release": {
+          "preset": "macos-metal-release"
+        }
       }
     },
     "test": {
