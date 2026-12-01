@@ -3,7 +3,9 @@
 #include <glim/shell/Application.h>
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/Window.h>
+#include <glim/paint/Context.h>
 #include <glim/toolkit/host/Chrome.h>
+#include <glim/toolkit/host/Seats.h>
 
 #include <cstdlib>
 #include <iostream>
@@ -45,6 +47,23 @@ int main() {
     expect(shown() == 0, "hidden, all three");
     chrome.buttonsVisible(true);
     expect(shown() == 3, "shown again");
+
+    // A Seat with no view factory stays a hole: tracked, no native view.
+    {
+      NSView* content = (__bridge NSView*)window.nativeView();
+      const NSUInteger before = content.subviews.count;
+      glim::paint::Context ctx;
+      ctx.setSize({320, 200});
+      ctx.beginFrame();
+      ctx.slot(glim::Rect{{10, 20}, {100, 40}}, 7);
+      ctx.finish();
+      glim::toolkit::host::EmbedFrames attached;
+      glim::toolkit::host::syncSeats(window, ctx.scene(), attached);
+      expect(attached.count(7) == 1, "the seat is tracked");
+      expect(content.subviews.count == before, "no view is made for it");
+      glim::toolkit::host::syncSeats(window, glim::paint::Scene{}, attached);
+      expect(attached.empty(), "and untracked when it goes");
+    }
 
     int closed = 0;
     __block bool timedOut = false;

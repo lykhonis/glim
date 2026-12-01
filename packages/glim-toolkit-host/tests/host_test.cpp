@@ -667,22 +667,6 @@ int main() {
     assert(got.status == PresentStatus::Unsupported);
   }
 
-  // Seat factory: id 0 never creates a view.
-  using glim::toolkit::host::makeDefaultSeatView;
-  using glim::toolkit::host::SeatRequest;
-  assert(makeDefaultSeatView(SeatRequest{}) == nullptr);
-  SeatRequest named{7, glim::Rect{{10, 20}, {100, 40}}};
-  assert(named.id == 7 && named.bounds.size.x == 100);
-  // Factory ownership: same id returns the same live view (Glim never
-  // retains; the factory does).
-  void* first = makeDefaultSeatView(named);
-  void* second = makeDefaultSeatView(named);
-#if defined(__APPLE__)
-  assert(first != nullptr && first == second);
-#else
-  assert(first == nullptr && second == nullptr);
-#endif
-
   // Paint counters land on the trace timeline.
   {
     const std::string path = "glim-host-trace.json";

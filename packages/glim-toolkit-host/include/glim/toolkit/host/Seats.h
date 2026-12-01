@@ -43,7 +43,7 @@ inline void syncSeats(
   glim::shell::Window& window,
   const glim::paint::Scene& scene,
   EmbedFrames& attached,
-  SeatViewFactory makeView = &makeDefaultSeatView
+  SeatViewFactory makeView = nullptr
 ) {
   std::vector<glim::paint::SlotPlacement> placed;
   glim::paint::collectSlots(scene, &placed);

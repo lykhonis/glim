@@ -16,7 +16,6 @@ platform-macro examples/video/src/main.cpp
 platform-macro examples/webview/src/main.cpp
 platform-macro packages/glim-toolkit-host/src/Crash.cpp
 platform-macro packages/glim-toolkit-host/src/Probe.cpp
-platform-macro packages/glim-toolkit-host/src/SeatViewApple.mm
 platform-macro packages/glim-toolkit-host/src/Startup.cpp
 platform-macro packages/glim-toolkit-host/tests/host_test.cpp
 sink-push examples/infotainment/src/widgets/Pinned.h

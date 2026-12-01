@@ -14,11 +14,11 @@ struct SeatRequest {
   Rect bounds{};
 };
 
+// The app's native view for a Seat. Ownership: Glim never retains the
+// pointer; it must stay valid from attach until the Seat disappears.
+// A null factory, or a null view, leaves the Seat a hole in paint with no
+// native view: the host tracks and places it, and nothing shows there.
 using SeatViewFactory = void* (*)(SeatRequest);
-
-// Per-platform default. Ownership: Glim never retains the pointer — it must
-// stay valid from attach until the Seat disappears (default retains process-wide).
-void* makeDefaultSeatView(SeatRequest request);
 
 }  // namespace host
 }  // namespace toolkit

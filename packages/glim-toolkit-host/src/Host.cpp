@@ -100,7 +100,6 @@ int run(
       std::cerr << "startup reached " << phase << std::endl;
     }
   };
-  SeatViewFactory effective = makeSeatView != nullptr ? makeSeatView : &makeDefaultSeatView;
   LayerFeed feed;
   if (!record) {
     record = [&](Frame& frame, const Block& tree, const Box& box) {
@@ -298,7 +297,7 @@ int run(
     // Zero-cost when no native seats: sawSlots bit avoids collectSlots walk.
     if (!attached.empty() || context.sawSlots()) {
       const trace::Span span("embeds");
-      syncSeats(window, context.scene(), attached, effective);
+      syncSeats(window, context.scene(), attached, makeSeatView);
     }
     bool shown = true;
 #if GLIM_SOFTWARE
