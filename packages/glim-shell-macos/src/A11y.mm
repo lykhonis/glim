@@ -210,4 +210,13 @@ void Window::setA11yPerform(A11yPerform perform) {
 
 bool Window::a11yActive() const { return ((__bridge GlimA11yBridge*)a11y_).active; }
 
+A11yPrefs Window::a11yPrefs() const {
+  NSWorkspace* ws = NSWorkspace.sharedWorkspace;
+  return {
+    .reduceMotion = static_cast<bool>(ws.accessibilityDisplayShouldReduceMotion),
+    .highContrast = static_cast<bool>(ws.accessibilityDisplayShouldIncreaseContrast),
+    .reduceTransparency = static_cast<bool>(ws.accessibilityDisplayShouldReduceTransparency),
+  };
+}
+
 }  // namespace glim::shell

@@ -5,6 +5,7 @@
 #include <glim/shell/Window.h>
 #include <glim/paint/Context.h>
 #include <glim/toolkit/host/Chrome.h>
+#include <glim/toolkit/host/A11y.h>
 #include <glim/toolkit/host/Seats.h>
 
 #include <cstdlib>
@@ -47,6 +48,41 @@ int main() {
     expect(shown() == 0, "hidden, all three");
     chrome.buttonsVisible(true);
     expect(shown() == 3, "shown again");
+
+    // The OS's display settings reach the Store: the notification AppKit
+    // posts when they change re-reads them. The Store starts on their
+    // opposite, so only a re-read can make it match.
+    {
+      using glim::toolkit::A11yPref;
+      const glim::shell::A11yPrefs os = window.a11yPrefs();
+      NSWorkspace* ws = NSWorkspace.sharedWorkspace;
+      expect(
+        os.reduceMotion == ws.accessibilityDisplayShouldReduceMotion &&
+          os.highContrast == ws.accessibilityDisplayShouldIncreaseContrast &&
+          os.reduceTransparency == ws.accessibilityDisplayShouldReduceTransparency,
+        "a11yPrefs reads NSWorkspace"
+      );
+      glim::toolkit::Store store;
+      store.setPrefs(glim::toolkit::host::a11yPrefs({
+        .reduceMotion = !os.reduceMotion,
+        .highContrast = !os.highContrast,
+        .reduceTransparency = !os.reduceTransparency,
+      }));
+      int changes = 0;
+      window.setEventCallback([&](const glim::shell::Event& e) {
+        if (e.type() != glim::shell::EventType::A11yPrefsChanged) return;
+        ++changes;
+        store.setPrefs(glim::toolkit::host::a11yPrefs(window.a11yPrefs()));
+      });
+      [ws.notificationCenter
+        postNotificationName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+                      object:ws];
+      expect(changes == 1, "one change event per notification");
+      expect(
+        store.prefs() == glim::toolkit::host::a11yPrefs(os), "the Store holds the OS's settings"
+      );
+      window.setEventCallback({});
+    }
 
     // A Seat with no view factory stays a hole: tracked, no native view.
     {

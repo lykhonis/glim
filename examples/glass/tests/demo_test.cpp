@@ -8,7 +8,8 @@
 #include "glim/toolkit/host/Host.h"
 
 // Escape reaches the demo's root as Cancel and flips the flat look;
-// other keys leave it.
+// other keys leave it. The OS's reduce-transparency setting flattens it
+// too.
 int main() {
   using namespace glim::toolkit;
   Store store;
@@ -29,6 +30,11 @@ int main() {
   assert(*flat);
   press(*escape);
   assert(!*flat);
+  // The OS's reduce-transparency setting flattens it with the toggle
+  // off.
+  assert(!glassFlat(e, flat));
+  store.setPrefs({A11yPref::ReduceTransparency});
+  assert(glassFlat(e, flat));
   std::cout << "glass demo ok\n";
   return EXIT_SUCCESS;
 }

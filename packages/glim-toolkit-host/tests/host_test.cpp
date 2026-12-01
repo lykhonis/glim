@@ -1041,6 +1041,25 @@ int main() {
     assert(lit(true) != lit(false));
   }
 
+  // The OS's display settings become the Store's prefs, one for one.
+  {
+    using glim::toolkit::A11yPref;
+    using glim::toolkit::host::a11yPrefs;
+    assert(a11yPrefs({}).empty());
+    assert((a11yPrefs({.reduceMotion = true}) == glim::toolkit::A11yPrefs{A11yPref::ReduceMotion}));
+    assert((a11yPrefs({.highContrast = true}) == glim::toolkit::A11yPrefs{A11yPref::HighContrast}));
+    assert(
+      (a11yPrefs({.reduceTransparency = true}) ==
+       glim::toolkit::A11yPrefs{A11yPref::ReduceTransparency})
+    );
+    assert(
+      (a11yPrefs({.reduceMotion = true, .highContrast = true, .reduceTransparency = true}) ==
+       glim::toolkit::A11yPrefs{
+         A11yPref::ReduceMotion, A11yPref::HighContrast, A11yPref::ReduceTransparency
+       })
+    );
+  }
+
   // The layer feed uploads once per image store, and again for a new one:
   // its id never names another context's image.
   {

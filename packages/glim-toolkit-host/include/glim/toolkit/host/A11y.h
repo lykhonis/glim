@@ -17,6 +17,10 @@ namespace host {
 // is Screen::focus.
 std::vector<shell::A11yElement> shellA11y(const std::vector<A11yNode>& nodes, int focus = -1);
 
+// The OS's accessibility display settings as the Store's prefs. host::run
+// writes them at start and on every A11yPrefsChanged, so the OS owns them.
+A11yPrefs a11yPrefs(const shell::A11yPrefs& os);
+
 // Fresh tree and its box; activation rebuilds between down and up.
 using A11yBuild = std::function<std::pair<Block, Box>()>;
 

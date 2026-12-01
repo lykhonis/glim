@@ -147,6 +147,7 @@ int run(
     window.setWindowButtonsVisible(false);
   }
   window.center();
+  store.setPrefs(a11yPrefs(window.a11yPrefs()));
   startupMark("window");
 
 #if !GLIM_SOFTWARE
@@ -406,6 +407,10 @@ int run(
     if (e.type() == T::WindowClosed) {
       reportDrive();
       shell::RunLoop().stop();
+      return;
+    }
+    if (e.type() == T::A11yPrefsChanged) {
+      store.setPrefs(a11yPrefs(window.a11yPrefs()));
       return;
     }
     if (e.type() == T::PointerDown && e.button() == shell::PointerButton::Right) {

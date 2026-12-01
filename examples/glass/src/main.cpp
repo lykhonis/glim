@@ -35,6 +35,7 @@ GLIM_APP_MAIN(argc, argv) {
   // settles.
   static glim::toolkit::Store::Watch watch;
   static std::optional<glim::toolkit::State<bool>> flat;
+  static bool flatNow = false;
   return host::run(
     {
       .title = "Glim Glass",
@@ -52,12 +53,11 @@ GLIM_APP_MAIN(argc, argv) {
         });
       }
       flat.emplace(glim::toolkit::rootScope(e).state("flat", false));
+      flatNow = glassFlat(e, *flat);
       return glassRoot(*flat);
     },
     [](host::Frame& f, const glim::toolkit::Block&, const glim::toolkit::Box&) {
-      recordGlass(
-        f.context, f.size, f.time, f.safeArea, flat && **flat
-      );
+      recordGlass(f.context, f.size, f.time, f.safeArea, flatNow);
     }
   );
 }

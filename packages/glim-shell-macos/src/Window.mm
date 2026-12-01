@@ -290,6 +290,14 @@ Window::Window() {
   view.textInput = [GlimTextInput new];
   view.slotLayers = [[GlimSlotLayers alloc] initWithRoot:view];
   a11y_ = (__bridge void*)view.a11yBridge;
+  __weak GlimView* weakView = view;
+  view.a11yPrefsObserver = [NSWorkspace.sharedWorkspace.notificationCenter
+    addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+                object:nil
+                 queue:nil
+            usingBlock:^(NSNotification*) {
+              [weakView dispatchEvent:Event(EventType::A11yPrefsChanged)];
+            }];
   view_ = (__bridge_retained void*)view;
 }
 
@@ -314,7 +322,10 @@ Window::~Window() {
   }
 #endif
   if (view_) {
-    detail::syncSecureInput((__bridge GlimView*)view_, false);
+    GlimView* view = (__bridge GlimView*)view_;
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:view.a11yPrefsObserver];
+    view.a11yPrefsObserver = nil;
+    detail::syncSecureInput(view, false);
     CFRelease(view_);
     view_ = nullptr;
   }

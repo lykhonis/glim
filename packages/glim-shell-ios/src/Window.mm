@@ -172,6 +172,17 @@ void glimRequestSceneGeometry(UIWindowScene* scene) {
         lastBackingSize_ = CGSizeMake(-1, -1);
         _text = [[GlimTextView alloc] initWithFrame:CGRectZero];
         [self addSubview:_text];
+        // Selector observers unregister themselves when the view goes.
+        for (NSNotificationName name : {
+                 UIAccessibilityReduceMotionStatusDidChangeNotification,
+                 UIAccessibilityDarkerSystemColorsStatusDidChangeNotification,
+                 UIAccessibilityReduceTransparencyStatusDidChangeNotification,
+             }) {
+            [NSNotificationCenter.defaultCenter addObserver:self
+                                                   selector:@selector(a11yPrefsChanged:)
+                                                       name:name
+                                                     object:nil];
+        }
         const CGFloat scale = self.traitCollection.displayScale > 0 ? self.traitCollection.displayScale : 1.0;
         self.contentScaleFactor = scale;
     }
@@ -180,6 +191,11 @@ void glimRequestSceneGeometry(UIWindowScene* scene) {
 
 - (void)setEventCallback:(Window::EventCallback)callback {
     eventCallback_ = std::move(callback);
+}
+
+- (void)a11yPrefsChanged:(NSNotification*)note {
+    (void)note;
+    [self dispatchEvent:Event(EventType::A11yPrefsChanged)];
 }
 
 - (void)dispatchEvent:(const Event&)event {

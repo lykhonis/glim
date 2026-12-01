@@ -18,6 +18,8 @@ enum class EventType {
   // The pointer left the window.
   PointerLeave,
   Wheel,
+  // The OS's accessibility display settings changed; read Window::a11yPrefs.
+  A11yPrefsChanged,
 };
 
 enum class Key {

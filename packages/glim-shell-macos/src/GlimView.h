@@ -13,6 +13,8 @@
 @property(nonatomic, strong) GlimTextInput* textInput;
 @property(nonatomic, strong) GlimSlotLayers* slotLayers;
 @property(nonatomic) BOOL holdsSecureInput;
+// Observes NSWorkspace's accessibility display options for A11yPrefsChanged.
+@property(nonatomic, strong) id a11yPrefsObserver;
 - (void)setEventCallback:(glim::shell::Window::EventCallback)callback;
 - (void)dispatchEvent:(const glim::shell::Event&)event;
 @end

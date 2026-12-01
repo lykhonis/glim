@@ -158,4 +158,12 @@ void Window::setA11yPerform(A11yPerform perform) {
 
 bool Window::a11yActive() const { return ((__bridge GlimA11yBridge*)a11y_).active; }
 
+A11yPrefs Window::a11yPrefs() const {
+    return {
+        .reduceMotion = static_cast<bool>(UIAccessibilityIsReduceMotionEnabled()),
+        .highContrast = static_cast<bool>(UIAccessibilityDarkerSystemColorsEnabled()),
+        .reduceTransparency = static_cast<bool>(UIAccessibilityIsReduceTransparencyEnabled()),
+    };
+}
+
 }  // namespace glim::shell

@@ -30,7 +30,7 @@ struct A11ySet {
 };
 
 // OS accessibility preferences; the host keeps them on the Store.
-enum class A11yPref : std::uint8_t { ReduceMotion, HighContrast };
+enum class A11yPref : std::uint8_t { ReduceMotion, HighContrast, ReduceTransparency };
 using A11yPrefs = A11ySet<A11yPref>;
 
 }  // namespace toolkit

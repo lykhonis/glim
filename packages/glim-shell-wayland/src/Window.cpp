@@ -472,4 +472,7 @@ void Window::setA11yPerform(A11yPerform) {}
 
 bool Window::a11yActive() const { return false; }
 
+// No OS setting to read: the defaults.
+A11yPrefs Window::a11yPrefs() const { return {}; }
+
 }  // namespace glim::shell

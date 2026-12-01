@@ -42,6 +42,13 @@ std::string valueOf(const A11yTraits& t) {
 
 }  // namespace
 
+A11yPrefs a11yPrefs(const shell::A11yPrefs& os) {
+  return A11yPrefs{}
+    .with(A11yPref::ReduceMotion, os.reduceMotion)
+    .with(A11yPref::HighContrast, os.highContrast)
+    .with(A11yPref::ReduceTransparency, os.reduceTransparency);
+}
+
 std::vector<shell::A11yElement> shellA11y(const std::vector<A11yNode>& nodes, int focus) {
   std::vector<shell::A11yElement> out;
   out.reserve(nodes.size());

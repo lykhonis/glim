@@ -10,6 +10,14 @@
 
 namespace glim::shell {
 
+// The OS's accessibility display settings. A shell with none reports
+// these defaults and never sends A11yPrefsChanged.
+struct A11yPrefs {
+  bool reduceMotion = false;
+  bool highContrast = false;
+  bool reduceTransparency = false;
+};
+
 enum class A11yRole { Group, Text, Heading, Button, Switch, Slider, TextField, Image };
 
 // One element of the OS accessibility tree; frames are window-logical.

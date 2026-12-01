@@ -67,6 +67,8 @@ class Window final {
   void setTextInputCallback(TextInputCallback callback);
   void setA11yPerform(A11yPerform);
   bool a11yActive() const;
+  // The OS's accessibility display settings, now (A11yPrefsChanged follows a change).
+  A11yPrefs a11yPrefs() const;
   std::size_t slotCount() const { return slotRects_.size(); }
   template <typename Fn>
   void forEachSlot(Fn&& fn) const {

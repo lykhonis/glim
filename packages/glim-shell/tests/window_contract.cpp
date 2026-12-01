@@ -48,6 +48,7 @@ static_assert(Has<void (W::*)(TextInputState), &W::setTextInput>{});
 static_assert(Has<void (W::*)(TextInputCallback), &W::setTextInputCallback>{});
 static_assert(Has<void (W::*)(A11yPerform), &W::setA11yPerform>{});
 static_assert(Has<bool (W::*)() const, &W::a11yActive>{});
+static_assert(Has<A11yPrefs (W::*)() const, &W::a11yPrefs>{});
 static_assert(Has<std::uint8_t* (W::*)(int, int), &W::mapSoftware>{});
 static_assert(Has<void (W::*)(), &W::presentSoftware>{});
 static_assert(Has<void (W::*)(const Event&), &W::dispatch>{});

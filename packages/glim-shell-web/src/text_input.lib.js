@@ -108,6 +108,23 @@ addToLibrary({
   glim_web_clipboard_read__deps: ['$stringToNewUTF8', '$glimClipboard'],
   glim_web_clipboard_read: () => (glimClipboard.text === null ? 0 : stringToNewUTF8(glimClipboard.text)),
 
+  // The OS's accessibility display settings as bits: 1 reduce motion,
+  // 2 more contrast, 4 reduce transparency. A query the browser does not
+  // know never matches. The first call listens; each change calls
+  // glim_web_a11y_changed.
+  glim_web_a11y_prefs__deps: ['glim_web_a11y_changed'],
+  glim_web_a11y_prefs: () => {
+    if (!Module.glimA11yMedia) {
+      Module.glimA11yMedia = [
+        '(prefers-reduced-motion: reduce)',
+        '(prefers-contrast: more)',
+        '(prefers-reduced-transparency: reduce)',
+      ].map((q) => window.matchMedia(q));
+      for (const m of Module.glimA11yMedia) m.addEventListener('change', () => _glim_web_a11y_changed());
+    }
+    return Module.glimA11yMedia.reduce((bits, m, i) => bits | (m.matches ? 1 << i : 0), 0);
+  },
+
   // The canvas's right-click is Glim's: no browser context menu over it.
   glim_web_canvas_init__deps: ['$UTF8ToString'],
   glim_web_canvas_init: (selector) => {

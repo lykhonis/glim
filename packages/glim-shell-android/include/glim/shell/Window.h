@@ -63,6 +63,8 @@ class Window final {
   void setTextInputCallback(TextInputCallback callback);
   void setA11yPerform(A11yPerform);
   bool a11yActive() const;
+  // The OS's accessibility display settings, now (A11yPrefsChanged follows a change).
+  A11yPrefs a11yPrefs() const;
 #if GLIM_SOFTWARE
   std::uint8_t* mapSoftware(int width, int height);
   void presentSoftware();

@@ -7,6 +7,20 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
+
+extern "C" {
+
+// Defined in text_input.lib.js.
+int glim_web_a11y_prefs();
+
+EMSCRIPTEN_KEEPALIVE void glim_web_a11y_changed() {
+  // A copy: a handler may close its window.
+  const std::vector<glim::shell::Window*> shown = glim::shell::detail::shownWindows();
+  for (glim::shell::Window* w : shown)
+    w->dispatch(glim::shell::Event(glim::shell::EventType::A11yPrefsChanged));
+}
+
+}  // extern "C"
 #endif
 
 namespace glim::shell {
@@ -133,5 +147,18 @@ void Window::setA11y(std::vector<A11yElement>) {}
 void Window::setA11yPerform(A11yPerform) {}
 
 bool Window::a11yActive() const { return false; }
+
+A11yPrefs Window::a11yPrefs() const {
+#if defined(__EMSCRIPTEN__)
+  const int bits = glim_web_a11y_prefs();
+  return {
+    .reduceMotion = (bits & 1) != 0,
+    .highContrast = (bits & 2) != 0,
+    .reduceTransparency = (bits & 4) != 0,
+  };
+#else
+  return {};
+#endif
+}
 
 }  // namespace glim::shell
