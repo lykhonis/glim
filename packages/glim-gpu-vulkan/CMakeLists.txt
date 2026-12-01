@@ -33,7 +33,7 @@ foreach(_name ${GLIM_SHADERS})
         OUTPUT "${_spv}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${_glim_spv_dir}"
         COMMAND "${GLSLANG_VALIDATOR}" -V --target-env vulkan1.1 "${_glim_glsl_dir}/${_shader}" -o "${_spv}"
-        DEPENDS "${_glim_glsl_dir}/${_shader}"
+        DEPENDS "${_glim_glsl_dir}/${_shader}" ${GLIM_SHADER_INCLUDES}
         COMMENT "SPIR-V ${_shader}"
         VERBATIM)
     list(APPEND _glim_spv_outputs "${_spv}")

@@ -40,6 +40,9 @@ void flattenSolidPolyline(const Vec2*, std::size_t n, float width, std::vector<S
 void clipStrips(std::vector<Strip>&, const ClipState&);
 void stripsToQuads(const std::vector<Strip>&, const Vec4& premul, std::vector<Quad>&);
 void stripsToGradientQuads(const std::vector<Strip>&, const Matter&, std::vector<GradientQuad>&);
+// A gradient span; nullopt when it paints nothing.
+std::optional<GradientQuad>
+gradientQuad(float x, float y, float w, float h, float coverage, const Matter&);
 void appendGradientQuad(
   std::vector<GradientQuad>& out,
   float x,

@@ -14,6 +14,10 @@ foreach(_vert ${_glim_vert_sources})
 endforeach()
 list(SORT GLIM_SHADERS)
 set(GLIM_SHADER_STAGES vert frag)
+# Shared GLSL pulled in with #include; every stage that compiles GLSL depends on them.
+if(NOT CMAKE_SCRIPT_MODE_FILE)
+    file(GLOB GLIM_SHADER_INCLUDES CONFIGURE_DEPENDS "${GLIM_SHADER_SOURCE_DIR}/*.glsl")
+endif()
 
 # Header body shared by every backend: per-stage arrays plus
 #   glim::<ns>::kSources[] = {{name, {vert, size}, {frag, size}}, ...}

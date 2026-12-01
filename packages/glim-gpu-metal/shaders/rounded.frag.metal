@@ -21,55 +21,55 @@ struct fs_main_in
 };
 
 static inline __attribute__((always_inline))
-float coverageAt(thread const float2& p, thread const float4& rect, thread const float4& radii)
+float roundedRectCoverage(thread const float2& p, thread const float4& rect, thread const float4& radii)
 {
     float2 center = rect.xy + (rect.zw * 0.5);
     float2 b = rect.zw * 0.5;
     float2 q = p - center;
     float r = 0.0;
-    bool _41 = q.x < 0.0;
-    bool _48;
-    if (_41)
+    bool _48 = q.x < 0.0;
+    bool _55;
+    if (_48)
     {
-        _48 = q.y < 0.0;
+        _55 = q.y < 0.0;
     }
     else
     {
-        _48 = _41;
+        _55 = _48;
     }
-    if (_48)
+    if (_55)
     {
         r = radii.x;
     }
     else
     {
-        bool _56 = q.x >= 0.0;
-        bool _62;
-        if (_56)
+        bool _63 = q.x >= 0.0;
+        bool _69;
+        if (_63)
         {
-            _62 = q.y < 0.0;
+            _69 = q.y < 0.0;
         }
         else
         {
-            _62 = _56;
+            _69 = _63;
         }
-        if (_62)
+        if (_69)
         {
             r = radii.y;
         }
         else
         {
-            bool _70 = q.x < 0.0;
-            bool _76;
-            if (_70)
+            bool _77 = q.x < 0.0;
+            bool _83;
+            if (_77)
             {
-                _76 = q.y >= 0.0;
+                _83 = q.y >= 0.0;
             }
             else
             {
-                _76 = _70;
+                _83 = _77;
             }
-            if (_76)
+            if (_83)
             {
                 r = radii.z;
             }
@@ -84,52 +84,53 @@ float coverageAt(thread const float2& p, thread const float4& rect, thread const
     return fast::clamp(0.5 - outside, 0.0, 1.0);
 }
 
-fragment fs_main_out fs_main(fs_main_in in [[stage_in]])
+static inline __attribute__((always_inline))
+float roundedShapeCoverage(thread const float2& p, thread const float4& rect, thread const float4& radii, thread const float& strokeWidth)
 {
-    fs_main_out out = {};
-    float cov = 0.0;
-    if (in.v_strokeWidth > 0.0)
+    if (strokeWidth <= 0.0)
     {
-        float halfw = in.v_strokeWidth * 0.5;
-        float4 outer = float4(in.v_rect.xy - float2(halfw), in.v_rect.zw + float2(in.v_strokeWidth));
-        float4 orad = in.v_radii + float4(halfw);
-        float2 param = in.v_logical;
-        float4 param_1 = outer;
-        float4 param_2 = orad;
-        float outerCov = coverageAt(param, param_1, param_2);
-        float2 innerSize = in.v_rect.zw - float2(in.v_strokeWidth);
-        bool _166 = innerSize.x > 0.0;
-        bool _172;
-        if (_166)
-        {
-            _172 = innerSize.y > 0.0;
-        }
-        else
-        {
-            _172 = _166;
-        }
-        if (_172)
-        {
-            float4 inner = float4(in.v_rect.xy + float2(halfw), innerSize);
-            float4 irad = fast::max(in.v_radii - float4(halfw), float4(0.0));
-            float2 param_3 = in.v_logical;
-            float4 param_4 = inner;
-            float4 param_5 = irad;
-            cov = fast::max(0.0, outerCov - coverageAt(param_3, param_4, param_5));
-        }
-        else
-        {
-            cov = outerCov;
-        }
+        float2 param = p;
+        float4 param_1 = rect;
+        float4 param_2 = radii;
+        return roundedRectCoverage(param, param_1, param_2);
+    }
+    float halfw = strokeWidth * 0.5;
+    float4 outer = float4(rect.xy - float2(halfw), rect.zw + float2(strokeWidth));
+    float2 param_3 = p;
+    float4 param_4 = outer;
+    float4 param_5 = radii + float4(halfw);
+    float outerCov = roundedRectCoverage(param_3, param_4, param_5);
+    float2 innerSize = rect.zw - float2(strokeWidth);
+    bool _171 = innerSize.x <= 0.0;
+    bool _178;
+    if (!_171)
+    {
+        _178 = innerSize.y <= 0.0;
     }
     else
     {
-        float2 param_6 = in.v_logical;
-        float4 param_7 = in.v_rect;
-        float4 param_8 = in.v_radii;
-        cov = coverageAt(param_6, param_7, param_8);
+        _178 = _171;
     }
-    out.out_color = in.v_color * cov;
+    if (_178)
+    {
+        return outerCov;
+    }
+    float4 inner = float4(rect.xy + float2(halfw), innerSize);
+    float4 irad = fast::max(radii - float4(halfw), float4(0.0));
+    float2 param_6 = p;
+    float4 param_7 = inner;
+    float4 param_8 = irad;
+    return fast::max(0.0, outerCov - roundedRectCoverage(param_6, param_7, param_8));
+}
+
+fragment fs_main_out fs_main(fs_main_in in [[stage_in]])
+{
+    fs_main_out out = {};
+    float2 param = in.v_logical;
+    float4 param_1 = in.v_rect;
+    float4 param_2 = in.v_radii;
+    float param_3 = in.v_strokeWidth;
+    out.out_color = in.v_color * roundedShapeCoverage(param, param_1, param_2, param_3);
     return out;
 }
 

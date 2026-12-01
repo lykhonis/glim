@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glim/paint/FramePacket.h>
 #include <glim/paint/Renderer.h>
 
 namespace glim::paint {
@@ -102,6 +103,7 @@ PlateInstance makePlate(
   const BackdropPill* pills,
   int n
 );
+Renderer::GradientInstance gradientInstance(const GradientQuad& q);
 // Composites an isolate's frame target in an open pass: through warp when
 // the group is perspective-transformed or faded (and the backend has the
 // pipeline), else as the rect blit.

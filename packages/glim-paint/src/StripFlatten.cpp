@@ -356,17 +356,11 @@ void stripsToQuads(const std::vector<Strip>& strips, const Vec4& premul, std::ve
   }
 }
 
-void appendGradientQuad(
-  std::vector<GradientQuad>& out,
-  float x,
-  float y,
-  float w,
-  float h,
-  float coverage,
-  const Matter& m
+std::optional<GradientQuad> gradientQuad(
+  float x, float y, float w, float h, float coverage, const Matter& m
 ) {
   if (w <= 0.f || h <= 0.f || coverage <= 1e-4f || !m.isGradient() || m.gradientStopCount <= 0) {
-    return;
+    return std::nullopt;
   }
   GradientQuad q{};
   q.x = x;
@@ -390,7 +384,21 @@ void appendGradientQuad(
     q.b[i] = p.z;
     q.a[i] = p.w;
   }
-  out.push_back(q);
+  return q;
+}
+
+void appendGradientQuad(
+  std::vector<GradientQuad>& out,
+  float x,
+  float y,
+  float w,
+  float h,
+  float coverage,
+  const Matter& m
+) {
+  if (const std::optional<GradientQuad> q = gradientQuad(x, y, w, h, coverage, m)) {
+    out.push_back(*q);
+  }
 }
 
 void stripsToGradientQuads(

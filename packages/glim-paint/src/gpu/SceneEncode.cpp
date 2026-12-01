@@ -123,27 +123,7 @@ void Renderer::encodeGroup(
     batch_.flushRounded(pass, pipes_, stats_, activeBlend);
     batch_.flushBlit(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
     batch_.flushGlyph(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
-    GradientInstance inst{};
-    inst.rect[0] = q.x;
-    inst.rect[1] = q.y;
-    inst.rect[2] = q.w;
-    inst.rect[3] = q.h;
-    inst.grad[0] = q.p0x;
-    inst.grad[1] = q.p0y;
-    inst.grad[2] = q.p1x;
-    inst.grad[3] = q.p1y;
-    inst.misc[0] = static_cast<float>(q.kind);
-    inst.misc[1] = q.radius;
-    inst.misc[2] = q.coverage;
-    inst.misc[3] = static_cast<float>(q.stopCount);
-    for (int i = 0; i < q.stopCount && i < kMaxGradientStops; ++i) {
-      inst.colors[i * 4 + 0] = q.r[i];
-      inst.colors[i * 4 + 1] = q.g[i];
-      inst.colors[i * 4 + 2] = q.b[i];
-      inst.colors[i * 4 + 3] = q.a[i];
-      inst.offsets[i] = q.offsets[i];
-    }
-    batch_.gradient.push_back(inst);
+    batch_.gradient.push_back(gradientInstance(q));
   };
   auto addBlit = [this, &pass, &activeBlend](const BlitQuad& q) {
     void* tex = textures_.get(q.imageId);
