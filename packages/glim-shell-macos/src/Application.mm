@@ -50,7 +50,9 @@ CVReturn GlimCVLinkCallback(
   const double due = static_cast<double>(output->hostTime) / CVGetHostClockFrequency();
   dispatch_async(dispatch_get_main_queue(), ^{
     gCVFramePosted.store(false);
-    GlimDispatchFrame(due);
+    @autoreleasepool {
+      GlimDispatchFrame(due);
+    }
   });
   return kCVReturnSuccess;
 }
@@ -64,8 +66,11 @@ CVReturn GlimCVLinkCallback(
 
 @implementation GlimDisplayLinkTarget
 - (void)tick:(id)link {
-  if (@available(macOS 14.0, *)) {
-    GlimDispatchFrame(((CADisplayLink*)link).targetTimestamp);
+  // Ticks come between the run loop iteration's pools.
+  @autoreleasepool {
+    if (@available(macOS 14.0, *)) {
+      GlimDispatchFrame(((CADisplayLink*)link).targetTimestamp);
+    }
   }
 }
 @end

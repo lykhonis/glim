@@ -84,6 +84,12 @@ if(GLIM_HOST_TESTS)
         # Quit must not exit() under the test: only a finished run passes.
         set_tests_properties(glim-text-input-macos-test PROPERTIES PASS_REGULAR_EXPRESSION "edited by shortcut, quit")
 
+        # Each run loop iteration drains its own autorelease pool.
+        add_executable(glim-run-loop-macos-test tests/run_loop_macos_test.mm)
+        target_link_libraries(glim-run-loop-macos-test PRIVATE glim::toolkit-host "-framework Foundation")
+        glim_test_defaults(glim-run-loop-macos-test)
+        add_test(NAME glim-run-loop-macos-test COMMAND glim-run-loop-macos-test)
+
         add_executable(glim-window-macos-test tests/window_macos_test.mm)
         set_source_files_properties(tests/window_macos_test.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         target_link_libraries(glim-window-macos-test PRIVATE glim::toolkit-host "-framework AppKit")

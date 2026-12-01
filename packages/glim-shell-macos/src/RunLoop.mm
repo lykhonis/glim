@@ -38,38 +38,42 @@ RunLoop::RunLoop() : local_(LocalRunLoop::get()) {}
 void RunLoop::run() {
   local_.running = true;
   while (local_.running.load(std::memory_order_relaxed)) {
-    const auto result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, kDistantFuture, true);
-    if (result == kCFRunLoopRunFinished) {
-      break;
-    }
-    FrameCallback frame;
-    {
-      std::scoped_lock lock(local_.mutex);
-      frame = local_.frameCallback;
-    }
-    if (frame) {
-      frame();
-    }
-    std::vector<ScheduledTask> tasks;
-    std::vector<ScheduledTask> repeated;
-    {
-      std::scoped_lock lock(local_.mutex);
-      std::move(local_.tasks.begin(), local_.tasks.end(), std::back_inserter(tasks));
-      local_.tasks.clear();
-    }
-    for (auto& task : tasks) {
-      TaskContext context;
-      task(context);
-      if (context.stopped_) {
-        local_.running = false;
+    // Glim runs the loop itself, so nothing else drains what the sources,
+    // tasks and AppKit calls of an iteration autorelease.
+    @autoreleasepool {
+      const auto result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, kDistantFuture, true);
+      if (result == kCFRunLoopRunFinished) {
+        return;
       }
-      if (task.repeated && !context.cancelled_) {
-        repeated.push_back(std::move(task));
+      FrameCallback frame;
+      {
+        std::scoped_lock lock(local_.mutex);
+        frame = local_.frameCallback;
       }
-    }
-    {
-      std::scoped_lock lock(local_.mutex);
-      std::move(repeated.begin(), repeated.end(), std::back_inserter(local_.tasks));
+      if (frame) {
+        frame();
+      }
+      std::vector<ScheduledTask> tasks;
+      std::vector<ScheduledTask> repeated;
+      {
+        std::scoped_lock lock(local_.mutex);
+        std::move(local_.tasks.begin(), local_.tasks.end(), std::back_inserter(tasks));
+        local_.tasks.clear();
+      }
+      for (auto& task : tasks) {
+        TaskContext context;
+        task(context);
+        if (context.stopped_) {
+          local_.running = false;
+        }
+        if (task.repeated && !context.cancelled_) {
+          repeated.push_back(std::move(task));
+        }
+      }
+      {
+        std::scoped_lock lock(local_.mutex);
+        std::move(repeated.begin(), repeated.end(), std::back_inserter(local_.tasks));
+      }
     }
   }
 }
