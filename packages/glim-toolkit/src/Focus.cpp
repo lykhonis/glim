@@ -34,9 +34,6 @@ void collectFocus(const Block& b, const Box& box, const Engine& e, std::vector<F
   );
 }
 
-// Where the focusable paints in the window: the frame a11y reports.
-Box windowBox(const FocusedBox& f) { return detail::mapBox(f.toNode.inverse(), f.box); }
-
 }  // namespace
 
 std::vector<const Block*> focusables(const Block& root, const Box& box, const Engine& e) {
@@ -130,13 +127,13 @@ std::optional<TextFocus> probeText(const FocusedBox& f, const Engine& e) {
   detail::AutoHandle h(e.store ? &e.store->get() : nullptr, f.path);
   detail::handleIn(*f.block, f.box, f.toNode, Event::borrow(TextProbe{&found}));
   if (found.field.w <= 0) return std::nullopt;
-  const detail::PlaneMap toWindow = f.toNode.inverse();
   found.caret =
-    detail::mapBox(toWindow, FieldGeometry::caret(found.field, found.edit, found.rules, e));
+    detail::windowBox(f.toNode, FieldGeometry::caret(found.field, found.edit, found.rules, e));
   found.stops = FieldGeometry::stops(found.field, found.edit, found.rules, e);
+  const detail::PlaneMap toWindow = f.toNode.inverse();
   const float midY = found.field.y + found.field.h / 2;
   for (TextStop& stop : found.stops) stop.x = toWindow.apply(stop.x, midY).first;
-  found.field = detail::mapBox(toWindow, found.field);
+  found.field = detail::windowBox(f.toNode, found.field);
   return found;
 }
 
@@ -169,7 +166,7 @@ Box focusRingBox(const Block& root, const Box& box, int index, float pad, const 
   collectFocus(root, box, e, found);
   if (index < 0 || static_cast<std::size_t>(index) >= found.size()) return {0, 0, 0, 0};
   const FocusedBox& f = found[static_cast<std::size_t>(index)];
-  const Box b = windowBox(f);
+  const Box b = detail::windowBox(f.toNode, f.box);
   return {b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad};
 }
 
@@ -183,7 +180,7 @@ int moveFocus(const Block& root, const Box& box, int current, FocusDir dir, cons
   if (dir == FocusDir::Next) return current + 1 < n ? current + 1 : current;
   if (dir == FocusDir::Prev) return current > 0 ? current - 1 : current;
   auto center = [](const FocusedBox& f) -> std::pair<float, float> {
-    const Box b = windowBox(f);
+    const Box b = detail::windowBox(f.toNode, f.box);
     return {b.x + b.w * 0.5f, b.y + b.h * 0.5f};
   };
   auto [cx, cy] = center(found[static_cast<std::size_t>(current)]);

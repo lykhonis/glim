@@ -13,15 +13,15 @@ namespace {
 // Component space to the host's box, then to the window; exported parents
 // shift past the host.
 void graftA11y(
-  std::vector<A11yNode>& out, A11yExport graft, const Box& host, const detail::PlaneMap& toWindow
+  std::vector<A11yNode>& out, A11yExport graft, const Box& host, const detail::PlaneMap& toNode
 ) {
   if (graft.nodes.empty() || graft.width <= 0 || graft.height <= 0) return;
   const int hostIndex = static_cast<int>(out.size()) - 1;
   const float sx = host.w / graft.width;
   const float sy = host.h / graft.height;
   for (A11yNode& n : graft.nodes) {
-    n.box = detail::mapBox(
-      toWindow, {host.x + n.box.x * sx, host.y + n.box.y * sy, n.box.w * sx, n.box.h * sy}
+    n.box = detail::windowBox(
+      toNode, {host.x + n.box.x * sx, host.y + n.box.y * sy, n.box.w * sx, n.box.h * sy}
     );
     n.parent = n.parent < 0 ? hostIndex : hostIndex + 1 + n.parent;
     out.push_back(std::move(n));
@@ -41,7 +41,6 @@ std::vector<A11yNode> a11yNodes(const Block& root, const Box& box, const Engine&
     e,
     [&](const Block& n, const Box& bx, const Engine&) {
       planes.enter(n, bx);
-      const detail::PlaneMap toWindow = planes.toNode().inverse();
       if (n.has<InertTag>()) return false;
       Rec tmp;
       describeSelf(n, bx, tmp);
@@ -66,12 +65,12 @@ std::vector<A11yNode> a11yNodes(const Block& root, const Box& box, const Engine&
         {mark ? mark->get() : std::string{},
          std::move(kind),
          std::move(label),
-         detail::mapBox(toWindow, bx),
+         detail::windowBox(planes.toNode(), bx),
          focusable,
          std::move(traits)}
       );
       if (focusable) out.back().focusIndex = focusCount++;
-      graftA11y(out, std::move(graft), bx, toWindow);
+      graftA11y(out, std::move(graft), bx, planes.toNode());
       return true;
     },
     exit

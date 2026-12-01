@@ -65,8 +65,10 @@ struct PlaneMap {
   // Identity when singular (an edge-on tilt hits nothing behind it anyway).
   PlaneMap inverse() const { return {m.inverse().value_or(Mat3::identity())}; }
 };
-// Axis-aligned bounds of `b` under `m` (a rotated box's enclosing rect).
-Box mapBox(const PlaneMap& m, const Box& b);
+// Where `b`, in the paint space `toNode` maps the window into, shows in the
+// window, as axis-aligned bounds (a turned box's enclosing rect): the one
+// home for node-to-window frames (a11y, focus ring, arrow keys, caret).
+Box windowBox(const PlaneMap& toNode, const Box& b);
 
 }  // namespace detail
 

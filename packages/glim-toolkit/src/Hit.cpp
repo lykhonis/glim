@@ -29,6 +29,9 @@ std::pair<float, float> PlaneMap::apply(float x, float y) const {
   return {q.x / q.z, q.y / q.z};
 }
 
+namespace {
+
+// Axis-aligned bounds of `b` under `m`.
 Box mapBox(const PlaneMap& m, const Box& b) {
   const auto [x0, y0] = m.apply(b.x, b.y);
   float lx = x0, hx = x0, ly = y0, hy = y0;
@@ -39,6 +42,10 @@ Box mapBox(const PlaneMap& m, const Box& b) {
   }
   return {lx, ly, hx - lx, hy - ly};
 }
+
+}  // namespace
+
+Box windowBox(const PlaneMap& toNode, const Box& b) { return mapBox(toNode.inverse(), b); }
 
 PlaneMap childSpace(const Block& n, const Box& box) {
   if (auto t = n.tag<TransformTag>()) {
