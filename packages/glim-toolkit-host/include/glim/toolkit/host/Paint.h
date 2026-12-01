@@ -50,6 +50,17 @@ struct LayerFeed {
 
 inline Rect toRect(const Box& b) { return Rect{{b.x, b.y}, {b.w, b.h}}; }
 
+// After a frame: the screen shows the store as of `built`, unless the
+// frame never reached it (no drawable came); then it stays dirty
+// and the next frame paints again.
+inline void settlePaint(Screen& screen, std::uint64_t built, bool shown) {
+  if (shown) {
+    screen.painted(built);
+  } else {
+    screen.dirty.invalidate();
+  }
+}
+
 struct ContextSink {
   ::glim::paint::Context& ctx;
   explicit ContextSink(::glim::paint::Context& c) : ctx(c) {}

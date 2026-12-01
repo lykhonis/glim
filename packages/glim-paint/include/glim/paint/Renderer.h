@@ -46,7 +46,9 @@ class Renderer {
 #if GLIM_EMBED
   void submit(const FramePacket& packet);
 #else
-  void draw(const Scene& scene);
+  // False when no drawable came (the layer timed out, the window is gone):
+  // nothing reached the screen, so the frame must be drawn again.
+  bool draw(const Scene& scene);
 #if !GLIM_SOFTWARE
   void drawToTarget(const Scene& scene, gpu::FrameTarget& target);
 #endif

@@ -301,6 +301,7 @@ int run(
       const trace::Span span("embeds");
       syncSeats(window, context.scene(), attached, effective);
     }
+    bool shown = true;
 #if GLIM_SOFTWARE
     const Vec2 drawable = window.drawableSize();
     const int w = std::max(1, static_cast<int>(std::lround(drawable.x)));
@@ -313,7 +314,7 @@ int run(
     }
     {
       const trace::Span span("draw");
-      renderer->draw(context.scene());
+      shown = renderer->draw(context.scene());
     }
     window.presentSoftware();
     if (startup && !firstPainted) *presentedAt = processUptimeMs();
@@ -340,8 +341,11 @@ int run(
     }
     {
       const trace::Span span("draw");
-      renderer.draw(context.scene());
+      shown = renderer.draw(context.scene());
     }
+    // Nothing was submitted, so the present callback waits for the next
+    // frame, which registers its own.
+    if (!shown) device.notifyNextPresented({});
 #endif
     if (trace::enabled()) {
 #if GLIM_SOFTWARE
@@ -350,7 +354,7 @@ int run(
       traceStats(renderer.stats());
 #endif
     }
-    if (telemetry != nullptr || telemetrySink) {
+    if (shown && (telemetry != nullptr || telemetrySink)) {
       paint::Stats stats{};
 #if GLIM_SOFTWARE
       if (renderer) {
@@ -377,8 +381,8 @@ int run(
       }
     }
     startupMark("encode");
-    firstPainted = true;
-    screen.painted(built);
+    firstPainted = firstPainted || shown;
+    settlePaint(screen, built, shown);
   };
 
   // Input never paints inline: a burst of events between two vsyncs

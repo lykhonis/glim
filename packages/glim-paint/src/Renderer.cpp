@@ -48,12 +48,13 @@ void Renderer::submit(const FramePacket& packet) {
 
 #else
 
-void Renderer::draw(const Scene& scene) {
+bool Renderer::draw(const Scene& scene) {
   stats_ = Stats{};
   if (!rgba_ || width_ <= 0 || height_ <= 0) {
-    return;
+    return true;
   }
   rasterScene(scene, width_, height_, rgba_);
+  return true;
 }
 
 #endif

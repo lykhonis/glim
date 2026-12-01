@@ -1437,6 +1437,19 @@ int main() {
   }
 
   {
+    // A frame that found no drawable (the layer timed out) leaves the
+    // screen dirty: the next frame paints it instead of losing it.
+    glim::toolkit::Screen screen;
+    glim::toolkit::Store store;
+    glim::toolkit::host::settlePaint(screen, store.revision(), true);
+    assert(!screen.needsPaint(store));
+    glim::toolkit::host::settlePaint(screen, store.revision(), false);
+    assert(screen.needsPaint(store));
+    glim::toolkit::host::settlePaint(screen, store.revision(), true);
+    assert(!screen.needsPaint(store));
+  }
+
+  {
     // Motion steps on the display link's stamps, one refresh apart,
     // however late and bunched the main thread ran the frames.
     using namespace std::chrono;

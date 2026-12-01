@@ -1,6 +1,7 @@
 // The isolate target pool on a real device: an isolate's target is
 // never one still in use (another isolate's, the frame's own), and
-// targets nobody used for a while are freed.
+// targets nobody used for a while are freed. Draw reports a frame with
+// no drawable.
 
 #include <glim/gpu/Device.h>
 #include <glim/paint/Context.h>
@@ -79,6 +80,14 @@ int main() {
   auto target = device.createFrameTarget({kW, kH});
   if (!target.ok()) return EXIT_FAILURE;
   std::vector<std::uint8_t> px(static_cast<std::size_t>(kW * kH * 4), 0);
+
+  // No drawable (a headless device, a layer that timed out):
+  // draw says nothing reached the screen.
+  {
+    glim::paint::Context none;
+    record(none, false);
+    expect(!renderer.draw(none.scene()), "draw without a drawable reports it");
+  }
 
   // One isolate a frame, then a frame between (a window asks for its
   // drawable), then two nested ones of the same size.

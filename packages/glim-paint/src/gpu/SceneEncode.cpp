@@ -859,7 +859,7 @@ void Renderer::drawInto(
     std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
-void Renderer::draw(const Scene& scene) {
+bool Renderer::draw(const Scene& scene) {
   const auto t0 = std::chrono::steady_clock::now();
   // Decide on the size the next drawable will have: a drawable acquired
   // and never presented starves the swapchain (Metal blocks the next
@@ -870,7 +870,7 @@ void Renderer::draw(const Scene& scene) {
     predicted = frameFor(scene, size.width, size.height);
     if (repeat_.repeats(predicted->key)) {
       skipRepeat(*predicted, t0);
-      return;
+      return true;
     }
   }
   const auto a0 = std::chrono::steady_clock::now();
@@ -880,7 +880,7 @@ void Renderer::draw(const Scene& scene) {
   if (!drawable.ok()) {
     stats_ = Stats{};
     stats_.acquireMs = acquireMs;
-    return;
+    return false;
   }
   const int w = drawable->width();
   const int h = drawable->height();
@@ -888,6 +888,7 @@ void Renderer::draw(const Scene& scene) {
     predicted && size.width == w && size.height == h ? *predicted : frameFor(scene, w, h);
   drawInto(scene, w, h, nullptr, &drawable.value(), frame, t0);
   stats_.acquireMs = acquireMs;
+  return true;
 }
 
 // Never skips a repeat: the target may be fresh, so it holds no earlier frame.
