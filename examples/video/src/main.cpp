@@ -43,10 +43,6 @@ GLIM_APP_MAIN(argc, argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare =
-        [](glim::paint::Context& ctx, Store&) {
-          if (source) source->attach(ctx);
-        },
     },
     [](const Engine& e) {
       Scope app = rootScope(e);
@@ -71,20 +67,23 @@ GLIM_APP_MAIN(argc, argv) {
       }
       return videoTree(std::move(view));
     },
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    // Periodic, not at exit: iOS never returns from run.
-    [](const host::FrameTelemetry&) {
-      static int frames = 0;
-      if (!source || ++frames % 150 != 0) return;
-      const host::FeedStats s = source->stats();
-      std::cerr << "video feed published=" << s.published
-                << " acquired=" << s.acquired
-                << " fence_misses=" << s.fenceMisses
-                << " dropped=" << s.dropped << " max_lag=" << s.maxLag
-                << std::endl;
+    {
+      .prepare =
+        [](glim::paint::Context& ctx, Store&) {
+          if (source) source->attach(ctx);
+        },
+      // Periodic, not at exit: iOS never returns from run.
+      .telemetrySink =
+        [](const host::FrameTelemetry&) {
+          static int frames = 0;
+          if (!source || ++frames % 150 != 0) return;
+          const host::FeedStats s = source->stats();
+          std::cerr << "video feed published=" << s.published
+                    << " acquired=" << s.acquired
+                    << " fence_misses=" << s.fenceMisses
+                    << " dropped=" << s.dropped
+                    << " max_lag=" << s.maxLag << std::endl;
+        },
     }
   );
 }

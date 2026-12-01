@@ -72,17 +72,13 @@ bool HoverQueue::flush(
 }
 
 int run(
-  const Config& config,
-  Screen& screen,
-  Store& store,
-  const Engine& engine,
-  Build build,
-  Record record,
-  SeatViewFactory makeSeatView,
-  A11ySink a11ySink,
-  TelemetryHub* telemetry,
-  TelemetrySink telemetrySink
+  const Config& config, Screen& screen, Store& store, const Engine& engine, Build build, Hooks hooks
 ) {
+  Record record = std::move(hooks.record);
+  const SeatViewFactory makeSeatView = hooks.seatViews;
+  const A11ySink a11ySink = std::move(hooks.a11y);
+  TelemetryHub* const telemetry = hooks.telemetry;
+  TelemetrySink telemetrySink = std::move(hooks.telemetrySink);
   if (!config.crashReport.empty()) {
     if (auto previous = takeCrashReport(config.crashReport); previous && config.crashSink) {
       config.crashSink(*previous);
@@ -105,7 +101,7 @@ int run(
   LayerFeed feed;
   if (!record) {
     record = [&](Frame& frame, const Block& tree, const Box& box) {
-      if (config.prepare) config.prepare(frame.context, store);
+      if (hooks.prepare) hooks.prepare(frame.context, store);
       Engine e = measureEngine();
       e.store = store;
       paintScreen(
@@ -547,22 +543,12 @@ int run(
   return driveOk.value_or(true) ? 0 : 1;
 }
 
-int run(
-  const Config& config,
-  Build build,
-  Record record,
-  SeatViewFactory makeSeatView,
-  A11ySink a11ySink,
-  TelemetryHub* telemetry,
-  TelemetrySink telemetrySink
-) {
+int run(const Config& config, Build build, Hooks hooks) {
   // Owned defaults: the loop borrows these, so locals must outlive it.
   Store store;
   Screen screen;
   Engine engine = measureEngine();
-  return run(
-    config, screen, store, engine, build, record, makeSeatView, a11ySink, telemetry, telemetrySink
-  );
+  return run(config, screen, store, engine, std::move(build), std::move(hooks));
 }
 
 }  // namespace host

@@ -47,9 +47,6 @@ struct Config {
   std::string drive;
   std::string driveTrace;
   StartupUntil startup = StartupUntil::Off;
-  // Per-frame context setup before the default paint (e.g. registering
-  // cached images); same hook as TestApp::prepare. Ignored with a Record.
-  std::function<void(paint::Context&, Store&)> prepare;
   PowerPolicy power;
   // Crash capture: a fatal signal writes its report here; the next run
   // hands that report to crashSink (see Crash.h). Empty path: off.
@@ -94,35 +91,38 @@ using Record = std::function<void(Frame&, const Block&, const Box&)>;
 // (default) skips the walk entirely — zero cost when unused.
 using A11ySink = std::function<void(const std::vector<A11yNode>& nodes, int focused)>;
 
-// A null record paints the screen with the default focus ring and layers.
-// Getting-started path: the host owns Store, Screen, measuring Engine, and
-// the default paint; scoped state allocates into the host Store where it renders.
-// Telemetry is opt-in both ways: hub retains the ring for pull (dashboard
-// labels/charts), sink fires per painted frame for push (log/ship elsewhere).
+// What the loop calls back into the app; every member is optional.
+struct Hooks {
+  // Paints each frame; null paints the screen with the default focus ring
+  // and layers.
+  Record record;
+  // Per-frame context setup before the default paint (e.g. registering
+  // cached images); same hook as TestApp::prepare. Ignored with a record.
+  std::function<void(paint::Context&, Store&)> prepare;
+  // Native views for Seats; null leaves each a hole (SeatView.h).
+  SeatViewFactory seatViews = nullptr;
+  // The toolkit's a11y nodes after each build.
+  A11ySink a11y;
+  // Telemetry is opt-in both ways: the hub keeps a ring to pull from
+  // (dashboards), the sink fires per painted frame to push elsewhere.
+  TelemetryHub* telemetry = nullptr;
+  TelemetrySink telemetrySink;
+};
+
+// Runs the app in a window on the caller's Screen, Store and Engine;
+// scoped state allocates into the Store where it renders.
 int run(
   const Config& config,
   Screen& screen,
   Store& store,
   const Engine& engine,
   Build build,
-  Record record,
-  SeatViewFactory makeSeatView = nullptr,
-  A11ySink a11ySink = nullptr,
-  TelemetryHub* telemetry = nullptr,
-  TelemetrySink telemetrySink = nullptr
+  Hooks hooks = {}
 );
 
 // Getting-started path: the host owns Store, Screen, measuring Engine, and
 // the default paint; scoped state allocates into the host Store where it renders.
-int run(
-  const Config& config,
-  Build build,
-  Record record = Record{},
-  SeatViewFactory makeSeatView = nullptr,
-  A11ySink a11ySink = nullptr,
-  TelemetryHub* telemetry = nullptr,
-  TelemetrySink telemetrySink = nullptr
-);
+int run(const Config& config, Build build, Hooks hooks = {});
 
 }  // namespace host
 }  // namespace toolkit

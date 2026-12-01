@@ -55,11 +55,6 @@ GLIM_APP_MAIN(argc, argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare =
-        [p](glim::paint::Context& ctx, Store&) {
-          viewport() = ctx.size();
-          if (p) p->attach(ctx);
-        },
     },
     [p](const Engine& e) {
       WebScreen s = webScreen(p, e, viewport());
@@ -72,7 +67,13 @@ GLIM_APP_MAIN(argc, argv) {
       }
       return webTree(std::move(s));
     },
-    nullptr,
-    p ? p->seatViews() : nullptr
+    {
+      .prepare =
+        [p](glim::paint::Context& ctx, Store&) {
+          viewport() = ctx.size();
+          if (p) p->attach(ctx);
+        },
+      .seatViews = p ? p->seatViews() : nullptr,
+    }
   );
 }

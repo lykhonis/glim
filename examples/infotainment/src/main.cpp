@@ -240,13 +240,12 @@ GLIM_APP_MAIN(argc, argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare = ensureCityPlate,
     },
     screen,
     store,
     host::measureEngine(),
     [](const Engine& e) { return infotainmentTree(rootScope(e)); },
-    nullptr
+    {.prepare = ensureCityPlate}
   );
 }
 #endif

@@ -49,7 +49,6 @@ GLIM_APP_MAIN(argc, argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare = glim::classic::prepareClassic,
     },
     [](const Engine& e) {
       const Scope app = rootScope(e);
@@ -59,7 +58,8 @@ GLIM_APP_MAIN(argc, argv) {
         host::windowChrome(e),
         host::editCommands(e)
       );
-    }
+    },
+    {.prepare = glim::classic::prepareClassic}
   );
 }
 #endif

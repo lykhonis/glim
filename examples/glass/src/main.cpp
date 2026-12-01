@@ -56,8 +56,11 @@ GLIM_APP_MAIN(argc, argv) {
       flatNow = glassFlat(e, *flat);
       return glassRoot(*flat);
     },
-    [](host::Frame& f, const glim::toolkit::Block&, const glim::toolkit::Box&) {
-      recordGlass(f.context, f.size, f.time, f.safeArea, flatNow);
+    {
+      .record =
+        [](host::Frame& f, const glim::toolkit::Block&, const glim::toolkit::Box&) {
+          recordGlass(f.context, f.size, f.time, f.safeArea, flatNow);
+        },
     }
   );
 }

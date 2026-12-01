@@ -275,7 +275,6 @@ int main(int argc, char** argv) {
       .drive = flags.drive,
       .driveTrace = flags.driveTrace,
       .startup = flags.startup,
-      .prepare = ensureVilla,
     },
     screen,
     store,
@@ -295,12 +294,12 @@ int main(int argc, char** argv) {
         app, log.closed.empty() ? glim::home::demoLog() : log
       );
     },
-    nullptr,
-    nullptr,
-    nullptr,
-    nullptr,
-    [](const host::FrameTelemetry& t) {
-      log = glim::home::logSample(std::move(log), frameSample(t));
+    {
+      .prepare = ensureVilla,
+      .telemetrySink =
+        [](const host::FrameTelemetry& t) {
+          log = glim::home::logSample(std::move(log), frameSample(t));
+        },
     }
   );
 }
