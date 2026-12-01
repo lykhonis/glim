@@ -54,14 +54,18 @@ Box focusBox(const Block& root, const Box& box, int index, const Engine& e) {
   return found[static_cast<std::size_t>(index)].box;
 }
 
+// The focusable nearest the hit on its path: the target itself or its
+// closest focusable ancestor, found last in walk order.
 int focusAt(const Block& root, const Box& box, float x, float y, const Engine& e) {
+  const HitAt hit = hitWithBox(root, box, x, y, e);
+  if (!hit.node) return -1;
   std::vector<FocusedBox> found;
   collectFocus(root, box, e, found);
+  int at = -1;
   for (std::size_t i = 0; i < found.size(); ++i) {
-    const auto [px, py] = found[i].toNode.apply(x, y);
-    if (detail::boxContains(found[i].box, px, py)) return static_cast<int>(i);
+    if (detail::onPath(found[i].path, hit.path)) at = static_cast<int>(i);
   }
-  return -1;
+  return at;
 }
 
 bool dispatchCaptured(

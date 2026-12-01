@@ -68,6 +68,10 @@ void PointStack::exit() {
   frames_.pop_back();
 }
 
+bool onPath(const std::vector<int>& path, const std::vector<int>& target) {
+  return path.size() <= target.size() && std::equal(path.begin(), path.end(), target.begin());
+}
+
 }  // namespace detail
 
 HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine& e) {
@@ -132,8 +136,7 @@ std::vector<HoverAt> hoversAt(const Block& b, const Box& box, float x, float y, 
     [&](const Block& n, const Box& bx, const Engine&) -> bool {
       points.enter(n, bx);
       const std::vector<int>& path = detail::AutoCtx::path();
-      if (path.size() > target.size() || !std::equal(path.begin(), path.end(), target.begin()))
-        return false;
+      if (!detail::onPath(path, target)) return false;
       if (auto h = n.tag<HoverTag>(); h && h->get().fn) {
         const auto [px, py] = points.point();
         out.push_back({path, h->get().fn, {px - bx.x, py - bx.y}});

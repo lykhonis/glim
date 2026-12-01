@@ -15,6 +15,7 @@ void test_scoped();
 void test_theme();
 void test_hit();
 void test_focus_moves();
+void test_focus_at();
 void test_hover();
 void test_text_edit();
 void test_text_commands();
@@ -38,6 +39,7 @@ int main() {
   test_theme();
   test_hit();
   test_focus_moves();
+  test_focus_at();
   test_hover();
   test_text_edit();
   test_text_commands();

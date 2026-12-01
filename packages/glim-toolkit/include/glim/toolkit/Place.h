@@ -82,6 +82,11 @@ struct HitAt {
 
 HitAt hitWithBox(const Block& b, const Box& box, float x, float y, const Engine& e = Engine{});
 
+namespace detail {
+// The node at walk path `path` is `target` or one of its ancestors.
+bool onPath(const std::vector<int>& path, const std::vector<int>& target);
+}  // namespace detail
+
 // A hover node on the hit path: its walk path, its handler, and the
 // pointer in its box.
 struct HoverAt {

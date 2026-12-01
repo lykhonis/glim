@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <vector>
 
 #include "test_helpers.h"
@@ -18,6 +19,17 @@ std::vector<A11yNode> onScreen(const Block& tree, const Box& tb) {
   for (const A11yNode& n : a11yNodes(tree, tb))
     if (n.focusable) out.push_back(n);
   return out;
+}
+
+// The focusable a hit at (x, y) lands on, by focus index; -1 when it lands
+// on none.
+int hitFocus(const Block& tree, const Box& tb, float x, float y) {
+  const HitAt hit = hitWithBox(tree, tb, x, y);
+  if (!hit.node) return -1;
+  const std::vector<const Block*> all = focusables(tree, tb);
+  for (std::size_t i = 0; i < all.size(); ++i)
+    if (all[i] == &hit.node->get()) return static_cast<int>(i);
+  return -1;
 }
 
 }  // namespace
@@ -80,5 +92,48 @@ void test_focus_moves() {
     assert(moveFocus(tree, tb, 0, FocusDir::Left) == 1);
     assert(moveFocus(tree, tb, 0, FocusDir::Right) == 0);
     assert(moveFocus(tree, tb, 2, FocusDir::Right) == 1);
+  }
+}
+
+void test_focus_at() {
+  // A press focuses what hit testing delivers it to: of two overlapping
+  // focusables, the topmost, painted last.
+  {
+    Block tree = stack(key("under"), key("over"));
+    Box tb = place(tree, {0, 720, 0, 480});
+    const Box b = focusBox(tree, tb, 1);
+    const float x = b.x + b.w * 0.5f, y = b.y + b.h * 0.5f;
+    assert(hitFocus(tree, tb, x, y) == 1);
+    assert(focusAt(tree, tb, x, y) == 1);
+  }
+  // Over a scene of overlapping, moved, turned, flipped and tilted
+  // focusables, focusAt agrees with hit testing wherever the hit lands on
+  // one.
+  {
+    Block tree = stack(
+      key("a"),
+      column(translate(30, 10), key("b")),
+      column(transform({.rotate = 30}), row(gap(0), key("c"), key("d"))),
+      column(transform({.scale = {-1, 1}}), key("e")),
+      column(
+        pad(20), transform({.tilt = {0, 50}, .perspective = 300}), row(gap(0), key("f"), key("g"))
+      ),
+      column(translate(-10, 40), key("h"))
+    );
+    Box tb = place(tree, {0, 720, 0, 480});
+    std::uint32_t seed = 12345;
+    const auto next = [&seed] {
+      seed = seed * 1664525u + 1013904223u;
+      return static_cast<float>(seed >> 8) / static_cast<float>(1u << 24);
+    };
+    int landed = 0;
+    for (int i = 0; i < 4000; ++i) {
+      const float x = -20 + next() * 180, y = -20 + next() * 140;
+      const int want = hitFocus(tree, tb, x, y);
+      if (want < 0) continue;
+      assert(focusAt(tree, tb, x, y) == want);
+      ++landed;
+    }
+    assert(landed > 1000);
   }
 }
