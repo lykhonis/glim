@@ -73,10 +73,16 @@ void Renderer::encodeGroup(
         maxY = std::max(maxY, fy);
       }
     }
-    int x = static_cast<int>(std::floor(minX));
-    int y = static_cast<int>(std::floor(minY));
-    int w = static_cast<int>(std::ceil(maxX)) - x;
-    int h = static_cast<int>(std::ceil(maxY)) - y;
+    // The round trip through the projection leaves a pixel edge a hair off
+    // its integer; floor or ceil of that would add a row or column.
+    const auto snap = [](float v) {
+      const float r = std::round(v);
+      return std::fabs(v - r) <= 1e-3f ? r : v;
+    };
+    int x = static_cast<int>(std::floor(snap(minX)));
+    int y = static_cast<int>(std::floor(snap(minY)));
+    int w = static_cast<int>(std::ceil(snap(maxX))) - x;
+    int h = static_cast<int>(std::ceil(snap(maxY))) - y;
     x = std::max(0, std::min(x, vw));
     y = std::max(0, std::min(y, vh));
     w = std::max(0, std::min(w, vw - x));

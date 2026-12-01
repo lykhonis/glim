@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- GPU clip scissor: a clip edge on a device pixel no longer leaks one row or column of instance-drawn shapes (rounded rects, images, text) past it; float error from the projection round trip is snapped away.
 - Paint tests: golden scenes are registered by name in one table (`tests/golden_scenes.h`) and run by one software and one GPU test program; the rotated-world goldens are unchanged.
 - Paint GPU internals, no pixel change: the rounded-rect coverage shader lives in one GLSL include (`rounded_coverage.glsl`), and the scene and packet encoders build gradient instances through one function.
 - Fixed: an isolate could draw into a texture still in use (another isolate's, a glass or backdrop target, a probe's frame) on Metal and Vulkan, whose devices pooled targets again after each `nextDrawable`. `Renderer::TargetPool` is now the only pool: `paint::TargetSlots` sizes targets in quarter-octave steps, reuses a free one up to twice the asked area (a growing or shrinking isolate keeps its target), and frees targets unused for 60 frames; `createFrameTarget` always makes a new target and `Device::destroyFrameTarget` frees it. A classic hover sweep makes 8 textures instead of 16.
