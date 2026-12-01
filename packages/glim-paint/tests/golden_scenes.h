@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "blur_cases.h"
 #include "clip_cases.h"
 #include "gradient_cases.h"
 #include "rotated_cases.h"
@@ -58,6 +59,11 @@ inline std::optional<Scene> named(std::string_view name) {
   if (name == "clip-rounded") {
     return Scene{clip_cases::kLogical, [](glim::paint::Context& ctx) {
                    clip_cases::record(ctx, clip_cases::Scene::Rounded);
+                 }};
+  }
+  if (name == "blur-frost") {
+    return Scene{blur_cases::kLogical, [](glim::paint::Context& ctx) {
+                   blur_cases::record(ctx, blur_cases::Scene::Frost);
                  }};
   }
   return std::nullopt;
