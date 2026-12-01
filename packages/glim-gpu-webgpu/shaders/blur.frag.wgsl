@@ -17,154 +17,87 @@ struct Instances {
 @group(0) @binding(0) 
 var<storage> unnamed: Instances;
 var<private> v_iid_1: i32;
+var<private> v_local_1: vec2<f32>;
+var<private> out_color: vec4<f32>;
 @group(0) @binding(2) 
 var tex: texture_2d<f32>;
 @group(0) @binding(6) 
 var samp: sampler;
-var<private> v_local_1: vec2<f32>;
-var<private> out_color: vec4<f32>;
 var<private> v_uv_1: vec2<f32>;
 
-fn sampleBlur_u0028_vf2_u003b_f1_u003b_vf2_u003b(uv: ptr<function, vec2<f32>>, sigma: ptr<function, f32>, texel: ptr<function, vec2<f32>>) -> vec3<f32> {
-    var span: f32;
-    var s: vec2<f32>;
-    var c: vec3<f32>;
-    var j: i32;
-    var y: f32;
-    var i: i32;
-    var p: vec2<f32>;
-    var indexable: array<f32, 5>;
-    var indexable_1: array<f32, 5>;
-
-    let _e55 = (*uv);
-    (*uv) = clamp(_e55, vec2(0f), vec2(1f));
-    let _e59 = (*sigma);
-    span = mix(1f, 2.6f, clamp((_e59 / 12f), 0f, 1f));
-    let _e63 = (*texel);
-    let _e64 = span;
-    s = (_e63 * _e64);
-    c = vec3<f32>(0f, 0f, 0f);
-    j = 0i;
-    loop {
-        let _e66 = j;
-        if (_e66 < 5i) {
-            let _e68 = j;
-            let _e72 = s[1u];
-            y = (f32((_e68 - 2i)) * _e72);
-            i = 0i;
-            loop {
-                let _e74 = i;
-                if (_e74 < 5i) {
-                    let _e76 = (*uv);
-                    let _e77 = i;
-                    let _e81 = s[0u];
-                    let _e83 = y;
-                    p = (_e76 + vec2<f32>((f32((_e77 - 2i)) * _e81), _e83));
-                    let _e86 = p;
-                    let _e90 = textureSampleLevel(tex, samp, clamp(_e86, vec2(0f), vec2(1f)), 0f);
-                    let _e92 = i;
-                    indexable = array<f32, 5>(0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f);
-                    let _e94 = indexable[_e92];
-                    let _e95 = j;
-                    indexable_1 = array<f32, 5>(0.0625f, 0.25f, 0.375f, 0.25f, 0.0625f);
-                    let _e97 = indexable_1[_e95];
-                    let _e100 = c;
-                    c = (_e100 + (_e90.xyz * (_e94 * _e97)));
-                    continue;
-                } else {
-                    break;
-                }
-                continuing {
-                    let _e102 = i;
-                    i = (_e102 + 1i);
-                }
-            }
-            continue;
-        } else {
-            break;
-        }
-        continuing {
-            let _e104 = j;
-            j = (_e104 + 1i);
-        }
-    }
-    let _e106 = c;
-    return _e106;
-}
-
-fn sdRoundBox_u0028_vf2_u003b_vf2_u003b_f1_u003b(p_1: ptr<function, vec2<f32>>, b: ptr<function, vec2<f32>>, r: ptr<function, f32>) -> f32 {
+fn sdRoundBox_u0028_vf2_u003b_vf2_u003b_f1_u003b(p: ptr<function, vec2<f32>>, b: ptr<function, vec2<f32>>, r: ptr<function, f32>) -> f32 {
     var q: vec2<f32>;
 
-    let _e47 = (*r);
-    let _e49 = (*b)[0u];
-    let _e51 = (*b)[1u];
-    (*r) = min(_e47, min(_e49, _e51));
-    let _e54 = (*p_1);
-    let _e56 = (*b);
-    let _e58 = (*r);
-    q = ((abs(_e54) - _e56) + vec2(_e58));
-    let _e61 = q;
-    let _e65 = q[0u];
-    let _e67 = q[1u];
-    let _e71 = (*r);
-    return ((length(max(_e61, vec2<f32>(0f, 0f))) + min(max(_e65, _e67), 0f)) - _e71);
+    let _e39 = (*r);
+    let _e41 = (*b)[0u];
+    let _e43 = (*b)[1u];
+    (*r) = min(_e39, min(_e41, _e43));
+    let _e46 = (*p);
+    let _e48 = (*b);
+    let _e50 = (*r);
+    q = ((abs(_e46) - _e48) + vec2(_e50));
+    let _e53 = q;
+    let _e57 = q[0u];
+    let _e59 = q[1u];
+    let _e63 = (*r);
+    return ((length(max(_e53, vec2<f32>(0f, 0f))) + min(max(_e57, _e59), 0f)) - _e63);
 }
 
-fn radiusAt_u0028_i1_u003b(i_1: ptr<function, i32>) -> f32 {
-    let _e44 = (*i_1);
-    if (_e44 == 1i) {
+fn radiusAt_u0028_i1_u003b(i: ptr<function, i32>) -> f32 {
+    let _e36 = (*i);
+    if (_e36 == 1i) {
+        let _e38 = v_iid_1;
+        let _e43 = unnamed.instances[_e38].radii[1u];
+        return _e43;
+    }
+    let _e44 = (*i);
+    if (_e44 == 2i) {
         let _e46 = v_iid_1;
-        let _e51 = unnamed.instances[_e46].radii[1u];
+        let _e51 = unnamed.instances[_e46].radii[2u];
         return _e51;
     }
-    let _e52 = (*i_1);
-    if (_e52 == 2i) {
+    let _e52 = (*i);
+    if (_e52 == 3i) {
         let _e54 = v_iid_1;
-        let _e59 = unnamed.instances[_e54].radii[2u];
+        let _e59 = unnamed.instances[_e54].radii[3u];
         return _e59;
     }
-    let _e60 = (*i_1);
-    if (_e60 == 3i) {
-        let _e62 = v_iid_1;
-        let _e67 = unnamed.instances[_e62].radii[3u];
-        return _e67;
-    }
-    let _e68 = v_iid_1;
-    let _e73 = unnamed.instances[_e68].radii[0u];
-    return _e73;
+    let _e60 = v_iid_1;
+    let _e65 = unnamed.instances[_e60].radii[0u];
+    return _e65;
 }
 
-fn pillAt_u0028_i1_u003b(i_2: ptr<function, i32>) -> vec4<f32> {
-    let _e44 = (*i_2);
-    if (_e44 == 1i) {
-        let _e46 = v_iid_1;
-        let _e50 = unnamed.instances[_e46].pill1_;
-        return _e50;
+fn pillAt_u0028_i1_u003b(i_1: ptr<function, i32>) -> vec4<f32> {
+    let _e36 = (*i_1);
+    if (_e36 == 1i) {
+        let _e38 = v_iid_1;
+        let _e42 = unnamed.instances[_e38].pill1_;
+        return _e42;
     }
-    let _e51 = (*i_2);
-    if (_e51 == 2i) {
-        let _e53 = v_iid_1;
-        let _e57 = unnamed.instances[_e53].pill2_;
-        return _e57;
+    let _e43 = (*i_1);
+    if (_e43 == 2i) {
+        let _e45 = v_iid_1;
+        let _e49 = unnamed.instances[_e45].pill2_;
+        return _e49;
     }
-    let _e58 = (*i_2);
-    if (_e58 == 3i) {
-        let _e60 = v_iid_1;
-        let _e64 = unnamed.instances[_e60].pill3_;
-        return _e64;
+    let _e50 = (*i_1);
+    if (_e50 == 3i) {
+        let _e52 = v_iid_1;
+        let _e56 = unnamed.instances[_e52].pill3_;
+        return _e56;
     }
-    let _e65 = v_iid_1;
-    let _e69 = unnamed.instances[_e65].pill0_;
-    return _e69;
+    let _e57 = v_iid_1;
+    let _e61 = unnamed.instances[_e57].pill0_;
+    return _e61;
 }
 
-fn fieldSdf_u0028_vf2_u003b(p_2: ptr<function, vec2<f32>>) -> f32 {
+fn fieldSdf_u0028_vf2_u003b(p_1: ptr<function, vec2<f32>>) -> f32 {
     var count: i32;
     var sdf: f32;
-    var i_3: i32;
+    var i_2: i32;
     var pill: vec4<f32>;
     var param: i32;
-    var c_1: vec2<f32>;
+    var c: vec2<f32>;
     var d: f32;
     var param_1: i32;
     var param_2: vec2<f32>;
@@ -172,129 +105,111 @@ fn fieldSdf_u0028_vf2_u003b(p_2: ptr<function, vec2<f32>>) -> f32 {
     var param_4: f32;
     var local: f32;
 
-    let _e56 = v_iid_1;
-    let _e61 = unnamed.instances[_e56].extra[3u];
-    count = max(1i, (i32(_e61) & 7i));
+    let _e48 = v_iid_1;
+    let _e53 = unnamed.instances[_e48].extra[3u];
+    count = max(1i, (i32(_e53) & 7i));
     sdf = 1000000f;
-    i_3 = 0i;
+    i_2 = 0i;
     loop {
-        let _e65 = i_3;
-        if (_e65 < 4i) {
-            let _e67 = i_3;
-            let _e68 = count;
-            if (_e67 >= _e68) {
+        let _e57 = i_2;
+        if (_e57 < 4i) {
+            let _e59 = i_2;
+            let _e60 = count;
+            if (_e59 >= _e60) {
                 break;
             }
-            let _e70 = i_3;
-            param = _e70;
-            let _e71 = pillAt_u0028_i1_u003b((&param));
-            pill = _e71;
-            let _e72 = pill;
-            let _e74 = pill;
-            c_1 = (_e72.xy + (_e74.zw * 0.5f));
-            let _e78 = (*p_2);
-            let _e79 = c_1;
-            let _e81 = pill;
-            let _e84 = i_3;
-            param_1 = _e84;
-            let _e85 = radiusAt_u0028_i1_u003b((&param_1));
-            param_2 = (_e78 - _e79);
-            param_3 = (_e81.zw * 0.5f);
-            param_4 = _e85;
-            let _e86 = sdRoundBox_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_2), (&param_3), (&param_4));
-            d = _e86;
-            let _e87 = i_3;
-            if (_e87 == 0i) {
-                let _e89 = d;
-                local = _e89;
+            let _e62 = i_2;
+            param = _e62;
+            let _e63 = pillAt_u0028_i1_u003b((&param));
+            pill = _e63;
+            let _e64 = pill;
+            let _e66 = pill;
+            c = (_e64.xy + (_e66.zw * 0.5f));
+            let _e70 = (*p_1);
+            let _e71 = c;
+            let _e73 = pill;
+            let _e76 = i_2;
+            param_1 = _e76;
+            let _e77 = radiusAt_u0028_i1_u003b((&param_1));
+            param_2 = (_e70 - _e71);
+            param_3 = (_e73.zw * 0.5f);
+            param_4 = _e77;
+            let _e78 = sdRoundBox_u0028_vf2_u003b_vf2_u003b_f1_u003b((&param_2), (&param_3), (&param_4));
+            d = _e78;
+            let _e79 = i_2;
+            if (_e79 == 0i) {
+                let _e81 = d;
+                local = _e81;
             } else {
-                let _e90 = sdf;
-                let _e91 = d;
-                local = min(_e90, _e91);
+                let _e82 = sdf;
+                let _e83 = d;
+                local = min(_e82, _e83);
             }
-            let _e93 = local;
-            sdf = _e93;
+            let _e85 = local;
+            sdf = _e85;
             continue;
         } else {
             break;
         }
         continuing {
-            let _e94 = i_3;
-            i_3 = (_e94 + 1i);
+            let _e86 = i_2;
+            i_2 = (_e86 + 1i);
         }
     }
-    let _e96 = sdf;
-    return _e96;
+    let _e88 = sdf;
+    return _e88;
 }
 
 fn main_1() {
-    var sigma_1: f32;
     var flatten: bool;
     var size: vec2<f32>;
-    var p_3: vec2<f32>;
+    var p_2: vec2<f32>;
     var sdf_1: f32;
     var param_5: vec2<f32>;
     var aa: f32;
     var mask: f32;
-    var texel_1: vec2<f32>;
-    var uv_1: vec2<f32>;
     var col: vec3<f32>;
-    var param_6: vec2<f32>;
-    var param_7: f32;
-    var param_8: vec2<f32>;
     var lum: f32;
 
-    let _e58 = v_iid_1;
-    let _e63 = unnamed.instances[_e58].extra[0u];
-    sigma_1 = _e63;
-    let _e64 = v_iid_1;
-    let _e69 = unnamed.instances[_e64].extra[3u];
-    flatten = (((i32(_e69) >> bitcast<u32>(3i)) & 1i) != 0i);
-    let _e75 = v_iid_1;
-    let _e79 = unnamed.instances[_e75].rect;
-    size = _e79.zw;
-    let _e81 = v_local_1;
-    let _e82 = size;
-    p_3 = (_e81 * _e82);
-    let _e84 = p_3;
-    param_5 = _e84;
-    let _e85 = fieldSdf_u0028_vf2_u003b((&param_5));
-    sdf_1 = _e85;
-    let _e86 = sdf_1;
-    let _e87 = fwidth(_e86);
-    aa = max(_e87, 0.001f);
-    let _e89 = sdf_1;
-    let _e91 = aa;
-    mask = clamp((-(_e89) / _e91), 0f, 1f);
-    let _e94 = mask;
-    if (_e94 < 0.001f) {
+    let _e44 = v_iid_1;
+    let _e49 = unnamed.instances[_e44].extra[3u];
+    flatten = (((i32(_e49) >> bitcast<u32>(3i)) & 1i) != 0i);
+    let _e55 = v_iid_1;
+    let _e59 = unnamed.instances[_e55].rect;
+    size = _e59.zw;
+    let _e61 = v_local_1;
+    let _e62 = size;
+    p_2 = (_e61 * _e62);
+    let _e64 = p_2;
+    param_5 = _e64;
+    let _e65 = fieldSdf_u0028_vf2_u003b((&param_5));
+    sdf_1 = _e65;
+    let _e66 = sdf_1;
+    let _e67 = fwidth(_e66);
+    aa = max(_e67, 0.001f);
+    let _e69 = sdf_1;
+    let _e71 = aa;
+    mask = clamp((-(_e69) / _e71), 0f, 1f);
+    let _e74 = mask;
+    if (_e74 < 0.001f) {
         out_color = vec4<f32>(0f, 0f, 0f, 0f);
         return;
     }
-    let _e96 = textureDimensions(tex, 0i);
-    texel_1 = (vec2(1f) / vec2<f32>(vec2<i32>(_e96)));
-    let _e101 = v_uv_1;
-    uv_1 = clamp(_e101, vec2(0f), vec2(1f));
-    let _e105 = uv_1;
-    param_6 = _e105;
-    let _e106 = sigma_1;
-    param_7 = _e106;
-    let _e107 = texel_1;
-    param_8 = _e107;
-    let _e108 = sampleBlur_u0028_vf2_u003b_f1_u003b_vf2_u003b((&param_6), (&param_7), (&param_8));
-    col = _e108;
-    let _e109 = flatten;
-    if _e109 {
-        let _e110 = col;
-        lum = dot(_e110, vec3<f32>(0.2126f, 0.7152f, 0.0722f));
-        let _e112 = lum;
-        col = mix(vec3<f32>(0.18f, 0.18f, 0.18f), vec3<f32>(0.92f, 0.92f, 0.92f), vec3(step(0.45f, _e112)));
+    let _e76 = v_uv_1;
+    let _e80 = textureSampleLevel(tex, samp, clamp(_e76, vec2(0f), vec2(1f)), 0f);
+    col = _e80.xyz;
+    let _e82 = flatten;
+    if _e82 {
+        let _e83 = col;
+        lum = dot(_e83, vec3<f32>(0.2126f, 0.7152f, 0.0722f));
+        let _e85 = lum;
+        col = mix(vec3<f32>(0.18f, 0.18f, 0.18f), vec3<f32>(0.92f, 0.92f, 0.92f), vec3(step(0.45f, _e85)));
     }
-    let _e116 = col;
-    let _e117 = mask;
-    let _e118 = (_e116 * _e117);
-    let _e119 = mask;
-    out_color = vec4<f32>(_e118.x, _e118.y, _e118.z, _e119);
+    let _e89 = col;
+    let _e90 = mask;
+    let _e91 = (_e89 * _e90);
+    let _e92 = mask;
+    out_color = vec4<f32>(_e91.x, _e91.y, _e91.z, _e92);
     return;
 }
 

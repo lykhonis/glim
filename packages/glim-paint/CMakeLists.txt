@@ -250,7 +250,7 @@ if(GLIM_HOST_TESTS)
                              "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/clip-${_scene}-${_ratio}x.png")
         endforeach()
     endforeach()
-    foreach(_scene frost)
+    foreach(_scene frost content)
         foreach(_ratio 1 2)
             add_test(NAME glim-blur-${_scene}-${_ratio}x-golden
                      COMMAND glim-scene-golden blur-${_scene} ${_ratio}

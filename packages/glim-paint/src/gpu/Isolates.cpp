@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "../BlurPlan.h"
 #include "../LensMath.h"
 
 namespace glim::paint {
@@ -211,6 +212,9 @@ void packPill(float* dst, const BackdropPill& pill) {
   dst[3] = pill.rect.size.y;
 }
 
+// One Gaussian pass into the dw x dh top-left of `dst`, reading `source`'s
+// window one uv step (stepU, stepV) per output texel and no further along
+// the pass than `last`.
 void blur1dPass(
   gpu::CommandEncoder& encoder,
   const Renderer::Pipelines& pipes,
@@ -218,14 +222,11 @@ void blur1dPass(
   void* dst,
   int dw,
   int dh,
-  void* src,
+  const TextureWindow& source,
   float sigma,
-  float dx,
-  float dy,
-  float su0,
-  float sv0,
-  float su1,
-  float sv1,
+  float stepU,
+  float stepV,
+  float last,
   Stats* stats
 ) {
   gpu::PassDesc d;
@@ -239,23 +240,149 @@ void blur1dPass(
   Renderer::BlitInstance inst{};
   inst.rect[2] = static_cast<float>(dw);
   inst.rect[3] = static_cast<float>(dh);
-  inst.uv[0] = su0;
-  inst.uv[1] = sv0;
-  inst.uv[2] = su1;
-  inst.uv[3] = sv1;
+  inst.uv[0] = source.u0;
+  inst.uv[1] = source.v0;
+  inst.uv[2] = source.u1;
+  inst.uv[3] = source.v1;
   inst.extra[0] = sigma;
-  inst.extra[1] = dx;
-  inst.extra[2] = dy;
+  inst.extra[1] = stepU;
+  inst.extra[2] = stepV;
+  inst.extra[3] = last;
   p.setPipeline(pipes.blur1d);
   p.setBytes(0, &inst, sizeof(inst));
   p.setFragmentBytes(0, &inst, sizeof(inst));
-  p.setFragmentTexture(0, src);
+  p.setFragmentTexture(0, source.texture);
   p.setFragmentSampler(0, sampler);
   p.draw(6, 1, 0, 0);
   if (stats) {
     stats->draws += 1;
   }
   p.end();
+}
+
+// How a blur runs: on the image downscaled `scale` times, as n pairs of
+// separable passes of sigma output texels each, whose variances sum.
+struct BlurPasses {
+  int scale = 1;
+  int n = 1;
+  float sigma = 0.f;
+};
+
+// The kernel reaches 3 sigma in 12 taps.
+constexpr float kPassSigma = 4.f;
+
+int blurredSize(int px, int scale) { return std::max(1, px / scale); }
+
+// A Gaussian of sigmaPx, planned as the CPU's blurCheap plans it.
+BlurPasses gaussianPasses(float sigmaPx) {
+  const int scale = blurDownscale(sigmaPx);
+  const float small = sigmaPx / static_cast<float>(scale);
+  const float ratio = small / kPassSigma;
+  const int n = std::max(1, static_cast<int>(std::ceil(ratio * ratio)));
+  return {scale, n, small / std::sqrt(static_cast<float>(n))};
+}
+
+// Glass's tuned blur, kept as it looked before blurs became Gaussian: its
+// first pass steps one source texel, so it is wider across than down.
+BlurPasses glassPasses(float sigmaFull) {
+  int div = 2;
+  float sigmaEff = sigmaFull;
+  while (sigmaEff > kPassSigma && div < 8) {
+    div *= 2;
+    sigmaEff = sigmaFull * 2.f / static_cast<float>(div);
+  }
+  const float ratio = sigmaEff / kPassSigma;
+  const int n = std::max(1, static_cast<int>(std::ceil(ratio * ratio)));
+  return {div, n, sigmaEff / std::sqrt(static_cast<float>(n))};
+}
+
+// Runs `passes` over the w x h px image in `source`'s window. The first
+// pass steps firstStepV in uv per output row and reads freely; the rest
+// stay inside the blur targets. `source` when no target could be had.
+TextureWindow runBlur(
+  gpu::CommandEncoder& encoder,
+  const Renderer::Pipelines& pipes,
+  void* sampler,
+  gpu::Device& device,
+  Renderer::TargetPool& targets,
+  const TextureWindow& source,
+  int w,
+  int h,
+  const BlurPasses& passes,
+  float firstStepV,
+  Stats* stats
+) {
+  const int bw = blurredSize(w, passes.scale);
+  const int bh = blurredSize(h, passes.scale);
+  if (!targets.ensure(device, targets.glassBlurTmp, {bw, bh}) ||
+      !targets.ensure(device, targets.glassBlur, {bw, bh})) {
+    return source;
+  }
+  const gpu::FrameTarget& tmp = targets.glassBlurTmp;
+  const gpu::FrameTarget& out = targets.glassBlur;
+  const auto windowOf = [&](const gpu::FrameTarget& t) {
+    return TextureWindow{
+      t.native(),
+      0.f,
+      0.f,
+      static_cast<float>(bw) / static_cast<float>(t.width()),
+      static_cast<float>(bh) / static_cast<float>(t.height())
+    };
+  };
+  const float tmpStepU = 1.f / static_cast<float>(tmp.width());
+  const float outStepV = 1.f / static_cast<float>(out.height());
+  const float tmpLastU = (static_cast<float>(bw) - 0.5f) * tmpStepU;
+  const float outLastV = (static_cast<float>(bh) - 0.5f) * outStepV;
+  constexpr float kAnywhere = 1e6f;
+  const float sigma = passes.sigma;
+  blur1dPass(
+    encoder, pipes, sampler, tmp.native(), bw, bh, source, sigma, 0.f, firstStepV, kAnywhere, stats
+  );
+  blur1dPass(
+    encoder,
+    pipes,
+    sampler,
+    out.native(),
+    bw,
+    bh,
+    windowOf(tmp),
+    sigma,
+    tmpStepU,
+    0.f,
+    tmpLastU,
+    stats
+  );
+  for (int i = 1; i < passes.n; ++i) {
+    blur1dPass(
+      encoder,
+      pipes,
+      sampler,
+      tmp.native(),
+      bw,
+      bh,
+      windowOf(out),
+      sigma,
+      0.f,
+      outStepV,
+      outLastV,
+      stats
+    );
+    blur1dPass(
+      encoder,
+      pipes,
+      sampler,
+      out.native(),
+      bw,
+      bh,
+      windowOf(tmp),
+      sigma,
+      tmpStepU,
+      0.f,
+      tmpLastU,
+      stats
+    );
+  }
+  return windowOf(out);
 }
 
 }  // namespace
@@ -269,7 +396,6 @@ PlateInstance makePlate(
   float v0,
   float u1,
   float v1,
-  float sigma,
   bool flat,
   const BackdropPill* pills,
   int n
@@ -284,7 +410,6 @@ PlateInstance makePlate(
   p.uv[2] = u1;
   p.uv[3] = v1;
   const int count = n > 0 ? n : 1;
-  p.extra[0] = sigma * 0.5f;
   p.extra[3] = static_cast<float>(count | (flat ? 8 : 0));
   if (pills && n > 0) {
     packPill(p.pill0, pills[0]);
@@ -441,71 +566,61 @@ void blitTexture(
   p.end();
 }
 
-void* blurGlass(
+TextureWindow gaussianBlur(
   gpu::CommandEncoder& encoder,
   const Renderer::Pipelines& pipes,
   void* sampler,
   gpu::Device& device,
   Renderer::TargetPool& targets,
-  void* sharp,
-  int contentW,
-  int contentH,
-  float su0,
-  float sv0,
-  float su1,
-  float sv1,
-  float sigmaFull,
+  const TextureWindow& source,
+  int w,
+  int h,
+  float sigmaPx,
   Stats* stats
 ) {
-  // Large sigmas blur at reduced res (never below 1/8); iterated H+V pairs sum variances.
-  int div = 2;
-  float sigmaEff = sigmaFull;
-  while (sigmaEff > 4.f && div < 8) {
-    div *= 2;
-    sigmaEff = sigmaFull * 2.f / static_cast<float>(div);
+  if (sigmaPx < kMinBlurSigmaPx || w < 2 || h < 2 || !source.texture || !pipes.blur1d.native()) {
+    return source;
   }
-  const float ratio = sigmaEff / 4.f;
-  const int n = std::max(1, static_cast<int>(std::ceil(ratio * ratio)));
-  const float sigma = sigmaEff / std::sqrt(static_cast<float>(n));
-  const int bw = std::max(1, contentW / div);
-  const int bh = std::max(1, contentH / div);
-  targets.ensure(device, targets.glassBlurTmp, {bw, bh});
-  targets.ensure(device, targets.glassBlur, {bw, bh});
-  if (!targets.glassBlurTmp.native() || !targets.glassBlur.native()) {
-    return sharp;
-  }
-  // 2n directional passes of sigmaK == one wide Gaussian.
-  blur1dPass(
-    encoder,
-    pipes,
-    sampler,
-    targets.glassBlurTmp.native(),
-    bw,
-    bh,
-    sharp,
-    sigma,
-    0.f,
-    1.f,
-    su0,
-    sv0,
-    su1,
-    sv1,
-    stats
-  );
-  void* src = targets.glassBlurTmp.native();
-  void* dst = targets.glassBlur.native();
-  for (int i = 1; i < n; ++i) {
-    blur1dPass(
-      encoder, pipes, sampler, dst, bw, bh, src, sigma, 1.f, 0.f, 0.f, 0.f, 1.f, 1.f, stats
-    );
-    std::swap(src, dst);
-    blur1dPass(
-      encoder, pipes, sampler, dst, bw, bh, src, sigma, 0.f, 1.f, 0.f, 0.f, 1.f, 1.f, stats
-    );
-    std::swap(src, dst);
-  }
-  blur1dPass(encoder, pipes, sampler, dst, bw, bh, src, sigma, 1.f, 0.f, 0.f, 0.f, 1.f, 1.f, stats);
-  return dst;
+  const BlurPasses passes = gaussianPasses(sigmaPx);
+  // The first pass also downscales: one step is one output row of source.
+  const float firstStepV =
+    (source.v1 - source.v0) / static_cast<float>(blurredSize(h, passes.scale));
+  return runBlur(encoder, pipes, sampler, device, targets, source, w, h, passes, firstStepV, stats);
+}
+
+TextureWindow frostBackdrop(
+  gpu::CommandEncoder& encoder,
+  const Renderer::Pipelines& pipes,
+  void* sampler,
+  gpu::Device& device,
+  Renderer::TargetPool& targets,
+  const TextureWindow& backdrop,
+  int w,
+  int h,
+  float sigmaPx,
+  Stats* stats
+) {
+  const int reach = blurReachPx(sigmaPx);
+  const float padU =
+    (backdrop.u1 - backdrop.u0) * static_cast<float>(reach) / static_cast<float>(std::max(1, w));
+  const float padV =
+    (backdrop.v1 - backdrop.v0) * static_cast<float>(reach) / static_cast<float>(std::max(1, h));
+  const int pw = w + 2 * reach;
+  const int ph = h + 2 * reach;
+  const TextureWindow padded{
+    backdrop.texture, backdrop.u0 - padU, backdrop.v0 - padV, backdrop.u1 + padU, backdrop.v1 + padV
+  };
+  const TextureWindow blurred =
+    gaussianBlur(encoder, pipes, sampler, device, targets, padded, pw, ph, sigmaPx, stats);
+  const float du = (blurred.u1 - blurred.u0) / static_cast<float>(pw);
+  const float dv = (blurred.v1 - blurred.v0) / static_cast<float>(ph);
+  return TextureWindow{
+    blurred.texture,
+    blurred.u0 + du * static_cast<float>(reach),
+    blurred.v0 + dv * static_cast<float>(reach),
+    blurred.u1 - du * static_cast<float>(reach),
+    blurred.v1 - dv * static_cast<float>(reach)
+  };
 }
 
 void encodeGlassPlate(
@@ -519,7 +634,6 @@ void encodeGlassPlate(
   const Lens& mat,
   const GlassUniforms& gu,
   int pillCount,
-  void* sharp,
   void* dst,
   int iw,
   int ih,
@@ -530,17 +644,34 @@ void encodeGlassPlate(
   float u1,
   float v1
 ) {
+  void* const sharp = targets.glassSrc.native();
   if (!sharp) {
     return;
   }
-  void* blur = sharp;
+  const TextureWindow sharpWindow{sharp, u0, v0, u1, v1};
+  TextureWindow blur = sharpWindow;
   const float blurR = lensBlurRadius(mat);
-  if (blurR > 0.f && pipes.blur1d.native() && !mat.flatten) {
-    const float sigmaFull = blurR * pixelRatio * 0.5f;
-    blur = blurGlass(
-      encoder, pipes, sampler, device, targets, sharp, iw, ih, u0, v0, u1, v1, sigmaFull, drawStats
+  if (blurR > 0.f && pipes.blur1d.native() && !mat.flatten && targets.glassSrc.native()) {
+    const float sourceTexelV = 1.f / static_cast<float>(targets.glassSrc.height());
+    blur = runBlur(
+      encoder,
+      pipes,
+      sampler,
+      device,
+      targets,
+      sharpWindow,
+      iw,
+      ih,
+      glassPasses(blurR * pixelRatio * 0.5f),
+      sourceTexelV,
+      drawStats
     );
   }
+  GlassUniforms lens = gu;
+  lens.blurUv0[0] = blur.u0;
+  lens.blurUv0[1] = blur.v0;
+  lens.blurUv1[0] = blur.u1;
+  lens.blurUv1[1] = blur.v1;
   if (pipes.glass.native() && pillCount > 0) {
     gpu::PassDesc plate;
     plate.nativeColor = dst;
@@ -551,10 +682,10 @@ void encodeGlassPlate(
     gpu::Pass gp = encoder.beginPass(plate);
     setProjection(gp, proj);
     gp.setPipeline(pipes.glass);
-    gp.setBytes(0, &gu, sizeof(gu));
-    gp.setFragmentBytes(0, &gu, sizeof(gu));
+    gp.setBytes(0, &lens, sizeof(lens));
+    gp.setFragmentBytes(0, &lens, sizeof(lens));
     gp.setFragmentTexture(0, sharp);
-    gp.setFragmentTexture(1, blur ? blur : sharp);
+    gp.setFragmentTexture(1, blur.texture);
     gp.setFragmentSampler(0, sampler);
     gp.setFragmentSampler(1, sampler);
     gp.draw(6, 1, 0, 0);

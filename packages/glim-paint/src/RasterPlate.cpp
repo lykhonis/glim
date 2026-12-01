@@ -55,7 +55,6 @@ BackdropPill plateSpacePill(const Rect& r, float radius, Vec2 origin, float sx, 
 
 PlateSpec specFromGroup(const Group& g, Rect surface, float pr) {
   PlateSpec spec;
-  spec.sigma = snapBackdropSigma(g.params.backdropBlur) * pr * 0.5f;
   spec.flat = g.params.backdropFlat;
   BackdropPill pills[kMaxBackdropPills];
   spec.n = collectBackdropPills(g, pills).kept;
@@ -67,7 +66,6 @@ PlateSpec specFromGroup(const Group& g, Rect surface, float pr) {
 
 PlateSpec specFromIsolate(const Isolate& iso, float pr) {
   PlateSpec spec;
-  spec.sigma = iso.backdropSigma * pr * 0.5f;
   spec.flat = iso.backdropFlat;
   spec.n = std::min(kMaxBackdropPills, static_cast<int>(iso.backdropPills.size()));
   const float sx = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : pr;
@@ -218,6 +216,33 @@ void copyDestPlate(
       const float sx = src.origin.x + u * src.size.x;
       plate[static_cast<std::size_t>(y * iw + x)] = sampleDestBilinear(dest, dw, dh, sx, sy);
     }
+  }
+}
+
+void frostDestPlate(
+  std::vector<Pixel>& plate,
+  int iw,
+  int ih,
+  const std::vector<Pixel>& dest,
+  int dw,
+  int dh,
+  Rect src,
+  float sigmaPx
+) {
+  const int reach = blurReachPx(sigmaPx);
+  const int pw = iw + 2 * reach;
+  const int ph = ih + 2 * reach;
+  const float padX = src.size.x * static_cast<float>(reach) / static_cast<float>(std::max(1, iw));
+  const float padY = src.size.y * static_cast<float>(reach) / static_cast<float>(std::max(1, ih));
+  const Rect padded{
+    {src.origin.x - padX, src.origin.y - padY}, {src.size.x + 2.f * padX, src.size.y + 2.f * padY}
+  };
+  std::vector<Pixel> wide(static_cast<std::size_t>(pw * ph), Pixel{0, 0, 0, 0});
+  copyDestPlate(wide, pw, ph, dest, dw, dh, padded);
+  blurCheap(wide, pw, ph, sigmaPx);
+  for (int y = 0; y < ih; ++y) {
+    const auto row = wide.begin() + static_cast<std::ptrdiff_t>((y + reach) * pw + reach);
+    std::copy(row, row + iw, plate.begin() + static_cast<std::ptrdiff_t>(y * iw));
   }
 }
 

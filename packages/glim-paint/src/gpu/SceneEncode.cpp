@@ -429,7 +429,6 @@ DrawList Renderer::buildDrawList(
               pills[i].rect.origin.x -= surface.origin.x;
               pills[i].rect.origin.y -= surface.origin.y;
             }
-            const float sigma = snapBackdropSigma(child->params.backdropBlur);
             iso.plate = makePlate(
               0.f,
               0.f,
@@ -439,11 +438,11 @@ DrawList Renderer::buildDrawList(
               v0,
               u1,
               v1,
-              sigma,
               child->params.backdropFlat,
               pills,
               n
             );
+            iso.backdropSigma = snapBackdropSigma(child->params.backdropBlur) * localPr * 0.5f;
           }
           iso.content = std::make_unique<DrawList>(buildDrawList(
             *content,
@@ -467,10 +466,6 @@ DrawList Renderer::buildDrawList(
             iso.shadowBlit.rect[1] = dest.origin.y + sb.offset.y;
             iso.shadowBlit.rect[2] = dest.size.x;
             iso.shadowBlit.rect[3] = dest.size.y;
-            iso.shadowBlit.uv[0] = 0.f;
-            iso.shadowBlit.uv[1] = 0.f;
-            iso.shadowBlit.uv[2] = isoU1;
-            iso.shadowBlit.uv[3] = isoV1;
             iso.shadowBlit.extra[0] = tint.x;
             iso.shadowBlit.extra[1] = tint.y;
             iso.shadowBlit.extra[2] = tint.z;
@@ -613,7 +608,6 @@ void Renderer::submitList(gpu::CommandEncoder& encoder, const DrawList& list, gp
         iso.lens,
         iso.glassUniforms,
         iso.pillCount,
-        glassTex,
         ft->native(),
         iso.iw,
         iso.ih,
@@ -626,18 +620,35 @@ void Renderer::submitList(gpu::CommandEncoder& encoder, const DrawList& list, gp
       );
       submitList(encoder, *iso.content, glassTex ? gpu::LoadOp::Load : gpu::LoadOp::Clear);
     } else if (iso.backdrop && backdropTex) {
-      gpu::PassDesc plate;
-      plate.nativeColor = ft->native();
-      plate.load = gpu::LoadOp::Clear;
-      plate.clear = {0, 0, 0, 0};
-      plate.viewportW = iso.iw;
-      plate.viewportH = iso.ih;
-      gpu::Pass gp = encoder.beginPass(plate);
+      PlateInstance plate = iso.plate;
+      const TextureWindow frost = frostBackdrop(
+        encoder,
+        pipes_,
+        device_.nativeSampler(),
+        device_,
+        targets_,
+        {backdropTex, plate.uv[0], plate.uv[1], plate.uv[2], plate.uv[3]},
+        iso.iw,
+        iso.ih,
+        iso.backdropSigma,
+        &stats_
+      );
+      plate.uv[0] = frost.u0;
+      plate.uv[1] = frost.v0;
+      plate.uv[2] = frost.u1;
+      plate.uv[3] = frost.v1;
+      gpu::PassDesc plateDesc;
+      plateDesc.nativeColor = ft->native();
+      plateDesc.load = gpu::LoadOp::Clear;
+      plateDesc.clear = {0, 0, 0, 0};
+      plateDesc.viewportW = iso.iw;
+      plateDesc.viewportH = iso.ih;
+      gpu::Pass gp = encoder.beginPass(plateDesc);
       setProjection(gp, iso.localProj);
       gp.setPipeline(pipes_.blur.native() ? pipes_.blur : pipes_.blitLinear);
-      gp.setBytes(0, &iso.plate, sizeof(iso.plate));
-      gp.setFragmentBytes(0, &iso.plate, sizeof(iso.plate));
-      gp.setFragmentTexture(0, backdropTex);
+      gp.setBytes(0, &plate, sizeof(plate));
+      gp.setFragmentBytes(0, &plate, sizeof(plate));
+      gp.setFragmentTexture(0, frost.texture);
       gp.setFragmentSampler(0, device_.nativeSampler());
       gp.draw(6, 1, 0, 0);
       stats_.draws += 1;
@@ -646,81 +657,73 @@ void Renderer::submitList(gpu::CommandEncoder& encoder, const DrawList& list, gp
     } else {
       submitList(encoder, *iso.content, gpu::LoadOp::Clear);
       if (iso.contentBlur) {
-        if (iso.contentSigma > 0.01f && pipes_.blur1d.native()) {
-          void* blurred = blurGlass(
+        const TextureWindow blurred = gaussianBlur(
+          encoder,
+          pipes_,
+          device_.nativeSampler(),
+          device_,
+          targets_,
+          {ft->native(), 0.f, 0.f, iso.composite.uv[2], iso.composite.uv[3]},
+          iso.iw,
+          iso.ih,
+          iso.contentSigma,
+          &stats_
+        );
+        if (blurred.texture != ft->native()) {
+          blitTexture(
             encoder,
             pipes_,
             device_.nativeSampler(),
-            device_,
-            targets_,
+            stats_,
             ft->native(),
             iso.iw,
             iso.ih,
+            blurred.texture,
             0.f,
             0.f,
+            static_cast<float>(iso.iw),
+            static_cast<float>(iso.ih),
+            blurred.u0,
+            blurred.v0,
+            blurred.u1,
+            blurred.v1,
             1.f,
             1.f,
-            iso.contentSigma,
-            &stats_
+            1.f,
+            1.f
           );
-          if (blurred) {
-            blitTexture(
-              encoder,
-              pipes_,
-              device_.nativeSampler(),
-              stats_,
-              ft->native(),
-              iso.iw,
-              iso.ih,
-              blurred,
-              0.f,
-              0.f,
-              static_cast<float>(iso.iw),
-              static_cast<float>(iso.ih),
-              0.f,
-              0.f,
-              1.f,
-              1.f,
-              1.f,
-              1.f,
-              1.f,
-              1.f
-            );
-          }
         }
         ++stats_.contentBlurCount;
       }
     }
     // Shadow blur begins its own passes: run it while the main
     // pass is still ended (before resumePass). Drawing stays after.
-    void* shadowTex = ft->native();
-    if (iso.shadow && iso.shadowSigma > 0.01f && pipes_.blur1d.native()) {
-      void* blurred = blurGlass(
+    TextureWindow shadowSrc{ft->native(), 0.f, 0.f, iso.composite.uv[2], iso.composite.uv[3]};
+    if (iso.shadow) {
+      shadowSrc = gaussianBlur(
         encoder,
         pipes_,
         device_.nativeSampler(),
         device_,
         targets_,
-        ft->native(),
+        shadowSrc,
         iso.iw,
         iso.ih,
-        0.f,
-        0.f,
-        1.f,
-        1.f,
         iso.shadowSigma,
         &stats_
       );
-      if (blurred) {
-        shadowTex = blurred;
-      }
     }
     resumePass();
     scissorFor(iso.resumeClip);
     if (iso.shadow) {
+      Renderer::BlitInstance shadowBlit = iso.shadowBlit;
+      shadowBlit.uv[0] = shadowSrc.u0;
+      shadowBlit.uv[1] = shadowSrc.v0;
+      shadowBlit.uv[2] = shadowSrc.u1;
+      shadowBlit.uv[3] = shadowSrc.v1;
       pass.setPipeline(pipes_.blitLinear);
-      pass.setBytes(0, &iso.shadowBlit, sizeof(iso.shadowBlit));
-      pass.setFragmentTexture(0, shadowTex);
+      pass.setBytes(0, &shadowBlit, sizeof(shadowBlit));
+      pass.setFragmentTexture(0, shadowSrc.texture);
       pass.setFragmentSampler(0, device_.nativeSampler());
       pass.draw(6, 1, 0, 0);
       stats_.draws += 1;

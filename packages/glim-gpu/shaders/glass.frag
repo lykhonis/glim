@@ -24,6 +24,8 @@ struct GlassUniforms {
     vec2 swellScale;
     float swellPhase;
     float _padS;
+    vec2 blurUv0;
+    vec2 blurUv1;
 };
 
 layout(std430, set = 0, binding = 0) readonly buffer Instances {
@@ -292,7 +294,7 @@ void main() {
     const vec2 uvL = mix(u.destUv0, u.destUv1, uvIso);
     // Clear is sharp: no interior frost. Regular keeps the milk blur core.
     const float frost = (u.blurEdge > 0.5) ? 0.88 : 0.0;
-    const vec3 pane = mix(textureLod(sampler2D(u_sharp, samp), uvL, 0.0).rgb, textureLod(sampler2D(u_blur, samp), uvIso, 0.0).rgb, frost);
+    const vec3 pane = mix(textureLod(sampler2D(u_sharp, samp), uvL, 0.0).rgb, textureLod(sampler2D(u_blur, samp), mix(u.blurUv0, u.blurUv1, uvIso), 0.0).rgb, frost);
     // Outside the wrap band the refracted sample has zero weight: skip
     // its texture reads (most of a pane's pixels).
     vec3 sampleRgb = pane;
@@ -311,7 +313,7 @@ void main() {
         } else {
             wrapRgb = textureLod(sampler2D(u_sharp, samp), uvW, 0.0).rgb;
         }
-        wrapRgb = mix(wrapRgb, textureLod(sampler2D(u_blur, samp), uvIsoW, 0.0).rgb, frost);
+        wrapRgb = mix(wrapRgb, textureLod(sampler2D(u_blur, samp), mix(u.blurUv0, u.blurUv1, uvIsoW), 0.0).rgb, frost);
         const float wrapMix = pow(clamp(wrapX, 0.0, 1.0), (u.blurEdge > 0.5) ? 1.25 : 1.0);
         sampleRgb = mix(pane, wrapRgb, wrapMix);
     }

@@ -20,8 +20,16 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], texture2d<float> tex [[
     fs_main_out out = {};
     float sigma = fast::max(in.v_extra.x, 0.001000000047497451305389404296875);
     int radius = clamp(int(ceil(3.0 * sigma)), 1, 12);
-    int2 ts = int2(tex.get_width(), tex.get_height());
-    float2 texel = float2(in.v_extra.y / fast::max(float(ts.x), 1.0), in.v_extra.z / fast::max(float(ts.y), 1.0));
+    float2 _39;
+    if (in.v_extra.y != 0.0)
+    {
+        _39 = float2(in.v_extra.w, 1000000.0);
+    }
+    else
+    {
+        _39 = float2(1000000.0, in.v_extra.w);
+    }
+    float2 last = _39;
     float4 acc = float4(0.0);
     float wt = 0.0;
     for (int k = -12; k <= 12; k++)
@@ -32,7 +40,7 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], texture2d<float> tex [[
         }
         float d = float(k) / sigma;
         float w = exp(((-0.5) * d) * d);
-        acc += (tex.sample(samp, (in.v_uv + (texel * float(k))), level(0.0)) * w);
+        acc += (tex.sample(samp, fast::min(in.v_uv + (in.v_extra.yz * float(k)), last), level(0.0)) * w);
         wt += w;
     }
     out.out_color = acc / float4(fast::max(wt, 9.9999997473787516355514526367188e-06));

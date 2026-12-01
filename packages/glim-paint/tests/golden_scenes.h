@@ -66,6 +66,11 @@ inline std::optional<Scene> named(std::string_view name) {
                    blur_cases::record(ctx, blur_cases::Scene::Frost);
                  }};
   }
+  if (name == "blur-content") {
+    return Scene{blur_cases::kLogical, [](glim::paint::Context& ctx) {
+                   blur_cases::record(ctx, blur_cases::Scene::Content);
+                 }};
+  }
   return std::nullopt;
 }
 

@@ -10,7 +10,6 @@
 namespace glim::paint::raster {
 
 struct PlateSpec {
-  float sigma = 0;
   float mergeK = 0;
   bool flat = false;
   float pr = 1.f;
@@ -41,6 +40,20 @@ void copyDestPlate(
   int dw,
   int dh,
   Rect src
+);
+
+// The dest under src, blurred by sigmaPx into the iw x ih plate. It reads
+// blurReachPx past src's edges so they see what lies there, as the GPU's
+// frostBackdrop does.
+void frostDestPlate(
+  std::vector<Pixel>& plate,
+  int iw,
+  int ih,
+  const std::vector<Pixel>& dest,
+  int dw,
+  int dh,
+  Rect src,
+  float sigmaPx
 );
 
 }  // namespace glim::paint::raster
