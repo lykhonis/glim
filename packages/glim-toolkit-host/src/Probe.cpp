@@ -297,11 +297,7 @@ bool Probe::ensureGpu() {
 #else
   if (gpu_) return true;
   gpu::DeviceCreateInfo info{};
-#if defined(__APPLE__)
-  info.backend = gpu::Backend::Metal;
-#else
-  info.backend = gpu::Backend::Vulkan;
-#endif
+  info.backend = gpu::kBuildBackend;
   auto created = gpu::Device::create(info);
   if (!created.ok()) {
     out_ << "gpu device: " << created.message() << "\n";
