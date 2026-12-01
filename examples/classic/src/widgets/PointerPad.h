@@ -21,6 +21,8 @@ struct PointerPad {
   float width = 0.0f;
   float height = 0.0f;
   toolkit::State<std::optional<float>> pointer;
+  // Between the pad's own press and its release.
+  toolkit::State<bool> held = {"pad-held", false};
   std::function<void(float x)> release;
   std::vector<toolkit::Block> children;
 
@@ -43,6 +45,7 @@ struct PointerPad {
   bool handleAt(const toolkit::Box& box, const toolkit::Event& ev)
     const {
     if (auto d = ev.as<toolkit::PointerDown>()) {
+      held = true;
       pointer = d->get().x;
       return true;
     }
@@ -52,13 +55,16 @@ struct PointerPad {
     };
     if (auto m = ev.as<toolkit::PointerMove>()) {
       const toolkit::PointerMove& p = m->get();
-      if (!p.pressed) return false;
+      // Only the pad's own press scrubs, not a drag that entered it.
+      if (!p.pressed || !*held) return false;
       // A drag that leaves lets go.
       pointer =
         inside(p.x, p.y) ? std::optional<float>(p.x) : std::nullopt;
       return true;
     }
     if (auto u = ev.as<toolkit::PointerUp>()) {
+      if (!*held) return false;
+      held = false;
       pointer = std::nullopt;
       // The release reaches the pad wherever it lands; only one on it
       // counts.

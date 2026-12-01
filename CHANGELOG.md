@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Changed (classic): the Dock scrubs and launches only for a press on it. A drag pressed on the wallpaper that entered the Dock used to magnify it and launch the icon it was released on.
 - Changed (toolkit): `slider(Slider{...})` is composed: `adjustable` over a `SliderTrack` that paints the track. Its API, a11y (`Slider`, range, steps) and pixels are unchanged; the tree has one more node (`SliderTrack`), and its paint is recorded under its own `Slider` entry. `adjustable`'s `drag` mapping returns `std::optional<float>`: none leaves the value as it is.
 - Changed (toolkit): a slider follows only a drag that pressed on it. A drag pressed beside it that crossed it used to set it.
 - Fixed (toolkit): the node that took a press hears its release wherever it lands (`Screen::pointerUp` delivers it through the node's plane map, as it does pressed moves). A release outside a dragged node used to go to whatever lay under it, so per-press state (a drag's tracking, a ruler's grab) stayed set. `dispatchCaptured` returns `std::optional<bool>`: none when the capture is stale, else whether the node handled the event. classic's Dock launches only on a release over the Dock.

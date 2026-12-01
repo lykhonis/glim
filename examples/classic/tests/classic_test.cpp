@@ -805,6 +805,12 @@ void testDockInput() {
   assert(!d.pointer());
   d.release({centerOf(2).x, 200});
   assert(!has(d.a11y(), "Mail * value=running"));
+  // A drag pressed on the wallpaper that enters the Dock is not the
+  // Dock's: no scrub, and releasing on an icon opens nothing.
+  d.drag({centerOf(2).x, 300}, centerOf(2), 4);
+  assert(!d.pointer());
+  d.release(centerOf(2));
+  assert(!has(d.a11y(), "Mail * value=running"));
   // A tap opens; the keyboard opens the focused icon too.
   d.tapOn("Clock");
   assert(has(d.a11y(), "Clock * value=running"));
