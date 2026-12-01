@@ -307,12 +307,12 @@ void appendShape(
     flattenPolyline(*pl, strips);
     emitStrips(strips, clip, pl->matter, quads, gradients);
   } else if (const auto* b = std::get_if<Blit>(&shape)) {
-    if (clip.active && (clip.rect.size.x <= 0.f || clip.rect.size.y <= 0.f)) {
+    if (emptyClip(clip)) {
       return;
     }
     blits.push_back(toBlitQuad(*b));
   } else if (const auto* run = std::get_if<GlyphRun>(&shape)) {
-    if (clip.active && (clip.rect.size.x <= 0.f || clip.rect.size.y <= 0.f)) {
+    if (emptyClip(clip)) {
       return;
     }
     appendGlyphs(blits, *run);

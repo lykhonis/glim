@@ -166,7 +166,7 @@ float clipCoverageAt(const ClipState& clip, float px, float py) {
   if (!clip.active) {
     return 1.f;
   }
-  if (clip.rect.size.x <= 0.f || clip.rect.size.y <= 0.f) {
+  if (emptyClip(clip)) {
     return 0.f;
   }
   return roundedCoverage(clip.rect, clip.radius, px, py);

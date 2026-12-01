@@ -303,7 +303,7 @@ void clipStrips(std::vector<Strip>& strips, const ClipState& clip) {
   if (!clip.active) {
     return;
   }
-  if (clip.rect.size.x <= 0.f || clip.rect.size.y <= 0.f) {
+  if (emptyClip(clip)) {
     strips.clear();
     return;
   }

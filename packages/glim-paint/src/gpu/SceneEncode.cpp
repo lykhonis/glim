@@ -144,6 +144,11 @@ DrawList Renderer::buildDrawList(
   const auto emitTree =
     [&](auto& self, const Group& g, const Mat4& extra, const ClipState& parentClip) -> void {
     const ClipState clip = intersectClip(parentClip, clipOf(g.params, extra));
+    // Nothing inside can show, and the scissor cannot say so: it falls back
+    // to the whole target. The group records nothing.
+    if (emptyClip(clip)) {
+      return;
+    }
     ensureBlend(g.params.blend);
     flushActive(activeBlend);
     scissorFor(clip);
@@ -510,7 +515,7 @@ void Renderer::submitList(gpu::CommandEncoder& encoder, const DrawList& list, gp
   const auto scissorFor = [&](const ClipState& clip) {
     const int vw = std::max(0, viewportW);
     const int vh = std::max(0, viewportH);
-    if (!clip.active || vw <= 0 || vh <= 0 || clip.rect.size.x <= 0.f || clip.rect.size.y <= 0.f) {
+    if (!clip.active || vw <= 0 || vh <= 0 || emptyClip(clip)) {
       pass.setScissor(0, 0, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh));
       return;
     }

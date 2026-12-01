@@ -50,6 +50,11 @@ inline std::optional<Scene> named(std::string_view name) {
                    clip_cases::record(ctx, clip_cases::Scene::Nested);
                  }};
   }
+  if (name == "clip-empty") {
+    return Scene{clip_cases::kLogical, [](glim::paint::Context& ctx) {
+                   clip_cases::record(ctx, clip_cases::Scene::Empty);
+                 }};
+  }
   return std::nullopt;
 }
 

@@ -354,6 +354,35 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  // Disjoint nested clips leave nothing to show: no shape and no isolate.
+  glim::paint::Context emptyCtx;
+  emptyCtx.setSize({200, 100});
+  emptyCtx.beginFrame();
+  glim::paint::GroupParams left;
+  left.clip = glim::Rect{{0, 0}, {80, 100}};
+  emptyCtx.pushGroup(left);
+  emptyCtx.setFillColor(0x302060ff);
+  emptyCtx.fill(glim::Rect{{10, 10}, {60, 60}});
+  glim::paint::GroupParams right;
+  right.clip = glim::Rect{{120, 0}, {80, 100}};
+  emptyCtx.pushGroup(right);
+  emptyCtx.setFillColor(0xe0604aff);
+  emptyCtx.fillRounded(glim::Rect{{0, 0}, {200, 100}}, glim::Radius{12.f});
+  glim::paint::GroupParams half;
+  half.opacity = 0.5f;
+  emptyCtx.pushGroup(half);
+  emptyCtx.fill(glim::Rect{{0, 20}, {200, 20}});
+  emptyCtx.popGroup();
+  emptyCtx.popGroup();
+  emptyCtx.popGroup();
+  emptyCtx.finish();
+  const glim::paint::FramePacket emptyPkt = glim::paint::encode(emptyCtx.scene(), 1.f);
+  if (emptyPkt.quads.size() != 1 || !emptyPkt.isolates.empty()) {
+    std::cerr << "disjoint clips should keep only the outer fill, got " << emptyPkt.quads.size()
+              << " quads and " << emptyPkt.isolates.size() << " isolates\n";
+    return EXIT_FAILURE;
+  }
+
   std::cout << "encode_test ok\n";
   return EXIT_SUCCESS;
 }

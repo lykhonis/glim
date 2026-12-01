@@ -11,7 +11,7 @@ using glim::Rect;
 
 constexpr glim::Vec2 kLogical{320, 120};
 
-enum class Scene { Nested };
+enum class Scene { Nested, Empty };
 
 inline glim::Mat4 tiltAbout(float cx, float cy, float radians) {
   return glim::Mat4::translate(cx, cy) * glim::Mat4::perspective(300) *
@@ -64,10 +64,41 @@ inline void recordNested(glim::paint::Context& ctx) {
   ctx.popGroup();
 }
 
-inline void record(glim::paint::Context& ctx, Scene) {
+// Disjoint nested clips leave nothing to show: every kind of content
+// inside them, instanced, tessellated or isolated, draws nothing.
+inline void recordEmpty(glim::paint::Context& ctx) {
+  glim::paint::GroupParams outer;
+  outer.clip = Rect{{20, 20}, {120, 80}};
+  ctx.pushGroup(outer);
+  ctx.setFillColor(0x302060ff);
+  ctx.fill(Rect{{30, 30}, {100, 60}});
+  glim::paint::GroupParams inner;
+  inner.clip = Rect{{180, 20}, {120, 80}};
+  ctx.pushGroup(inner);
+  ctx.setFillColor(0xe0604aff);
+  ctx.fillRounded(Rect{{10, 10}, {300, 100}}, glim::Radius{12.f});
+  ctx.setFillColor(0x58b8ffff);
+  ctx.fill(Rect{{10, 50}, {300, 20}});
+  ctx.setFillColor(0xffe060ff);
+  ctx.strokeRect(Rect{{16, 16}, {288, 88}}, glim::Radius{10.f}, 3.f);
+  glim::paint::GroupParams faded;
+  faded.opacity = 0.7f;
+  ctx.pushGroup(faded);
+  ctx.setFillColor(0x40c080ff);
+  ctx.fill(Rect{{10, 30}, {300, 10}});
+  ctx.popGroup();
+  ctx.popGroup();
+  ctx.popGroup();
+}
+
+inline void record(glim::paint::Context& ctx, Scene scene) {
   ctx.setFillColor(0x202428ff);
   ctx.fill(Rect::fromSize(kLogical));
-  recordNested(ctx);
+  if (scene == Scene::Nested) {
+    recordNested(ctx);
+  } else {
+    recordEmpty(ctx);
+  }
 }
 
 }  // namespace clip_cases

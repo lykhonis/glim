@@ -56,6 +56,12 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 800, .maxChannelDelta = 64}
               : glim::examples::GpuBand{.maxOverDelta = 3400, .maxChannelDelta = 64};
   }
+  // Disjoint nested clips, pinned 2026-12-01 on Metal: only whole-pixel
+  // fills remain, so every renderer matches exactly. Drawing under the
+  // empty clip measured 89724 / 223 (1x) and 363208 / 223 (2x).
+  if (scene == "clip-empty") {
+    return glim::examples::GpuBand{.maxOverDelta = 0, .maxChannelDelta = 0};
+  }
   return std::nullopt;
 }
 

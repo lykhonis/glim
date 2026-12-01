@@ -16,6 +16,11 @@ struct ClipState {
   Radius radius{};
 };
 
+// A clip that lets nothing show, as disjoint nested clips leave.
+inline bool emptyClip(const ClipState& c) {
+  return c.active && (c.rect.size.x <= 0.f || c.rect.size.y <= 0.f);
+}
+
 struct StripSpan {
   float x0 = 0;
   float x1 = 0;
