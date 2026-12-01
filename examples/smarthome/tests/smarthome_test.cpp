@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
   assert(mapKey(glim::shell::Key::DpadDown) == Key::Down);
   assert(mapKey(glim::shell::Key::Enter) == Key::Activate);
   assert(mapKey(glim::shell::Key::DpadCenter) == Key::Activate);
-  assert(!mapKey(glim::shell::Key::Escape));
+  assert(mapKey(glim::shell::Key::Escape) == Key::Cancel);
   assert(!mapKey(glim::shell::Key::Unknown));
 
   // Home domain: plain values in, display strings out.

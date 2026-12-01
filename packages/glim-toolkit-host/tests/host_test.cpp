@@ -561,7 +561,7 @@ int main() {
   assert(mapKey(Key::DpadDown) == glim::toolkit::Key::Down);
   assert(mapKey(Key::Enter) == glim::toolkit::Key::Activate);
   assert(mapKey(Key::DpadCenter) == glim::toolkit::Key::Activate);
-  assert(!mapKey(Key::Escape));
+  assert(mapKey(Key::Escape) == glim::toolkit::Key::Cancel);
   assert(!mapKey(Key::Unknown));
 
   // A11y bridge mapping: roles, id fallback for labels, range values, flags, parents.

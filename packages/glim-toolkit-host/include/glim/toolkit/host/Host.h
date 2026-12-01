@@ -62,7 +62,6 @@ struct Frame {
   shell::Window& window;
   Vec2 size;
   Rect safeArea;
-  bool reduceTransparency = false;
   float time = 0.f;
 #if !GLIM_SOFTWARE
   gpu::Device& device;

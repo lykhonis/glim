@@ -44,6 +44,8 @@ std::optional<Key> mapKey(shell::Key key) {
     case shell::Key::Enter:
     case shell::Key::DpadCenter:
       return Key::Activate;
+    case shell::Key::Escape:
+      return Key::Cancel;
     default:
       return std::nullopt;
   }
@@ -168,7 +170,6 @@ int run(
 #endif
   const auto start = std::chrono::steady_clock::now();
   TickInterval loopTicks;
-  bool reduceTransparency = false;
   float lastFrameMs = 0.f;
   FramePacer pacer;
 
@@ -213,7 +214,6 @@ int run(
       window,
       window.size(),
       window.safeArea(),
-      reduceTransparency,
       t,
 #if !GLIM_SOFTWARE
       device,
@@ -406,11 +406,6 @@ int run(
     if (e.type() == T::WindowClosed) {
       reportDrive();
       shell::RunLoop().stop();
-      return;
-    }
-    if (e.type() == T::KeyDown && e.key() == shell::Key::Escape) {
-      reduceTransparency = !reduceTransparency;
-      invalidate();
       return;
     }
     if (e.type() == T::PointerDown && e.button() == shell::PointerButton::Right) {

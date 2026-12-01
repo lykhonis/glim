@@ -422,6 +422,13 @@ void testMenuBar() {
   // A press elsewhere closes the menu and goes no further.
   d.press(900, 400);
   assert(!menus().open);
+  // Escape (Cancel) closes the open menu from its focused title.
+  d.tapOn("menu/Edit");
+  assert(menus().open == 2u);
+  const auto escape = host::mapKey(glim::shell::Key::Escape);
+  assert(escape);
+  d.key(*escape);
+  assert(!menus().open);
   // File saves and starts a new note.
   d.tapOn("menu/File");
   d.tapOn("menu/File/Save");

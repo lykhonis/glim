@@ -1,5 +1,8 @@
 #include <iostream>
 
+#include <optional>
+
+#include "Demo.h"
 #include "Glass.h"
 #include "glim/shell/Main.h"
 #include "glim/toolkit.h"
@@ -31,6 +34,7 @@ GLIM_APP_MAIN(argc, argv) {
   // The stripes and lenses animate forever: a frame watch that never
   // settles.
   static glim::toolkit::Store::Watch watch;
+  static std::optional<glim::toolkit::State<bool>> flat;
   return host::run(
     {
       .title = "Glim Glass",
@@ -47,11 +51,12 @@ GLIM_APP_MAIN(argc, argv) {
           return true;
         });
       }
-      return glim::toolkit::Block{};
+      flat.emplace(glim::toolkit::rootScope(e).state("flat", false));
+      return glassRoot(*flat);
     },
     [](host::Frame& f, const glim::toolkit::Block&, const glim::toolkit::Box&) {
       recordGlass(
-        f.context, f.size, f.time, f.safeArea, f.reduceTransparency
+        f.context, f.size, f.time, f.safeArea, flat && **flat
       );
     }
   );

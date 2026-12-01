@@ -225,7 +225,17 @@ Block menuBar(const MenuBarView& v, Vec2 screen) {
   bar.children.push_back(
     column(translate(kButtonsCorner.x, 0), std::move(titles))
   );
-  return bar;
+  // Cancel closes the open menu; a pressed title holds focus, so it
+  // reaches the bar.
+  return finish(
+    std::move(bar),
+    onKey([set = v.set,
+           open = v.state.open.has_value()](const KeyPress& k) {
+      if (k.key != Key::Cancel || !open) return KeyResult::Pass;
+      set({});
+      return KeyResult::Consumed;
+    })
+  );
 }
 
 Block aboutPanel(const AboutView& v, Vec2 screen) {
