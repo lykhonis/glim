@@ -50,23 +50,13 @@ foreach(_scene nested empty rounded)
             ARGS clip-${_scene} ${_ratio})
     endforeach()
 endforeach()
-foreach(_scene frost content)
-    foreach(_ratio 1 2)
-        glim_add_gpu_golden(paint-blur-${_scene}-${_ratio}x
-            GOLDEN "${_glim_paint_tests}/golden/blur-${_scene}-${_ratio}x.png"
-            SOURCES "${_glim_paint_tests}/scene_gpu_golden.cpp"
-            ARGS blur-${_scene} ${_ratio})
-    endforeach()
-endforeach()
 
-# The toolkit tags' goldens (packages/glim-toolkit-host/tests/tag_scenes.h).
-set(_glim_tags "${CMAKE_SOURCE_DIR}/packages/glim-toolkit-host/tests")
-foreach(_scene clip blur backdrop)
-    foreach(_ratio 1 2)
-        glim_add_gpu_golden(toolkit-${_scene}-${_ratio}x
-            GOLDEN "${_glim_tags}/golden/${_scene}-${_ratio}x.png"
-            SOURCES "${_glim_tags}/tag_gpu_golden.cpp"
-            LIBS glim::toolkit-host
-            ARGS ${_scene} ${_ratio})
-    endforeach()
+# The toolkit's clip() goldens (packages/glim-toolkit-host/tests).
+set(_glim_clip "${CMAKE_SOURCE_DIR}/packages/glim-toolkit-host/tests")
+foreach(_ratio 1 2)
+    glim_add_gpu_golden(toolkit-clip-${_ratio}x
+        GOLDEN "${_glim_clip}/golden/clip-${_ratio}x.png"
+        SOURCES "${_glim_clip}/clip_gpu_golden.cpp"
+        LIBS glim::toolkit-host
+        ARGS ${_ratio})
 endforeach()

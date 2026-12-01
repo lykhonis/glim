@@ -553,7 +553,7 @@ int main() {
       "blurEdge",      "dimmer",           "lumaOn",           "dispersion", "ior",
       "thickness",     "refDistance",      "material",         "transmit",   "rippleAmp",
       "timeSec",       "envSoft",          "absorbK",          "swellAmp",   "swellScale",
-      "envLight",      "swellPhase",       "blurUv0",          "blurUv1",
+      "envLight",      "swellPhase",
     };
     for (const char* rel : shaders) {
       const std::string path = root + rel;

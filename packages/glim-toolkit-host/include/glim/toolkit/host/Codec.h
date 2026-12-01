@@ -98,7 +98,7 @@ inline Box getBox(Reader& r) {
 inline void encodeOps(const std::vector<Op>& ops, std::vector<std::uint8_t>& out) {
   const char* magic = "GLIMUI02";
   for (int i = 0; i < 8; ++i) detail::putU8(out, static_cast<std::uint8_t>(magic[i]));
-  detail::putU16(out, 11);  // v11: PushBlur, PushBackdrop; v10: clear glass is a material
+  detail::putU16(out, 10);  // v10: clear glass is a material; v9: PushTransform matrix
   detail::putU32(out, static_cast<std::uint32_t>(ops.size()));
   for (const auto& o : ops) {
     detail::putU8(out, static_cast<std::uint8_t>(o.kind));
@@ -132,11 +132,6 @@ inline void encodeOps(const std::vector<Op>& ops, std::vector<std::uint8_t>& out
            {o.fade.from.x, o.fade.from.y, o.fade.to.x, o.fade.to.y, o.fade.fromAlpha, o.fade.toAlpha
            })
         detail::putF32(out, f);
-    } else if (o.kind == K::PushBlur) {
-      detail::putF32(out, o.blur);
-    } else if (o.kind == K::PushBackdrop) {
-      detail::putI32(out, o.radius);
-      detail::putF32(out, o.blur);
     } else if (o.kind == K::FillRadial) {
       detail::putI32(out, o.radius);
       detail::putU32(out, o.rgba);
@@ -201,7 +196,7 @@ inline bool decodeOps(const std::uint8_t* data, std::size_t size, std::vector<Op
   for (int i = 0; i < 8; ++i)
     if (r.u8() != static_cast<std::uint8_t>(magic[i])) return false;
   const std::uint16_t ver = r.u16();
-  if (ver < 1 || ver > 11) return false;
+  if (ver < 1 || ver > 10) return false;
   std::uint32_t count = r.u32();
   if (!r.ok) return false;
   out.clear();
@@ -273,13 +268,6 @@ inline bool decodeOps(const std::uint8_t* data, std::size_t size, std::vector<Op
             &o.fade.fromAlpha,
             &o.fade.toAlpha})
         *f = r.f32();
-    } else if (o.kind == K::PushBlur) {
-      if (ver < 11) return false;
-      o.blur = r.f32();
-    } else if (o.kind == K::PushBackdrop) {
-      if (ver < 11) return false;
-      o.radius = r.i32();
-      o.blur = r.f32();
     } else if (o.kind == K::PushTransform) {
       if (ver >= 9) {
         for (float& f : o.matrix.m) f = r.f32();

@@ -71,21 +71,6 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 13000, .maxChannelDelta = 160}
               : glim::examples::GpuBand{.maxOverDelta = 0, .maxChannelDelta = 0};
   }
-  // Blur tiers, pinned 2026-12-01 on Metal. Both renderers run one
-  // Gaussian per sigma (BlurPlan.h), so content blur matches (1x 6 / 3, 2x
-  // 20 / 4) and inside each frost plate pixels agree within 3 levels; the
-  // rest is the plate's rounded edge, antialiased over 1.5 px on the CPU
-  // and one fwidth on the GPU (1x 5478 / 123, 2x 7814 / 124). The GPU's
-  // old fixed 5x5 frost tap measured 45784 / 125 and 200415 / 128, and its
-  // old separable blur, stretched across bucketed targets, 68697 / 190 and
-  // 285798 / 193 on content.
-  if (scene == "blur-frost") {
-    return hi ? glim::examples::GpuBand{.maxOverDelta = 8100, .maxChannelDelta = 128}
-              : glim::examples::GpuBand{.maxOverDelta = 5700, .maxChannelDelta = 128};
-  }
-  if (scene == "blur-content") {
-    return glim::examples::GpuBand{.maxOverDelta = 200, .maxChannelDelta = 8};
-  }
   return std::nullopt;
 }
 

@@ -343,6 +343,7 @@ Pixel shadeGlass(
 }  // namespace
 
 void maskFrostPlate(std::vector<Pixel>& plate, int iw, int ih, const PlateSpec& spec) {
+  const float frost = spec.flat ? 0.f : 0.07f + 0.12f * std::clamp(spec.sigma / 16.f, 0.f, 1.f);
   PlateSpec field = spec;
   if (field.n <= 0) {
     field.n = 1;
@@ -367,6 +368,10 @@ void maskFrostPlate(std::vector<Pixel>& plate, int iw, int ih, const PlateSpec& 
         p.g = tint;
         p.b = tint;
         p.a = 1.f;
+      } else if (frost > 0.f) {
+        p.r = p.r + (1.f - p.r) * frost;
+        p.g = p.g + (1.f - p.g) * frost;
+        p.b = p.b + (1.f - p.b) * frost;
       }
       p.r *= mask;
       p.g *= mask;

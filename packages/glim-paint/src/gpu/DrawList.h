@@ -80,9 +80,8 @@ struct DrawList::Isolate {
   float dv0 = 0.f;
   float du1 = 1.f;
   float dv1 = 1.f;
-  // Backdrop plate, frosted by backdropSigma target pixels.
+  // Backdrop plate.
   PlateInstance plate{};
-  float backdropSigma = 0.f;
   // Content blur, in target pixels; 0 when the Group has none.
   bool contentBlur = false;
   float contentSigma = 0.f;

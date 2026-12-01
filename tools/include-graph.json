@@ -178,7 +178,6 @@
     },
     "glim-toolkit-host": {
       "lib": [
-        "glim/assert.h",
         "glim/gpu/",
         "glim/image/",
         "glim/math.h",

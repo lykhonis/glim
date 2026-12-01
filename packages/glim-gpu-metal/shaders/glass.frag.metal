@@ -63,8 +63,6 @@ struct GlassUniforms
     float2 swellScale;
     float swellPhase;
     float _padS;
-    float2 blurUv0;
-    float2 blurUv1;
 };
 
 struct Instances
@@ -535,7 +533,7 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], const device Instances&
     float2 uvIso = fast::clamp(in.v_uv + bodyOff, float2(0.001000000047497451305389404296875), float2(0.999000012874603271484375));
     float2 uvL = mix(_310.u.destUv0, _310.u.destUv1, uvIso);
     float frost = (_310.u.blurEdge > 0.5) ? 0.87999999523162841796875 : 0.0;
-    float3 pane = mix(u_sharp.sample(samp, uvL, level(0.0)).xyz, u_blur.sample(samp, mix(_310.u.blurUv0, _310.u.blurUv1, uvIso), level(0.0)).xyz, float3(frost));
+    float3 pane = mix(u_sharp.sample(samp, uvL, level(0.0)).xyz, u_blur.sample(samp, uvIso, level(0.0)).xyz, float3(frost));
     float3 sampleRgb = pane;
     if (wrapX > 0.0)
     {
@@ -555,7 +553,7 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], const device Instances&
         {
             wrapRgb = u_sharp.sample(samp, uvW, level(0.0)).xyz;
         }
-        wrapRgb = mix(wrapRgb, u_blur.sample(samp, mix(_310.u.blurUv0, _310.u.blurUv1, uvIsoW), level(0.0)).xyz, float3(frost));
+        wrapRgb = mix(wrapRgb, u_blur.sample(samp, uvIsoW, level(0.0)).xyz, float3(frost));
         float wrapMix = powr(fast::clamp(wrapX, 0.0, 1.0), (_310.u.blurEdge > 0.5) ? 1.25 : 1.0);
         sampleRgb = mix(pane, wrapRgb, float3(wrapMix));
     }
@@ -728,16 +726,16 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], const device Instances&
         float param_19 = _310.u.swellPhase;
         float3 sw = swellAt(param_18, param_19);
         color_1 *= (1.0 + (((0.23000000417232513427734375 * _310.u.swellAmp) * sw.z) * depthW));
-        float _2234;
+        float _2222;
         if (_310.u.rippleAmp > 0.0)
         {
-            _2234 = fast::clamp(((rip.x + rip.y) * 0.25) + 0.5, 0.0, 1.0);
+            _2222 = fast::clamp(((rip.x + rip.y) * 0.25) + 0.5, 0.0, 1.0);
         }
         else
         {
-            _2234 = 0.0;
+            _2222 = 0.0;
         }
-        float crest = _2234;
+        float crest = _2222;
         float rimWw = fast::clamp(wrapX + (hair * 0.5), 0.0, 1.0);
         float ca = powr((rimWw * (1.0 - rimWw)) * 4.0, 2.0);
         color_1 += (float3(0.85000002384185791015625, 1.0, 0.920000016689300537109375) * ((ca * 0.14000000059604644775390625) * crest));

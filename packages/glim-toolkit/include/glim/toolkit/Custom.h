@@ -97,8 +97,6 @@ struct AnySink {
   void (*pushOpacityFn)(void*, float) = nullptr;
   void (*pushTransformFn)(void*, const Mat4&) = nullptr;
   void (*pushFadeFn)(void*, const Fade&) = nullptr;
-  void (*pushBlurFn)(void*, float) = nullptr;
-  void (*pushBackdropFn)(void*, const Box&, int, float) = nullptr;
   void (*fillRadialFn)(void*, const Box&, int, std::uint32_t, std::uint32_t, const std::string&) =
     nullptr;
   void (*fillChamferFn)(void*, const Box&, float, std::uint32_t, const std::string&) = nullptr;
@@ -210,8 +208,6 @@ struct AnySink {
   void pushOpacity(float opacity) { pushOpacityFn(sink, opacity); }
   void pushTransform(const Mat4& m) { pushTransformFn(sink, m); }
   void pushFade(const Fade& f) { pushFadeFn(sink, f); }
-  void pushBlur(float sigma) { pushBlurFn(sink, sigma); }
-  void pushBackdrop(const Box& b, int radius, float blur) { pushBackdropFn(sink, b, radius, blur); }
   void pop() { popFn(sink); }
   void slot(const Box& b, std::uint32_t id) { slotFn(sink, b, id); }
   void stroke(
@@ -278,10 +274,6 @@ void bindOps(AnySink& a) {
   a.pushOpacityFn = [](void* s, float opacity) { static_cast<S*>(s)->pushOpacity(opacity); };
   a.pushTransformFn = [](void* s, const Mat4& m) { static_cast<S*>(s)->pushTransform(m); };
   a.pushFadeFn = [](void* s, const Fade& f) { static_cast<S*>(s)->pushFade(f); };
-  a.pushBlurFn = [](void* s, float sigma) { static_cast<S*>(s)->pushBlur(sigma); };
-  a.pushBackdropFn = [](void* s, const Box& b, int radius, float blur) {
-    static_cast<S*>(s)->pushBackdrop(b, radius, blur);
-  };
   a.fillRadialFn = [](
                      void* s,
                      const Box& b,

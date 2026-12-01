@@ -250,13 +250,6 @@ if(GLIM_HOST_TESTS)
                              "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/clip-${_scene}-${_ratio}x.png")
         endforeach()
     endforeach()
-    foreach(_scene frost content)
-        foreach(_ratio 1 2)
-            add_test(NAME glim-blur-${_scene}-${_ratio}x-golden
-                     COMMAND glim-scene-golden blur-${_scene} ${_ratio}
-                             "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/blur-${_scene}-${_ratio}x.png")
-        endforeach()
-    endforeach()
 
     add_executable(glim-embed-cpu-test tests/embed_cpu_test.cpp)
     target_link_libraries(glim-embed-cpu-test PRIVATE glim::paint-embed-cpu)

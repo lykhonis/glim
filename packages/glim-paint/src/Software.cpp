@@ -162,7 +162,8 @@ void rasterGroup(
       const float sigma = snapBackdropSigma(g.params.backdropBlur);
       if (sigma > 0.f) {
         PlateSpec copy = specFromGroup(g, surface, pr);
-        frostDestPlate(tmp, iw, ih, dest, w, h, xf, sigma * pr * 0.5f);
+        copyDestPlate(tmp, iw, ih, dest, w, h, xf);
+        blurCheap(tmp, iw, ih, sigma * pr * 0.5f);
         maskFrostPlate(tmp, iw, ih, copy);
       }
     }
@@ -320,7 +321,8 @@ void rasterIsolate(
     const Rect destR{{iso.destX, iso.destY}, {iso.destW, iso.destH}};
     const float pr = iso.destW > 0.f ? static_cast<float>(cw) / iso.destW : pixelRatio;
     PlateSpec copy = specFromIsolate(iso, pr);
-    frostDestPlate(tmp, cw, ch, dest, w, h, destR, iso.backdropSigma * pixelRatio * 0.5f);
+    copyDestPlate(tmp, cw, ch, dest, w, h, destR);
+    blurCheap(tmp, cw, ch, iso.backdropSigma * pixelRatio * 0.5f);
     maskFrostPlate(tmp, cw, ch, copy);
   }
   if (iso.hasShadow || iso.contentSigma > 0.f) {

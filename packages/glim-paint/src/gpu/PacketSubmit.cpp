@@ -219,6 +219,7 @@ void Renderer::submitLayer(
           iso.lens,
           gu,
           static_cast<int>(iso.lensPills.size()),
+          targets_.glassSrc.native(),
           ft->native(),
           iso.contentW,
           iso.contentH,
@@ -272,23 +273,6 @@ void Renderer::submitLayer(
         snapshotted = true;
       }
       if (targets_.backdrop.native()) {
-        const float pr = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : 1.f;
-        const TextureWindow frost = frostBackdrop(
-          encoder,
-          pipes_,
-          device_.nativeSampler(),
-          device_,
-          targets_,
-          {targets_.backdrop.native(),
-           iso.backdropU0,
-           iso.backdropV0,
-           iso.backdropU1,
-           iso.backdropV1},
-          iso.contentW,
-          iso.contentH,
-          iso.backdropSigma * pr * 0.5f,
-          nullptr
-        );
         gpu::PassDesc plate;
         plate.nativeColor = ft->native();
         plate.load = gpu::LoadOp::Clear;
@@ -310,10 +294,11 @@ void Renderer::submitLayer(
           0.f,
           pw,
           ph,
-          frost.u0,
-          frost.v0,
-          frost.u1,
-          frost.v1,
+          iso.backdropU0,
+          iso.backdropV0,
+          iso.backdropU1,
+          iso.backdropV1,
+          iso.backdropSigma,
           iso.backdropFlat,
           iso.backdropPills.empty() ? nullptr : iso.backdropPills.data(),
           static_cast<int>(iso.backdropPills.size())
@@ -321,7 +306,7 @@ void Renderer::submitLayer(
         gp.setPipeline(pipes_.blur.native() ? pipes_.blur : pipes_.blitLinear);
         gp.setBytes(0, &back, sizeof(back));
         gp.setFragmentBytes(0, &back, sizeof(back));
-        gp.setFragmentTexture(0, frost.texture);
+        gp.setFragmentTexture(0, targets_.backdrop.native());
         gp.setFragmentSampler(0, device_.nativeSampler());
         gp.draw(6, 1, 0, 0);
         gp.end();
@@ -346,63 +331,54 @@ void Renderer::submitLayer(
       ft->native(),
       plateLoad
     );
-    const float pr = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : 1.f;
-    if (iso.contentSigma > 0.f) {
-      const TextureWindow blurred = gaussianBlur(
-        encoder,
-        pipes_,
-        device_.nativeSampler(),
-        device_,
-        targets_,
-        {ft->native(), 0.f, 0.f, isoU1, isoV1},
-        iso.contentW,
-        iso.contentH,
-        iso.contentSigma * pr * 0.5f,
-        &stats_
-      );
-      if (blurred.texture != ft->native()) {
-        blitTexture(
+    if (iso.contentSigma > 0.f && pipes_.blur1d.native()) {
+      const float pr = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : 1.f;
+      const float csigma = iso.contentSigma * pr * 0.5f;
+      if (csigma > 0.01f) {
+        void* blurred = blurGlass(
           encoder,
           pipes_,
           device_.nativeSampler(),
-          stats_,
+          device_,
+          targets_,
           ft->native(),
           iso.contentW,
           iso.contentH,
-          blurred.texture,
           0.f,
           0.f,
-          static_cast<float>(iso.contentW),
-          static_cast<float>(iso.contentH),
-          blurred.u0,
-          blurred.v0,
-          blurred.u1,
-          blurred.v1,
           1.f,
           1.f,
-          1.f,
-          1.f
+          csigma,
+          &stats_
         );
+        if (blurred) {
+          blitTexture(
+            encoder,
+            pipes_,
+            device_.nativeSampler(),
+            stats_,
+            ft->native(),
+            iso.contentW,
+            iso.contentH,
+            blurred,
+            0.f,
+            0.f,
+            static_cast<float>(iso.contentW),
+            static_cast<float>(iso.contentH),
+            0.f,
+            0.f,
+            1.f,
+            1.f,
+            1.f,
+            1.f,
+            1.f,
+            1.f
+          );
+        }
       }
       ++stats_.contentBlurCount;
     }
 
-    // Blur passes need the main pass ended: blur the shadow before resuming.
-    TextureWindow shadowSrc{ft->native(), 0.f, 0.f, isoU1, isoV1};
-    if (iso.hasShadow) {
-      shadowSrc = gaussianBlur(
-        encoder,
-        pipes_,
-        device_.nativeSampler(),
-        device_,
-        targets_,
-        shadowSrc,
-        iso.contentW,
-        iso.contentH,
-        iso.shadow.sigma * pr * 0.5f,
-        &stats_
-      );
-    }
     passDesc.load = gpu::LoadOp::Load;
     passDesc.nativeColor = nativeColor;
     pass = encoder.beginPass(passDesc);
@@ -410,23 +386,47 @@ void Renderer::submitLayer(
     const ScissorRect cut = scissorRect(clipOf(iso), projection, viewportW, viewportH);
     pass.setScissor(cut.x, cut.y, cut.w, cut.h);
     if (iso.hasShadow) {
+      const float pr = iso.destW > 0.f ? static_cast<float>(iso.contentW) / iso.destW : 1.f;
+      const float ssigma = iso.shadow.sigma * pr * 0.5f;
+      void* shadowTex = ft->native();
+      if (ssigma > 0.01f && pipes_.blur1d.native()) {
+        void* blurred = blurGlass(
+          encoder,
+          pipes_,
+          device_.nativeSampler(),
+          device_,
+          targets_,
+          ft->native(),
+          iso.contentW,
+          iso.contentH,
+          0.f,
+          0.f,
+          1.f,
+          1.f,
+          ssigma,
+          &stats_
+        );
+        if (blurred) {
+          shadowTex = blurred;
+        }
+      }
       const Vec4 tint = premulLinear(iso.shadow.color);
       BlitInstance sh{};
       sh.rect[0] = iso.destX + iso.shadow.offset.x;
       sh.rect[1] = iso.destY + iso.shadow.offset.y;
       sh.rect[2] = iso.destW;
       sh.rect[3] = iso.destH;
-      sh.uv[0] = shadowSrc.u0;
-      sh.uv[1] = shadowSrc.v0;
-      sh.uv[2] = shadowSrc.u1;
-      sh.uv[3] = shadowSrc.v1;
+      sh.uv[0] = 0.f;
+      sh.uv[1] = 0.f;
+      sh.uv[2] = isoU1;
+      sh.uv[3] = isoV1;
       sh.extra[0] = tint.x;
       sh.extra[1] = tint.y;
       sh.extra[2] = tint.z;
       sh.extra[3] = tint.w;
       pass.setPipeline(pipes_.blitLinear);
       pass.setBytes(0, &sh, sizeof(sh));
-      pass.setFragmentTexture(0, shadowSrc.texture);
+      pass.setFragmentTexture(0, shadowTex);
       pass.setFragmentSampler(0, device_.nativeSampler());
       pass.draw(6, 1, 0, 0);
       stats_.draws += 1;

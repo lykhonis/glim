@@ -29,15 +29,6 @@ struct Uniforms {
   float projection[16];
 };
 
-// A texture and the part of it, in uv, that holds an image.
-struct TextureWindow {
-  void* texture = nullptr;
-  float u0 = 0.f;
-  float v0 = 0.f;
-  float u1 = 1.f;
-  float v1 = 1.f;
-};
-
 struct PlateInstance {
   float rect[4];
   float uv[4];
@@ -98,12 +89,9 @@ struct GlassUniforms {
   float swellScale[2];
   float swellPhase;
   float _padS;
-  // Where the blurred backdrop sits in the blur texture.
-  float blurUv0[2];
-  float blurUv1[2];
 };
 
-static_assert(sizeof(GlassUniforms) == 448, "GlassUniforms packed std430");
+static_assert(sizeof(GlassUniforms) == 432, "GlassUniforms packed std430");
 
 void setProjection(gpu::Pass& pass, const Mat4& m);
 Mat4 presentProjection(const Mat4& ortho, int degrees);
@@ -128,6 +116,7 @@ PlateInstance makePlate(
   float v0,
   float u1,
   float v1,
+  float sigma,
   bool flat,
   const BackdropPill* pills,
   int n
@@ -173,40 +162,23 @@ void blitTexture(
   float b,
   float a
 );
-// Blurs the w x h px image in `source`'s window by a Gaussian of sigmaPx
-// of those px, the CPU's blurCheap on the GPU: downscaled by
-// blurDownscale, as separable passes whose variances sum. Taps clamp to
-// the window. Returns where the result sits; `source` itself when sigmaPx
-// is below kMinBlurSigmaPx or no target could be had.
-TextureWindow gaussianBlur(
+void* blurGlass(
   gpu::CommandEncoder& encoder,
   const Renderer::Pipelines& pipes,
   void* sampler,
   gpu::Device& device,
   Renderer::TargetPool& targets,
-  const TextureWindow& source,
-  int w,
-  int h,
-  float sigmaPx,
+  void* sharp,
+  int contentW,
+  int contentH,
+  float su0,
+  float sv0,
+  float su1,
+  float sv1,
+  float sigmaFull,
   Stats* stats
 );
-// Blurs the backdrop under a w x h px plate (`backdrop`'s window) by
-// sigmaPx, reading blurReachPx past its edges so they see what lies there.
-// Returns the plate's window in the result.
-TextureWindow frostBackdrop(
-  gpu::CommandEncoder& encoder,
-  const Renderer::Pipelines& pipes,
-  void* sampler,
-  gpu::Device& device,
-  Renderer::TargetPool& targets,
-  const TextureWindow& backdrop,
-  int w,
-  int h,
-  float sigmaPx,
-  Stats* stats
-);
-// Blur (when the material wants one), then lens-shade the frozen backdrop
-// (`targets.glassSrc`) into `dst`;
+// Blur (when the material wants one), then lens-shade `sharp` into `dst`;
 // falls back to a plain blit when no lens pipeline or pills. `drawStats` is
 // optional and only counts the lens draw plus the blur passes.
 void encodeGlassPlate(
@@ -220,6 +192,7 @@ void encodeGlassPlate(
   const Lens& mat,
   const GlassUniforms& gu,
   int pillCount,
+  void* sharp,
   void* dst,
   int iw,
   int ih,
