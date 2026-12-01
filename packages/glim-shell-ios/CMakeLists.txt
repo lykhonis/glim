@@ -15,6 +15,7 @@ target_include_directories(glim-shell PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_S
 target_link_libraries(glim-shell PUBLIC glim::core glim::gpu glim::shell-api)
 target_include_directories(glim-shell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src/apple)
 glim_target_defaults(glim-shell)
+glim_shell_contract()
 
 set_source_files_properties(
     src/Application.mm

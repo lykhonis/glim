@@ -81,6 +81,7 @@ endif()
 set_source_files_properties(src/Window.cpp PROPERTIES COMPILE_DEFINITIONS GLIM_SOFTWARE=1)
 set_source_files_properties(${GLIM_WL_PROTOCOL_SOURCES} PROPERTIES COMPILE_FLAGS "-w")
 glim_target_defaults(glim-shell)
+glim_shell_contract()
 
 if(GLIM_HOST_TESTS)
     add_executable(glim-wayland-text-keys-test tests/text_keys_test.cpp)
