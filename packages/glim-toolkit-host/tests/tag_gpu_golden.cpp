@@ -1,0 +1,45 @@
+// The GPU renderer's tag scenes (tag_scenes.h) against the software goldens.
+// Usage: <test> <golden.png> <scene> <pixel ratio>
+
+#include <cstdlib>
+#include <iostream>
+#include <string_view>
+
+#include "GpuGolden.h"
+#include "tag_scenes.h"
+
+namespace {
+
+std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float ratio) {
+  const bool hi = ratio > 1.f;
+  // Pinned 2026-11-30 on Metal. 2x matches exactly (0 / 0). At 1x both
+  // cut the same trapezoid; the software warp resamples the tilted isolate
+  // softer than the GPU (2360 / 144), all on the tilted panel.
+  if (scene == "clip") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 200, .maxChannelDelta = 16}
+              : glim::examples::GpuBand{.maxOverDelta = 2600, .maxChannelDelta = 150};
+  }
+  return std::nullopt;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const std::optional<tag_scenes::Scene> scene =
+    argc == 4 ? tag_scenes::named(argv[2]) : std::nullopt;
+  const float ratio = argc == 4 ? std::stof(argv[3]) : 1.f;
+  const std::optional<glim::examples::GpuBand> band =
+    scene ? bandFor(argv[2], ratio) : std::nullopt;
+  if (!scene || !band) {
+    std::cerr << "usage: " << argv[0] << " <golden.png> <scene> <pixel ratio>\n";
+    return EXIT_FAILURE;
+  }
+  return glim::examples::runGpuGolden(
+    argc,
+    argv,
+    argv[1],
+    *band,
+    [&](glim::paint::Context& ctx, glim::Vec2) { scene->record(ctx); },
+    ratio
+  );
+}
