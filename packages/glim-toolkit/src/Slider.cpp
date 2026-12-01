@@ -42,11 +42,17 @@ bool Slider::handleAt(const Box& box, const Event& ev) const {
     return true;
   };
   if (auto d = ev.as<PointerDown>()) {
+    held = true;
     set(d->get().x);
     return true;
   }
-  if (auto m = ev.as<PointerMove>()) return m->get().pressed && set(m->get().x);
-  if (ev.is<PointerUp>()) return true;
+  // Only the slider's own press drags it, not one that entered from beside it.
+  if (auto m = ev.as<PointerMove>()) return m->get().pressed && *held && set(m->get().x);
+  if (ev.is<PointerUp>()) {
+    if (!*held) return false;
+    held = false;
+    return true;
+  }
   return handle(ev);
 }
 

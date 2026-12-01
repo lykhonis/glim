@@ -54,4 +54,14 @@ void test_slider() {
   screen.focus = 0;
   screen.key(tree, tb, Key::Right, e);
   assert(*v == -40.0f);
+
+  // A drag pressed beside the slider that crosses it leaves it be.
+  tree = build();
+  Screen other;
+  other.pointerDown(tree, tb, sb.x + sb.w + 50, cy, 1, e);
+  tree = build();
+  other.pointerMove(tree, tb, sb.x + sb.w * 0.5f, cy, true, 1, e);
+  tree = build();
+  other.pointerUp(tree, tb, sb.x + sb.w * 0.5f, cy, e);
+  assert(*v == -40.0f);
 }
