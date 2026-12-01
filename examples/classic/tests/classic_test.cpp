@@ -23,6 +23,7 @@
 #include "Dock.h"
 #include "Menus.h"
 #include "Notes.h"
+#include "Appearance.h"
 #include "Desk.h"
 #include "Stage.h"
 #include "glim/toolkit.h"
@@ -558,6 +559,65 @@ void testWindow() {
   assert(near(left.x, b.keep - 460));
   const Vec2 right = dragWindow(home, {2000, 0}, b);
   assert(near(right.x, 1024 - b.keep));
+}
+
+// The default look is today's: menu, panel and window shadows keep
+// their literals, so the goldens stay as they are.
+void testAppearanceDefaults() {
+  using namespace classic;
+  const Appearance a;
+  const auto is =
+    [](ShadowLook s, float sigma, float y, std::uint32_t color) {
+      return s.sigma == sigma && s.offsetY == y && s.color == color;
+    };
+  assert(is(shadowFor(Elevation::Menu, a), 8, 4, 0x00000060u));
+  assert(is(shadowFor(Elevation::Panel, a), 14, 8, 0x00000070u));
+  assert(is(shadowFor(Elevation::FrontWindow, a), 18, 12, 0x00000080u));
+}
+
+// paint snaps a shadow's sigma to 0/4/8/16/24: the size slider steps a
+// quarter and climbs those tiers, none at 0; darkness scales the alpha;
+// a window behind casts a softer, lighter shadow than the one in front.
+void testShadowTiers() {
+  using namespace classic;
+  const auto snapped = [](float s) {
+    if (s <= 0) return 0.0f;
+    if (s < 6) return 4.0f;
+    if (s < 12) return 8.0f;
+    if (s < 20) return 16.0f;
+    return 24.0f;
+  };
+  for (const Elevation e :
+       {Elevation::Menu, Elevation::Panel, Elevation::FrontWindow}) {
+    float last = -1;
+    for (int k = 0; k <= 4; ++k) {
+      const ShadowLook s =
+        shadowFor(e, {.shadowSize = 0.25f * static_cast<float>(k)});
+      assert(snapped(s.sigma) >= last);
+      if (k > 0) assert(s.sigma > 0 && s.offsetY > 0);
+      last = snapped(s.sigma);
+    }
+    assert(shadowFor(e, {.shadowSize = 0}).sigma == 0);
+    assert(
+      snapped(shadowFor(e, {.shadowSize = 1}).sigma) >
+        snapped(shadowFor(e, {}).sigma) ||
+      snapped(shadowFor(e, {}).sigma) == 24
+    );
+  }
+  const auto alpha = [](ShadowLook s) { return s.color & 0xffu; };
+  assert(
+    alpha(shadowFor(Elevation::FrontWindow, {.shadowDarkness = 0})) == 0
+  );
+  assert(
+    alpha(shadowFor(Elevation::FrontWindow, {.shadowDarkness = 1})) ==
+    0xff
+  );
+  const ShadowLook front = shadowFor(Elevation::FrontWindow, {});
+  const ShadowLook back = shadowFor(Elevation::BackWindow, {});
+  assert(
+    snapped(back.sigma) < snapped(front.sigma) &&
+    alpha(back) < alpha(front)
+  );
 }
 
 // The desk keeps windows back to front: opening or raising one brings
@@ -1158,6 +1218,8 @@ int main(int argc, char** argv) {
   testWindowMirror();
   testWindow();
   testDesk();
+  testAppearanceDefaults();
+  testShadowTiers();
   testNotes();
   testShelfHit();
   testMirrorView();

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "Appearance.h"
 #include "Desk.h"
 #include "Dock.h"
 #include "Menus.h"
@@ -57,11 +58,13 @@ struct MenuBarView {
   MenuState state;
   std::function<void(MenuState)> set;
   std::function<void(MenuCommand)> run;
+  ShadowLook shadow;
 };
 
 struct AboutView {
   bool open = false;
   toolkit::Action close;
+  ShadowLook shadow;
 };
 
 // An open window: which, where, and where its image lands on the shelf.
@@ -69,6 +72,7 @@ struct WindowSlot {
   WindowId id = WindowId::Notes;
   Vec2 at;
   std::optional<ShelfReflection> mirror;
+  ShadowLook shadow;
 };
 
 struct DesktopView {

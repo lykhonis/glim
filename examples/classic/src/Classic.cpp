@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "Appearance.h"
 #include "Desk.h"
 #include "Desktop.h"
 #include "Dock.h"
@@ -114,6 +115,7 @@ Block classicTree(
   const Note now{title->text, body->text};
   State<MenuState> menus = app.state("menus", MenuState{});
   State<bool> about = app.state("about", false);
+  const Appearance look = *app.state("appearance", Appearance{});
   const auto run =
     [=, close = chrome.close, pick = edits.pick](MenuCommand c) {
       menus = MenuState{};
@@ -201,14 +203,21 @@ Block classicTree(
             if (next != *menus) menus = next;
           },
         .run = run,
+        .shadow = shadowFor(Elevation::Menu, look),
       },
-    .about = {.open = *about, .close = [about] { about = false; }},
+    .about =
+      {
+        .open = *about,
+        .close = [about] { about = false; },
+        .shadow = shadowFor(Elevation::Panel, look),
+      },
     .windows = {{
       .id = WindowId::Notes,
       .at = at,
       .mirror = shelfReflection(
         {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
       ),
+      .shadow = shadowFor(Elevation::FrontWindow, look),
     }},
     .windowButtons = chrome.buttonsVisible,
     .dock =

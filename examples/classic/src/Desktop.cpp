@@ -39,6 +39,12 @@ Block field(
   );
 }
 
+ShadowTag shadowOf(const ShadowLook& s) {
+  return shadow(
+    {.sigma = s.sigma, .offsetY = s.offsetY, .color = s.color}
+  );
+}
+
 ShelfFrame frameOf(const DockView& v) {
   return shelfFrame(Shelf{}, v.screen.y);
 }
@@ -178,7 +184,7 @@ Block dropMenu(const MenuBarView& v, const Menu& menu) {
   const float height =
     static_cast<float>(menu.items.size()) * Look::kMenuRowH + 8;
   return column(
-    shadow({.sigma = 8, .offsetY = 4, .color = 0x00000060u}),
+    shadowOf(v.shadow),
     stack(
       art(MenuPanel{.width = Look::kMenuW, .height = height}),
       finish(std::move(rows), translate(0, 4))
@@ -241,7 +247,7 @@ Block aboutPanel(const AboutView& v, Vec2 screen) {
   constexpr Vec2 kSize{280.0f, 150.0f};
   constexpr Vec2 kOk{72.0f, 24.0f};
   return column(
-    shadow({.sigma = 14, .offsetY = 8, .color = 0x00000070u}),
+    shadowOf(v.shadow),
     translate((screen.x - kSize.x) / 2, (screen.y - kSize.y) / 3),
     stack(
       art(WindowFrame{
@@ -403,9 +409,7 @@ Block desktop(const DesktopView& v) {
         {.window = window, .size = kNotesSize, .at = *w.mirror}
       );
     windows.children.push_back(column(
-      shadow({.sigma = 18, .offsetY = 12, .color = 0x00000080u}),
-      translate(w.at.x, w.at.y),
-      std::move(window)
+      shadowOf(w.shadow), translate(w.at.x, w.at.y), std::move(window)
     ));
   }
   return themed(
