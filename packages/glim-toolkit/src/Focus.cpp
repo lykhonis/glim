@@ -34,6 +34,9 @@ void collectFocus(const Block& b, const Box& box, const Engine& e, std::vector<F
   );
 }
 
+// Where the focusable paints in the window: the frame a11y reports.
+Box windowBox(const FocusedBox& f) { return detail::mapBox(f.toNode.inverse(), f.box); }
+
 }  // namespace
 
 std::vector<const Block*> focusables(const Block& root, const Box& box, const Engine& e) {
@@ -162,7 +165,7 @@ Box focusRingBox(const Block& root, const Box& box, int index, float pad, const 
   collectFocus(root, box, e, found);
   if (index < 0 || static_cast<std::size_t>(index) >= found.size()) return {0, 0, 0, 0};
   const FocusedBox& f = found[static_cast<std::size_t>(index)];
-  const Box b = detail::mapBox(f.toNode.inverse(), f.box);
+  const Box b = windowBox(f);
   return {b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad};
 }
 
@@ -175,16 +178,17 @@ int moveFocus(const Block& root, const Box& box, int current, FocusDir dir, cons
   if (current >= n) current = n - 1;
   if (dir == FocusDir::Next) return current + 1 < n ? current + 1 : current;
   if (dir == FocusDir::Prev) return current > 0 ? current - 1 : current;
-  auto center = [](const Box& b) -> std::pair<float, float> {
+  auto center = [](const FocusedBox& f) -> std::pair<float, float> {
+    const Box b = windowBox(f);
     return {b.x + b.w * 0.5f, b.y + b.h * 0.5f};
   };
-  auto [cx, cy] = center(found[static_cast<std::size_t>(current)].box);
+  auto [cx, cy] = center(found[static_cast<std::size_t>(current)]);
   int best = current;
   float bestScore = 0;
   bool hasBest = false;
   for (int i = 0; i < n; ++i) {
     if (i == current) continue;
-    auto [x, y] = center(found[static_cast<std::size_t>(i)].box);
+    auto [x, y] = center(found[static_cast<std::size_t>(i)]);
     float dx = x - cx, dy = y - cy;
     bool beyond = false;
     float primary = 0, secondary = 0;
