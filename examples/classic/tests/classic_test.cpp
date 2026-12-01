@@ -810,6 +810,29 @@ void testDockInput() {
   assert(has(d.a11y(), "Music * value=running"));
 }
 
+// Left and Right move focus between neighbouring Dock icons. The icons
+// share one layout origin and stand where their translates put them, so
+// focus follows where they show.
+void testDockKeys() {
+  Desk d;
+  const std::vector<classic::DockApp>& apps = classic::dockApps();
+  const auto focusOf = [&d](const std::string& name) {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      if (n.id == name) return n.focusIndex;
+    return -1;
+  };
+  d.screen.focus = focusOf(apps[1].name);
+  d.key(Key::Right);
+  assert(d.screen.focus == focusOf(apps[2].name));
+  d.key(Key::Left);
+  d.key(Key::Left);
+  assert(d.screen.focus == focusOf(apps[0].name));
+  d.screen.focus = focusOf(apps.back().name);
+  d.key(Key::Left);
+  assert(d.screen.focus == focusOf(apps[apps.size() - 2].name));
+}
+
 // The bell grows in as the pointer enters the Dock and shrinks back
 // as it leaves; a launched icon bounces and comes back to its place.
 void testDockEasing() {
@@ -1083,6 +1106,7 @@ int main(int argc, char** argv) {
   testText();
   testDockInput();
   testDockHover();
+  testDockKeys();
   testDockEasing();
   testWindowButtons();
   testMenus();
