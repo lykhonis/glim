@@ -46,14 +46,35 @@ template <class T>
 struct has_a11y_export<T, std::void_t<decltype(std::declval<const T&>().a11yExport())>>
     : std::is_same<decltype(std::declval<const T&>().a11yExport()), A11yExport> {};
 
+// What an element reports may depend on the engine (measured text):
+// it then takes record(box, rec, engine).
 template <class T, class = void>
-struct has_record : std::false_type {};
+struct has_record_in : std::false_type {};
+template <class T>
+struct has_record_in<
+  T,
+  std::void_t<decltype(std::declval<const T&>().record(
+    std::declval<const Box&>(), std::declval<Rec&>(), std::declval<const Engine&>()
+  ))>> : std::true_type {};
+template <class T, class = void>
+struct has_record : has_record_in<T> {};
 template <class T>
 struct has_record<
   T,
   std::void_t<
     decltype(std::declval<const T&>().record(std::declval<const Box&>(), std::declval<Rec&>()))>>
     : std::true_type {};
+
+template <class T>
+void recordOf(const T& x, const Box& box, Rec& r, const Engine& e) {
+  if constexpr (has_record_in<T>::value) {
+    x.record(box, r, e);
+  } else if constexpr (has_record<T>::value) {
+    x.record(box, r);
+  } else {
+    r.push(x.kind(), box);
+  }
+}
 
 // Opt-out: elements without record() are described by kind.
 template <class T, class = void>
@@ -512,7 +533,7 @@ struct Custom {
   struct VTable {
     const std::type_info& (*type)();
     Box (*place)(const void* s, bool heap, Constraints c, const Engine& e);
-    void (*record)(const void* s, bool heap, const Box& b, Rec& r);
+    void (*record)(const void* s, bool heap, const Box& b, Rec& r, const Engine& e);
     bool (*handle)(const void* s, bool heap, const Event& ev);
     bool (*handleAt)(const void* s, bool heap, const Box& b, const Event& ev);
     void (*paint)(const void* s, bool heap, const Box& b, AnySink& sink, const Engine& e);
@@ -650,9 +671,9 @@ struct Custom {
       return {0, 0, detail::clampF(0.0f, c.minW, c.maxW), detail::clampF(0.0f, c.minH, c.maxH)};
     return vt->place(buf, onHeap, c, e);
   }
-  void record(const Box& b, Rec& r) const {
+  void record(const Box& b, Rec& r, const Engine& e) const {
     if (!vt) return;
-    vt->record(buf, onHeap, b, r);
+    vt->record(buf, onHeap, b, r, e);
   }
   bool paints() const { return vt && vt->paint != nullptr; }
   void paint(const Box& b, AnySink& sink, const Engine& e) const {
@@ -869,13 +890,8 @@ struct Custom {
         if constexpr (has_attach<U>::value) u->attach(e);
         return u->place(c, e);
       },
-      [](const void* s, bool heap, const Box& b, Rec& r) {
-        const U* u = static_cast<const U*>(addr<U>(s, heap));
-        if constexpr (has_record<U>::value) {
-          u->record(b, r);
-        } else {
-          r.push(u->kind(), b);
-        }
+      [](const void* s, bool heap, const Box& b, Rec& r, const Engine& e) {
+        recordOf(*static_cast<const U*>(addr<U>(s, heap)), b, r, e);
       },
       handleFor<U>(),
       handleAtFor<U>(),

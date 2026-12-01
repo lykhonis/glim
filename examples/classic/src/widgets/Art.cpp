@@ -98,11 +98,8 @@ void paintGel(AnySink& sink, const Box& b, std::uint32_t color) {
 }
 
 float textWidth(const std::string& text, float size, const Engine& e) {
-  return toolkit::text::measureText(
-           text, {0, toolkit::kUnbounded, 0, toolkit::kUnbounded}, e
-         )
-           .w *
-         size / toolkit::Tokens::kTypeLine;
+  return toolkit::text::layout({.text = text}, e).bounds.w * size /
+         toolkit::Tokens::kTypeLine;
 }
 
 void centeredText(

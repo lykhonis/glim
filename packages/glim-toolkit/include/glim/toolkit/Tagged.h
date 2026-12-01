@@ -26,13 +26,7 @@ struct Tagged {
     Engine ce{node, e.store};
     return inner_.place(c, ce);
   }
-  void record(const Box& box, Rec& rec) const {
-    if constexpr (has_record<Inner>::value) {
-      inner_.record(box, rec);
-    } else {
-      rec.push(inner_.kind(), box);
-    }
-  }
+  void record(const Box& box, Rec& rec, const Engine& e) const { recordOf(inner_, box, rec, e); }
   template <class I = Inner, std::enable_if_t<has_handle<I>::value, int> = 0>
   bool handle(const Event& ev) const {
     return inner_.handle(ev);

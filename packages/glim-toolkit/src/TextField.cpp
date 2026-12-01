@@ -14,7 +14,7 @@ float FieldGeometry::offsetX(
   const Box& box, const std::string& text, std::size_t at, const Engine& e
 ) {
   const std::string prefix = text.substr(0, std::min(at, text.size()));
-  const float w = text::measureText(prefix, {0, kUnbounded, 0, kUnbounded}, e).w;
+  const float w = text::layout({.text = prefix}, e).bounds.w;
   return box.x + kPadX + w;
 }
 

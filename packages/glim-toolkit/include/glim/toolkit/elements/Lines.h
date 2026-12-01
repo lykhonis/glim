@@ -22,25 +22,23 @@ struct Lines : WithAlign, WithSemantic, WithWrap, WithA11y {
   A11yTraits a11yTraits() const { return {.role = A11yRole::Text}; }
   std::string text;
   Box place(Constraints c, const Engine& e) const {
-    if (!wrap) return text::measureText(text, c, e);
     // Full wrap at maxW; overflow spills for Roll to re-flow.
-    std::vector<std::string> lines = text::wrapText(text, c.maxW, e);
-    float w = 0;
-    for (const auto& l : lines) {
-      float lw = static_cast<float>(l.size()) * Tokens::kTypeAdvance;
-      if (lw > w) w = lw;
-    }
-    return resolveSize(w, static_cast<float>(lines.size()) * Tokens::kTypeLine, c);
+    const text::Laid laid = text::layout(request({0, 0, c.maxW, kUnbounded}), wrap ? Engine{} : e);
+    return resolveSize(laid.bounds.w, laid.bounds.h, c);
   }
-  void record(const Box& box, Rec& rec) const {
-    for (const auto& l : text::layoutPlacedLines(text, box, wrap, align))
-      rec.push(kKind, l.box, l.text);
+  void record(const Box& box, Rec& rec, const Engine&) const {
+    for (const auto& l : text::layout(request(box), Engine{}).lines) rec.push(kKind, l.box, l.text);
   }
   void paint(const Box& box, AnySink& sink, const Engine& e) const {
     const std::uint32_t ink = themeColor(e, kThemeInkOnLight);
     const float size = themeFloat(e, kThemeTypeLine, Tokens::kTypeLine);
-    for (const auto& l : text::layoutPlacedLines(text, box, wrap, align, e))
-      sink.text(l.box.x, l.box.y, l.text, ink, size);
+    text::draw(text::layout(request(box), Engine{}), sink, ink, size);
+  }
+
+ private:
+  // Breaks and aligns at the fixed advance, as Lines always has.
+  text::Request request(const Box& box) const {
+    return {.text = text, .box = box, .wrap = wrap, .align = align};
   }
 };
 

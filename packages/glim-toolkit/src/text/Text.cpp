@@ -1,8 +1,12 @@
 #include "glim/toolkit/text/Text.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "glim/toolkit/Custom.h"
 #include "glim/toolkit/Layout.h"
 #include "glim/toolkit/Measure.h"
 #include "glim/toolkit/Place.h"
@@ -13,63 +17,73 @@ namespace glim {
 namespace toolkit {
 namespace text {
 
-Box measureText(const std::string& text, Constraints c, const Engine& e) {
-  float w = static_cast<float>(text.size()) * Tokens::kTypeAdvance;
-  if (auto m = e.get<Measurer>()) {
-    if (m->get().measure) w = m->get().measure(text.c_str(), Tokens::kTypeLine);
-  }
-  return resolveSize(w, Tokens::kTypeLine, c);
-}
-
 namespace {
 
-std::vector<std::string> greedyWrap(const std::string& text, float maxW) {
-  float adv = Tokens::kTypeAdvance;
-  int per = static_cast<int>(maxW / adv);
-  if (per < 1) per = 1;
-  std::vector<std::string> words;
+constexpr float kSlack = 0.001f;
+constexpr std::string_view kDots = "...";
+
+struct Metric {
+  const Measurer* measurer;
+  float size;
+  float width(std::string_view s) const {
+    if (measurer && measurer->measure) return measurer->measure(std::string(s).c_str(), size);
+    return static_cast<float>(s.size()) * Tokens::kTypeAdvance * size / Tokens::kTypeLine;
+  }
+};
+
+// The longest prefix of `s` no wider than maxW, at least `least` bytes.
+std::size_t fitting(
+  const Metric& m, std::string_view s, std::string_view tail, float maxW, std::size_t least
+) {
+  std::size_t n = least;
+  while (n < s.size() && m.width(std::string(s.substr(0, n + 1)) + std::string(tail)) <= maxW) ++n;
+  return n;
+}
+
+std::vector<std::string> words(std::string_view text) {
+  std::vector<std::string> out;
   std::string cur;
   for (char ch : text) {
-    if (ch == ' ') {
-      if (!cur.empty()) {
-        words.push_back(cur);
-        cur.clear();
-      }
-    } else {
+    if (ch != ' ') {
       cur.push_back(ch);
+    } else if (!cur.empty()) {
+      out.push_back(cur);
+      cur.clear();
     }
   }
-  if (!cur.empty()) words.push_back(cur);
-  if (words.empty()) return {""};
+  if (!cur.empty()) out.push_back(cur);
+  return out;
+}
+
+// Greedy: words join a line while it fits; a word wider than the line
+// splits into the longest prefixes that fit.
+std::vector<std::string> wrapped(const Metric& m, std::string_view text, float maxW) {
+  if (isUnbounded(maxW)) return {std::string(text)};
+  const std::vector<std::string> all = words(text);
+  if (all.empty()) return {""};
   std::vector<std::string> lines;
   std::string line;
-  float lineW = 0;
-  auto flushWord = [&](const std::string& w) {
-    float wW = static_cast<float>(w.size()) * adv;
+  auto flush = [&](const std::string& w) {
     if (line.empty()) {
       line = w;
-      lineW = wW;
-    } else if (lineW + adv + wW <= maxW + 0.001f) {
+    } else if (m.width(line + ' ' + w) <= maxW + kSlack) {
       line += ' ';
       line += w;
-      lineW += adv + wW;
     } else {
       lines.push_back(line);
       line = w;
-      lineW = wW;
     }
   };
-  for (const auto& w : words) {
-    if (static_cast<float>(w.size()) * adv <= maxW + 0.001f) {
-      flushWord(w);
-    } else {
-      std::size_t k = 0;
-      while (k < w.size()) {
-        std::size_t n = static_cast<std::size_t>(per);
-        if (n > w.size() - k) n = w.size() - k;
-        flushWord(w.substr(k, n));
-        k += n;
-      }
+  for (const auto& w : all) {
+    if (m.width(w) <= maxW + kSlack) {
+      flush(w);
+      continue;
+    }
+    std::string_view rest = w;
+    while (!rest.empty()) {
+      const std::size_t n = fitting(m, rest, {}, maxW, 1);
+      flush(std::string(rest.substr(0, n)));
+      rest.remove_prefix(n);
     }
   }
   if (!line.empty()) lines.push_back(line);
@@ -77,64 +91,50 @@ std::vector<std::string> greedyWrap(const std::string& text, float maxW) {
   return lines;
 }
 
+// Keeps the lines that fit maxH; the last kept line ends in dots.
+void truncated(const Metric& m, std::vector<std::string>& lines, float maxW, float maxH) {
+  if (isUnbounded(maxH)) return;
+  const int fit = std::max(1, static_cast<int>(maxH / m.size));
+  if (static_cast<int>(lines.size()) <= fit) return;
+  lines.resize(static_cast<std::size_t>(fit));
+  std::string& last = lines.back();
+  if (m.width(last + std::string(kDots)) <= maxW + kSlack) {
+    last += kDots;
+    return;
+  }
+  if (m.width(kDots) <= maxW) {
+    last = last.substr(0, fitting(m, last, kDots, maxW, 0)) + std::string(kDots);
+    return;
+  }
+  last = std::string(kDots.substr(0, fitting(m, kDots, {}, maxW, 0)));
+}
+
 }  // namespace
 
-std::vector<std::string> wrapText(const std::string& text, float maxW, const Engine&) {
-  if (isUnbounded(maxW)) return {text};
-  return greedyWrap(text, maxW);
-}
-
-std::vector<std::string> truncateLines(std::vector<std::string> lines, float maxW, float maxH) {
-  float lineH = Tokens::kTypeLine;
-  float adv = Tokens::kTypeAdvance;
-  int maxLines = static_cast<int>(maxH / lineH);
-  if (maxLines < 1) maxLines = 1;
-  if (static_cast<int>(lines.size()) <= maxLines) return lines;
-  lines.resize(static_cast<std::size_t>(maxLines));
-  std::string& last = lines.back();
-  const std::string dots = "...";
-  float dotsW = static_cast<float>(dots.size()) * adv;
-  float lastW = static_cast<float>(last.size()) * adv;
-  if (lastW + dotsW <= maxW + 0.001f) {
-    last += dots;
-    return lines;
-  }
-  int per = isUnbounded(maxW) ? static_cast<int>(last.size()) : static_cast<int>(maxW / adv);
-  if (per < 0) per = 0;
-  int keep = per - static_cast<int>(dots.size());
-  if (keep < 0) {
-    int n = per < 0 ? 0 : per;
-    last = dots.substr(0, static_cast<std::size_t>(n));
-    return lines;
-  }
-  if (keep > static_cast<int>(last.size())) keep = static_cast<int>(last.size());
-  last = last.substr(0, static_cast<std::size_t>(keep)) + dots;
-  return lines;
-}
-
-std::vector<std::string> layoutLines(
-  const std::string& text, float maxW, float maxH, bool wrap, const Engine& e
-) {
-  std::vector<std::string> lines = wrap ? wrapText(text, maxW, e) : std::vector<std::string>{text};
-  if (isUnbounded(maxH)) return lines;
-  return truncateLines(std::move(lines), maxW, maxH);
-}
-
-std::vector<PlacedLine> layoutPlacedLines(
-  const std::string& text, const Box& box, bool wrap, int align, const Engine& e
-) {
-  std::vector<std::string> lines = layoutLines(text, box.w, box.h, wrap, e);
-  std::vector<PlacedLine> out;
+Laid layout(const Request& r, const Engine& e) {
+  const auto measurer = e.get<Measurer>();
+  const Metric m{measurer ? &measurer->get() : nullptr, r.style.size};
+  std::vector<std::string> lines =
+    r.wrap ? wrapped(m, r.text, r.box.w) : std::vector<std::string>{std::string(r.text)};
+  truncated(m, lines, r.box.w, r.box.h);
+  Laid out;
+  out.bounds = {r.box.x, r.box.y, 0, 0};
   for (std::size_t i = 0; i < lines.size(); ++i) {
-    float lw = static_cast<float>(lines[i].size()) * Tokens::kTypeAdvance;
-    float x = box.x;
-    if (align == kAlignCenter) x += (box.w - lw) * 0.5f;
-    if (align == kAlignRight) x += box.w - lw;
-    out.push_back(
-      {{x, box.y + static_cast<float>(i) * Tokens::kTypeLine, lw, Tokens::kTypeLine}, lines[i]}
+    const float w = m.width(lines[i]);
+    float x = r.box.x;
+    if (r.align == kAlignCenter) x += (r.box.w - w) * 0.5f;
+    if (r.align == kAlignRight) x += r.box.w - w;
+    out.lines.push_back(
+      {{x, r.box.y + static_cast<float>(i) * m.size, w, m.size}, std::move(lines[i])}
     );
+    out.bounds.w = std::max(out.bounds.w, w);
   }
+  out.bounds.h = static_cast<float>(out.lines.size()) * m.size;
   return out;
+}
+
+void draw(const Laid& laid, AnySink& sink, std::uint32_t ink, float size) {
+  for (const auto& l : laid.lines) sink.text(l.box.x, l.box.y, l.text, ink, size);
 }
 
 }  // namespace text

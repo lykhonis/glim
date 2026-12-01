@@ -49,19 +49,9 @@ inline A11yExport a11yExportOf(const Block& b) {
 }
 
 // Unmarked entries borrow the node's id; explicit marks are preserved.
-inline void describeSelf(const Block& b, const Box& box, Rec& r) {
+inline void describeSelf(const Block& b, const Box& box, Rec& r, const Engine& e) {
   std::size_t base = r.entries.size();
-  std::visit(
-    [&](const auto& x) {
-      using T = std::decay_t<decltype(x)>;
-      if constexpr (has_record<T>::value) {
-        x.record(box, r);
-      } else {
-        r.push(x.kind(), box);
-      }
-    },
-    b.v
-  );
+  std::visit([&](const auto& x) { recordOf(x, box, r, e); }, b.v);
   if (auto s = semanticOf(b)) {
     for (std::size_t i = base; i < r.entries.size(); ++i) {
       if (r.entries[i].mark.empty()) r.entries[i].mark = s->get();
@@ -256,7 +246,7 @@ void paintSelf(const Block& b, const Box& box, S& sink, F& feed, const Engine& e
       return;
     }
     Rec tmp;
-    c->get().record(box, tmp);
+    c->get().record(box, tmp, e);
     for (const auto& en : tmp.entries) use->entry(en);
     return;
   }
@@ -267,7 +257,7 @@ void paintSelf(const Block& b, const Box& box, S& sink, F& feed, const Engine& e
         el.paint(box, *use, e);
       } else if constexpr (has_record<T>::value) {
         Rec tmp;
-        el.record(box, tmp);
+        recordOf(el, box, tmp, e);
         for (const auto& en : tmp.entries) use->entry(en);
       }
     },

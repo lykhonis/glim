@@ -39,11 +39,11 @@ std::vector<A11yNode> a11yNodes(const Block& root, const Box& box, const Engine&
     root,
     box,
     e,
-    [&](const Block& n, const Box& bx, const Engine&) {
+    [&](const Block& n, const Box& bx, const Engine& ne) {
       planes.enter(n, bx);
       if (n.has<InertTag>()) return false;
       Rec tmp;
-      describeSelf(n, bx, tmp);
+      describeSelf(n, bx, tmp, ne);
       std::string label;
       for (const auto& en : tmp.entries) {
         if (!en.text.empty()) {

@@ -173,10 +173,10 @@ void dumpIn(std::ostream& os, const Block& b, const Box& box, const Engine& e, i
     b,
     box,
     e,
-    [&](const Block& n, const Box& bx, const Engine&) -> bool {
+    [&](const Block& n, const Box& bx, const Engine& ne) -> bool {
       const char* mark = n.has<ExpandTag>() ? "[expand]" : "";
       Rec tmp;
-      describeSelf(n, bx, tmp);
+      describeSelf(n, bx, tmp, ne);
       if (tmp.entries.empty()) {
         if (!walkHasChildren(n)) {
           for (int i = 0; i < depth; ++i) os << "  ";
