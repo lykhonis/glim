@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Classic: the wallpaper paints its night-blue wash only when the photo is missing; under the photo it was a hidden full-screen gradient every frame (drag GPU p50 9.2 -> 7.0 ms at 2400×1300, 6.4 -> 4.1 ms at 2560×1440).
 - GPU: a gradient-filled or gradient-stroked rounded rect draws as one analytic gradient instance (the rounded rect's coverage times the gradient, linear or radial, up to 8 stops) instead of hundreds of CPU coverage strips; rotated worlds, rounded clips and strokes around an empty rect keep strips.
 - GPU clip scissor: a clip edge on a device pixel no longer leaks one row or column of instance-drawn shapes (rounded rects, images, text) past it; float error from the projection round trip is snapped away.
 - Paint tests: golden scenes are registered by name in one table (`tests/golden_scenes.h`) and run by one software and one GPU test program; the rotated-world goldens are unchanged.

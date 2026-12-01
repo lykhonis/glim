@@ -838,6 +838,38 @@ void testLiveSize() {
 // Hover repaints the whole desktop each frame, so its cost is the
 // scene's: the icons' mirrors are one copy of the row, one isolate, not
 // one per icon.
+// The photo covers the screen, so nothing paints under it; with no
+// photo the wash is the wallpaper.
+void testWallpaper() {
+  struct Count {
+    int gradients = 0;
+    int images = 0;
+  };
+  const auto paint = [](const classic::Photo& photo) {
+    Count n;
+    AnySink sink;
+    sink.sink = &n;
+    sink.fillGradientFn =
+      [](void* s, const Box&, int, std::uint32_t, std::uint32_t, const std::string&) {
+        ++static_cast<Count*>(s)->gradients;
+      };
+    sink.imageFn =
+      [](void* s, const Box&, std::uint32_t, bool, const std::string&) {
+        ++static_cast<Count*>(s)->images;
+      };
+    sink.pushClipFn = [](void*, const Box&) {};
+    sink.popFn = [](void*) {};
+    classic::Wallpaper{.photo = photo}.paint(
+      {0, 0, 1024, 640}, sink, Engine{}
+    );
+    return n;
+  };
+  const Count photo = paint({.id = 1, .width = 400, .height = 300});
+  assert(photo.images == 1 && photo.gradients == 0);
+  const Count bare = paint({});
+  assert(bare.images == 0 && bare.gradients == 1);
+}
+
 void testMirrorCost() {
   Store store;
   classic::stageGolden(store);
@@ -914,6 +946,7 @@ int main(int argc, char** argv) {
   testCaret();
   testWindowDrag();
   testLiveSize();
+  testWallpaper();
   testMirrorCost();
   // Determinism: the scene renders identically twice.
   {

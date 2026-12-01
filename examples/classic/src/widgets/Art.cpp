@@ -353,8 +353,10 @@ Box Wallpaper::place(Constraints c, const Engine&) const {
 
 void Wallpaper::paint(const Box& box, AnySink& sink, const Engine&)
   const {
-  sink.fillGradient(box, 0, 0x070b24ffu, 0x1b0a2effu);
-  if (photo.id == 0 || photo.width <= 0 || photo.height <= 0) return;
+  if (photo.id == 0 || photo.width <= 0 || photo.height <= 0) {
+    sink.fillGradient(box, 0, 0x070b24ffu, 0x1b0a2effu);
+    return;
+  }
   const float scale = std::max(
     box.w / static_cast<float>(photo.width),
     box.h / static_cast<float>(photo.height)
