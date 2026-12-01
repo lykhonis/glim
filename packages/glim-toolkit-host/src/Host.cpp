@@ -326,8 +326,14 @@ int run(
       lastDrawableW = dw;
       lastDrawableH = dh;
     }
-    if (startup && !firstPainted) {
-      device.notifyNextPresented([presentedAt] { *presentedAt = processUptimeMs(); });
+    if ((startup && !firstPainted) || drive) {
+      device.notifyNextPresented([presentedAt,
+                                  first = startup && !firstPainted,
+                                  sink = drive ? drive->presentSink()
+                                               : DriveRun::PresentSink{}](gpu::PresentTiming t) {
+        if (first) *presentedAt = processUptimeMs();
+        if (sink) sink(t.gpuEnd, t.presented);
+      });
     }
     {
       const trace::Span span("draw");

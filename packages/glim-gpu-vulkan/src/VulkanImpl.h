@@ -156,7 +156,7 @@ struct Frame {
 }  // namespace vulkan
 
 struct Device::Impl {
-  std::function<void()> onPresented;
+  std::function<void(PresentTiming)> onPresented;
 #if defined(VK_USE_PLATFORM_ANDROID_KHR)
   ANativeWindow* androidWindow = nullptr;
 #elif defined(VK_USE_PLATFORM_WAYLAND_KHR)

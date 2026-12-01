@@ -23,6 +23,10 @@ using shell::EventType;
 constexpr float kClickHoldSec = 0.05f;
 constexpr float kDrainSec = 0.5f;
 constexpr float kStallMs = 100.0f;
+// One refresh when no presented times tell it: 60 Hz.
+constexpr float kRefreshMs = 1000.0f / 60.0f;
+// A frame shown this many refreshes after the one before skipped one.
+constexpr float kDropRefreshes = 1.5f;
 
 shell::Event pointer(EventType type, float x, float y) {
   shell::Event e(type);
@@ -167,6 +171,25 @@ void DriveReport::paint(float atMs, const FrameTelemetry& t) {
   );
 }
 
+void DriveReport::presented(std::size_t index, float gpuEndMs, float presentedMs) {
+  if (index >= paints_.size()) return;
+  paints_[index].gpuEndMs = gpuEndMs;
+  paints_[index].presentedMs = presentedMs;
+}
+
+// The main thread dispatches nothing while it paints, so every input
+// dispatched before a paint was recorded is in it.
+std::vector<DriveReport::Shown> DriveReport::shown() const {
+  std::vector<Shown> out;
+  std::size_t e = 0;
+  for (const Paint& p : paints_) {
+    if (e < events_.size() && events_[e].atMs <= p.atMs)
+      out.push_back({events_[e].atMs, p.presentedMs, p.gpuEndMs});
+    while (e < events_.size() && events_[e].atMs <= p.atMs) ++e;
+  }
+  return out;
+}
+
 std::string DriveReport::summary() const {
   std::vector<float> lag, handle, frame, paint, acquire, gpu;
   std::size_t lagStalls = 0, frameStalls = 0;
@@ -206,6 +229,32 @@ std::string DriveReport::summary() const {
   if (!gpu.empty()) {
     distribution(os, "gpu", gpu, "GPU execution per frame (budget: one vsync)");
   }
+  std::vector<float> gaps;
+  for (std::size_t i = 1; i < paints_.size(); ++i) {
+    if (paints_[i - 1].presentedMs >= 0.f && paints_[i].presentedMs >= 0.f)
+      gaps.push_back(paints_[i].presentedMs - paints_[i - 1].presentedMs);
+  }
+  const float refreshMs = gaps.empty() ? kRefreshMs : detail::percentile(gaps, 50);
+  std::vector<float> present, queue;
+  std::size_t drops = 0;
+  float lastOnScreen = -1.f;
+  for (const Shown& s : shown()) {
+    const float onScreen = s.presentedMs >= 0.f ? s.presentedMs
+                           : s.gpuEndMs >= 0.f  ? s.gpuEndMs + refreshMs
+                                                : -1.f;
+    if (onScreen < 0.f) continue;
+    present.push_back(onScreen - s.inputMs);
+    if (s.presentedMs >= 0.f && s.gpuEndMs >= 0.f) queue.push_back(s.presentedMs - s.gpuEndMs);
+    const float gap = onScreen - lastOnScreen;
+    if (lastOnScreen >= 0.f && gap > kDropRefreshes * refreshMs && gap <= kStallMs) ++drops;
+    lastOnScreen = onScreen;
+  }
+  if (!present.empty()) {
+    distribution(os, "present", present, "input -> on screen (GPU end + 1 refresh if unknown)");
+    if (!queue.empty()) distribution(os, "queue", queue, "GPU end -> on screen (display queue)");
+    os << "  drops    " << drops << " of " << present.size() << " input frames shown over "
+       << kDropRefreshes << " refreshes after the last\n";
+  }
   os << "  stalls   " << lagStalls << " events lagged, " << frameStalls << " frame gaps over "
      << kStallMs << " ms\n";
   return os.str();
@@ -242,7 +291,8 @@ std::string DriveReport::traceJson() const {
       p.atMs - p.paintMs,
       p.paintMs,
       "\"acquireMs\":" + std::to_string(p.acquireMs) + ",\"gpuMs\":" + std::to_string(p.gpuMs) +
-        ",\"frameMs\":" + std::to_string(p.frameMs)
+        ",\"frameMs\":" + std::to_string(p.frameMs) +
+        ",\"presentedMs\":" + std::to_string(p.presentedMs)
     );
   }
   trace.close();
@@ -265,10 +315,7 @@ std::unique_ptr<DriveRun> DriveRun::load(const char* path) {
   return std::make_unique<DriveRun>(std::move(script.steps));
 }
 
-float DriveRun::sinceStartMs() const {
-  return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start_)
-    .count();
-}
+float DriveRun::sinceStartMs() const { return sinceStartMs(Clock::now()); }
 
 void DriveRun::start(shell::Window& window) {
   shell::RunLoop().scheduleRepeatedTask([this, &window](shell::RunLoop::TaskContext& ctx) {
@@ -317,13 +364,37 @@ float DriveRun::poll(shell::Window& window) {
   return -1.f;
 }
 
-void DriveRun::paint(const FrameTelemetry& t) {
-  if (started_ && !closed_) {
-    report_.paint(sinceStartMs(), t);
-  }
+float DriveRun::sinceStartMs(Clock::time_point t) const {
+  return std::chrono::duration<float, std::milli>(t - start_).count();
 }
 
-bool DriveRun::finish(const char* tracePath) const {
+DriveRun::PresentSink DriveRun::presentSink() {
+  return [inbox = inbox_, paint = paints_](Clock::time_point gpuEnd, Clock::time_point presented) {
+    const std::lock_guard<std::mutex> lock(inbox->mutex);
+    inbox->items.push_back({paint, gpuEnd, presented});
+  };
+}
+
+void DriveRun::paint(const FrameTelemetry& t) {
+  if (!started_) {
+    ++early_;
+  } else if (!closed_) {
+    report_.paint(sinceStartMs(), t);
+  }
+  ++paints_;
+}
+
+bool DriveRun::finish(const char* tracePath) {
+  {
+    const std::lock_guard<std::mutex> lock(inbox_->mutex);
+    const auto ms = [&](Clock::time_point t) {
+      return t == Clock::time_point{} ? -1.f : sinceStartMs(t);
+    };
+    for (const Presented& p : inbox_->items) {
+      if (p.paint >= early_) report_.presented(p.paint - early_, ms(p.gpuEnd), ms(p.presented));
+    }
+    inbox_->items.clear();
+  }
   std::cout << report_.summary();
   if (tracePath && *tracePath) {
     std::ofstream out(tracePath);

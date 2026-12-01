@@ -83,7 +83,7 @@ inline WGPUTextureView makeSingleMipView(WGPUTexture tex, WGPUTextureFormat form
 }  // namespace webgpu
 
 struct Device::Impl {
-  std::function<void()> onPresented;
+  std::function<void(PresentTiming)> onPresented;
   WGPUDevice device = nullptr;
   WGPUQueue queue = nullptr;
   WGPUSurface surface = nullptr;

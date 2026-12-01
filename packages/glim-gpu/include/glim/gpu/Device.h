@@ -3,6 +3,7 @@
 #include <glim/gpu/Result.h>
 #include <glim/gpu/Types.h>
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -30,6 +31,13 @@ class Queue {
 struct Extent {
   int width = 0;
   int height = 0;
+};
+
+// When a submitted frame finished on the GPU and when it reached the
+// screen; the zero time point where the backend cannot tell.
+struct PresentTiming {
+  std::chrono::steady_clock::time_point gpuEnd{};
+  std::chrono::steady_clock::time_point presented{};
 };
 
 class Drawable {
@@ -192,7 +200,10 @@ class Device {
   // backend does not measure it. Completion is asynchronous, so during
   // a frame this is usually an earlier frame's cost.
   float lastGpuMs() const;
-  void notifyNextPresented(std::function<void()> fn);
+  // Calls fn once, on any thread, when the next submitted drawable is
+  // presented. Metal on macOS reports both times; elsewhere either may
+  // be unknown, left at the zero time point.
+  void notifyNextPresented(std::function<void(PresentTiming)> fn);
   Result<FrameTarget> createFrameTarget(const FrameTargetDesc&);
   bool headless() const;
   bool readPixels(const FrameTarget&, void* rgba8, std::uint64_t bytes);

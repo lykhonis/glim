@@ -28,7 +28,9 @@ Extent Device::drawableSize() const {
 
 float Device::lastGpuMs() const { return impl_ ? impl_->gpuMs : 0.f; }
 
-void Device::notifyNextPresented(std::function<void()> fn) { impl_->onPresented = std::move(fn); }
+void Device::notifyNextPresented(std::function<void(PresentTiming)> fn) {
+  impl_->onPresented = std::move(fn);
+}
 
 int Device::presentRotationDegrees() const {
   if (!impl_) {

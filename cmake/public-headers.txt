@@ -1,4 +1,5 @@
 packages/glim-core/include/glim/assert.h
+packages/glim-core/include/glim/clock.h
 packages/glim-core/include/glim/math.h
 packages/glim-core/include/glim/trace.h
 packages/glim-embed/include/glim/embed/Host.h

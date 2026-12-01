@@ -1,3 +1,4 @@
+#include <glim/clock.h>
 #include <glim/gpu/Device.h>
 
 #import <IOSurface/IOSurfaceRef.h>
@@ -33,7 +34,7 @@ struct Device::Impl {
   id<CAMetalDrawable> currentDrawable = nil;
   // Shared with completion handlers, which may outlive the device.
   std::shared_ptr<std::atomic<float>> gpuMs = std::make_shared<std::atomic<float>>(0.f);
-  std::function<void()> onPresented;
+  std::function<void(PresentTiming)> onPresented;
   Queue queueWrapper;
   Handle next = 1;
   std::vector<id<MTLFunction>> shaders;
@@ -199,14 +200,23 @@ void CommandEncoder::submit(Queue&) {
     }];
   }
   if (device && device->onPresented && impl_->drawable) {
-    std::function<void()> fn = std::exchange(device->onPresented, nullptr);
+    std::function<void(PresentTiming)> fn = std::exchange(device->onPresented, nullptr);
 #if TARGET_OS_OSX
-    [impl_->drawable addPresentedHandler:^(id<MTLDrawable>) {
-      fn();
+    id<MTLCommandBuffer> cb = impl_->commandBuffer;
+    [impl_->drawable addPresentedHandler:^(id<MTLDrawable> drawable) {
+      const double clockNow = CACurrentMediaTime();
+      const auto now = std::chrono::steady_clock::now();
+      // Zero presentedTime: the frame never reached the screen.
+      fn({
+        .gpuEnd = cb.GPUEndTime > 0 ? steadyAt(cb.GPUEndTime, clockNow, now)
+                                    : std::chrono::steady_clock::time_point{},
+        .presented = drawable.presentedTime > 0 ? steadyAt(drawable.presentedTime, clockNow, now)
+                                                : std::chrono::steady_clock::time_point{},
+      });
     }];
 #else
     [impl_->commandBuffer addScheduledHandler:^(id<MTLCommandBuffer>) {
-      fn();
+      fn({});
     }];
 #endif
   }
@@ -294,7 +304,7 @@ int Device::presentRotationDegrees() const { return 0; }
 
 float Device::lastGpuMs() const { return impl_ ? impl_->gpuMs->load() : 0.f; }
 
-void Device::notifyNextPresented(std::function<void()> fn) { impl_->onPresented = std::move(fn); }
+void Device::notifyNextPresented(std::function<void(PresentTiming)> fn) { impl_->onPresented = std::move(fn); }
 
 Result<Drawable> Device::nextDrawable() {
   for (Impl::PooledTarget& t : impl_->targetPool) {

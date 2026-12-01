@@ -1,5 +1,7 @@
+#include <glim/clock.h>
 #include <glim/math.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -122,6 +124,15 @@ int main() {
     expectNear(flat.at({0.f, 0.f}), 0.25f, "a zero-length fade holds its end", 1e-5f);
     expect(glim::isIdentity(glim::Mat4::identity()), "identity is identity");
     expect(!glim::isIdentity(glim::Mat4::skew(0.1f, 0)), "a skew is not");
+  }
+
+  {
+    using namespace std::chrono;
+    const steady_clock::time_point now{seconds(100)};
+    const auto ahead = glim::steadyAt(5000.025, 5000.0, now) - now;
+    expect(duration_cast<microseconds>(ahead).count() == 25000, "a later moment lands ahead");
+    const auto behind = glim::steadyAt(4999.5, 5000.0, now) - now;
+    expect(duration_cast<milliseconds>(behind).count() == -500, "an earlier one behind");
   }
 
   if (failures != 0) {

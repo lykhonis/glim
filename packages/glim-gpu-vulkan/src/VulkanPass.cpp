@@ -437,7 +437,7 @@ void CommandEncoder::submit(Queue&) {
       d->recreateSwapchain();
     }
     if (d->onPresented) {
-      std::exchange(d->onPresented, nullptr)();
+      std::exchange(d->onPresented, nullptr)({});
     }
   }
 }

@@ -98,7 +98,7 @@ int Device::presentRotationDegrees() const { return 0; }
 
 float Device::lastGpuMs() const { return 0.f; }
 
-void Device::notifyNextPresented(std::function<void()>) {}
+void Device::notifyNextPresented(std::function<void(PresentTiming)>) {}
 Result<FrameTarget> Device::createFrameTarget(const FrameTargetDesc&) {
   return Result<FrameTarget>::fail("glim-gpu-webgpu: browser target requires Emscripten");
 }

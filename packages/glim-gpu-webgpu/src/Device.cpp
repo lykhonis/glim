@@ -137,7 +137,9 @@ int Device::presentRotationDegrees() const { return 0; }
 
 float Device::lastGpuMs() const { return 0.f; }
 
-void Device::notifyNextPresented(std::function<void()> fn) { impl_->onPresented = std::move(fn); }
+void Device::notifyNextPresented(std::function<void(PresentTiming)> fn) {
+  impl_->onPresented = std::move(fn);
+}
 
 Result<FrameTarget> Device::createFrameTarget(const FrameTargetDesc& desc) {
   const int w = std::max(desc.width, 1);

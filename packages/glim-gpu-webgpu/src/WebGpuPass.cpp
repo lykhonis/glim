@@ -201,7 +201,7 @@ void CommandEncoder::submit(Queue&) {
   if (impl_->presented) {
     impl_->presented = false;
     if (dev->onPresented) {
-      std::exchange(dev->onPresented, nullptr)();
+      std::exchange(dev->onPresented, nullptr)({});
     }
   }
   dev->ringIndex = (dev->ringIndex + 1) % kRingFrames;

@@ -1393,6 +1393,49 @@ int main() {
   }
 
   {
+    // Input to screen: a paint shows the first input dispatched since the
+    // paint before it, until its drawable is presented; a frame shown
+    // more than 1.5 refreshes after the last one dropped.
+    namespace host = glim::toolkit::host;
+    using glim::shell::EventType;
+    const auto line = [](const std::string& s, const char* name) {
+      return s.substr(s.find(name), s.find('\n', s.find(name)) - s.find(name));
+    };
+    host::DriveReport r;
+    const host::FrameTelemetry t;
+    r.event(0.0f, EventType::PointerMove, 0.0f, 0.0f);
+    r.event(8.0f, EventType::PointerMove, 0.0f, 0.0f);
+    r.paint(10.0f, t);
+    r.event(16.0f, EventType::PointerMove, 0.0f, 0.0f);
+    r.event(20.0f, EventType::PointerMove, 0.0f, 0.0f);
+    r.paint(27.0f, t);
+    r.paint(44.0f, t);  // an animation frame: no input in it
+    r.event(50.0f, EventType::PointerMove, 0.0f, 0.0f);
+    r.paint(60.0f, t);
+    assert(r.summary().find("present") == std::string::npos);
+    r.presented(0, 12.0f, 40.0f);
+    r.presented(1, 29.0f, 56.7f);
+    r.presented(2, 46.0f, 73.4f);
+    r.presented(3, 62.0f, 106.8f);
+    r.presented(9, 0.0f, 0.0f);
+    const std::string sum = r.summary();
+    assert(line(sum, "present").find("p50   40.70") != std::string::npos);
+    assert(line(sum, "present").find("max   56.80") != std::string::npos);
+    assert(line(sum, "queue").find("p50   28.00") != std::string::npos);
+    assert(sum.find("drops    1 of 3 input frames") != std::string::npos);
+    assert(r.traceJson().find("\"presentedMs\":40.0") != std::string::npos);
+
+    // No presented time: the GPU end plus one refresh stands in.
+    host::DriveReport headless;
+    headless.event(0.0f, EventType::PointerDown, 0.0f, 0.0f);
+    headless.paint(5.0f, t);
+    headless.presented(0, 10.0f, -1.0f);
+    const std::string guessed = headless.summary();
+    assert(line(guessed, "present").find("p50   26.67") != std::string::npos);
+    assert(guessed.find("queue") == std::string::npos);
+  }
+
+  {
     namespace host = glim::toolkit::host;
     host::StartupReport r;
     r.markAt("launch", 10.0);

@@ -22,7 +22,9 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,6 +54,9 @@ class DriveReport {
   // any paint the host does synchronously for the event.
   void event(float atMs, shell::EventType type, float lagMs, float handleMs);
   void paint(float atMs, const FrameTelemetry& t);
+  // When paint number `index` finished on the GPU and reached the
+  // screen; negative where the backend could not tell.
+  void presented(std::size_t index, float gpuEndMs, float presentedMs);
   std::string summary() const;
   // An event waited, or the screen froze, longer than a person notices.
   bool stalled() const;
@@ -66,7 +71,15 @@ class DriveReport {
   };
   struct Paint {
     float atMs, frameMs, paintMs, acquireMs, gpuMs;
+    float gpuEndMs = -1.f;
+    float presentedMs = -1.f;
   };
+  // Input to screen per paint that shows input: from the first input
+  // dispatched since the paint before it, to when it was presented.
+  struct Shown {
+    float inputMs, presentedMs, gpuEndMs;
+  };
+  std::vector<Shown> shown() const;
   std::vector<Event> events_;
   std::vector<Paint> paints_;
 };
@@ -79,22 +92,43 @@ class DriveRun {
   static std::unique_ptr<DriveRun> load(const char* path);
   explicit DriveRun(std::vector<DriveStep> steps) : steps_(std::move(steps)) {}
 
+  using Clock = std::chrono::steady_clock;
+  // Takes the next paint's GPU end and present times (zero when
+  // unknown) from any thread, even after the run is gone.
+  using PresentSink = std::function<void(Clock::time_point gpuEnd, Clock::time_point presented)>;
+
   void start(shell::Window& window);
+  // For the paint the host draws next; call before paint().
+  PresentSink presentSink();
   void paint(const FrameTelemetry& t);
   // Prints the summary and writes the trace when `tracePath` is set;
   // false when the run stalled.
-  bool finish(const char* tracePath) const;
+  bool finish(const char* tracePath);
 
  private:
+  struct Presented {
+    std::size_t paint;
+    Clock::time_point gpuEnd, presented;
+  };
+  struct Inbox {
+    std::mutex mutex;
+    std::vector<Presented> items;
+  };
+
   // Seconds until the next step, or negative once the window closed.
   float poll(shell::Window& window);
   float sinceStartMs() const;
+  float sinceStartMs(Clock::time_point t) const;
 
   std::vector<DriveStep> steps_;
   std::size_t next_ = 0;
   bool started_ = false;
   bool closed_ = false;
-  std::chrono::steady_clock::time_point start_{};
+  Clock::time_point start_{};
+  // Paints seen, and how many came before the run started.
+  std::size_t paints_ = 0;
+  std::size_t early_ = 0;
+  std::shared_ptr<Inbox> inbox_ = std::make_shared<Inbox>();
   DriveReport report_;
 };
 
