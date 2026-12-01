@@ -140,97 +140,54 @@ void flattenRounded(const Rect& rect, Radius radius, std::vector<Strip>& out) {
     addSpan(s, r.origin.x, r.origin.x + r.size.x, 1.f);
     out.push_back(std::move(s));
   };
-  const auto touches = [&](Rect r, float px, float py) {
-    return px >= r.origin.x && px <= r.origin.x + r.size.x && py >= r.origin.y &&
-           py <= r.origin.y + r.size.y;
-  };
   if (sharp(radius)) {
     emitRect(rect);
     return;
   }
-  const float iL = std::max(radius.lt, radius.lb);
-  const float iR = std::max(radius.rt, radius.rb);
-  const float iT = std::max(radius.lt, radius.rt);
-  const float iB = std::max(radius.lb, radius.rb);
-  // Snap shared edges to integer pixels; complementary SrcOver fractions would otherwise seam.
-  float sx1 = std::round(rect.origin.x + iL);
-  float sx2 = std::round(rect.origin.x + rect.size.x - iR);
-  float sy1 = std::round(rect.origin.y + iT);
-  float sy2 = std::round(rect.origin.y + rect.size.y - iB);
-  if (sx2 <= sx1 || sy2 <= sy1) {
-    sx1 = rect.origin.x + iL;
-    sx2 = rect.origin.x + rect.size.x - iR;
-    sy1 = rect.origin.y + iT;
-    sy2 = rect.origin.y + rect.size.y - iB;
+  // One pass over pixel rows, each pixel sampled once. Past the widest
+  // corner on each side a row's coverage is constant, and rows between
+  // the corners repeat, so those collapse to one span and one strip.
+  const float x0 = rect.origin.x;
+  const float x1 = rect.origin.x + rect.size.x;
+  const float y0 = rect.origin.y;
+  const float y1 = rect.origin.y + rect.size.y;
+  const int px0 = static_cast<int>(std::floor(x0));
+  const int px1 = static_cast<int>(std::ceil(x1));
+  const int left =
+    std::min(px1, static_cast<int>(std::ceil(x0 + std::max(radius.lt, radius.lb))) + 1);
+  const int right =
+    std::max(left, static_cast<int>(std::floor(x1 - std::max(radius.rt, radius.rb))) - 1);
+  const int bandTop = static_cast<int>(std::ceil(y0 + std::max(radius.lt, radius.rt)));
+  const int bandBottom = static_cast<int>(std::floor(y1 - std::max(radius.lb, radius.rb)));
+  const auto row = [&](int y, float height) {
+    const float py = static_cast<float>(y) + 0.5f;
+    const auto at = [&](int x) {
+      return roundedCoverage(rect, radius, static_cast<float>(x) + 0.5f, py);
+    };
+    Strip s;
+    s.y = static_cast<float>(y);
+    s.height = height;
+    for (int x = px0; x < left; ++x) {
+      addSpan(s, static_cast<float>(x), static_cast<float>(x + 1), at(x));
+    }
+    if (right > left) {
+      addSpan(s, static_cast<float>(left), static_cast<float>(right), at(left));
+    }
+    for (int x = right; x < px1; ++x) {
+      addSpan(s, static_cast<float>(x), static_cast<float>(x + 1), at(x));
+    }
+    if (!s.spans.empty()) {
+      out.push_back(std::move(s));
+    }
+  };
+  for (int y = static_cast<int>(std::floor(y0)); y < static_cast<int>(std::ceil(y1)); ++y) {
+    if (y == bandTop && bandBottom > bandTop) {
+      row(y, static_cast<float>(bandBottom - bandTop));
+      y = bandBottom - 1;
+      continue;
+    }
+    row(y, 1.f);
   }
-  const Rect body{{sx1, sy1}, {sx2 - sx1, sy2 - sy1}};
-  const Rect top{
-    {rect.origin.x + radius.lt, rect.origin.y},
-    {rect.size.x - radius.lt - radius.rt, sy1 - rect.origin.y}
-  };
-  const Rect bot{
-    {rect.origin.x + radius.lb, sy2},
-    {rect.size.x - radius.lb - radius.rb, rect.origin.y + rect.size.y - sy2}
-  };
-  const Rect left{
-    {rect.origin.x, rect.origin.y + radius.lt},
-    {sx1 - rect.origin.x, rect.size.y - radius.lt - radius.lb}
-  };
-  const Rect right{
-    {sx2, rect.origin.y + radius.rt},
-    {rect.origin.x + rect.size.x - sx2, rect.size.y - radius.rt - radius.rb}
-  };
-  emitRect(body);
-  emitRect(top);
-  emitRect(bot);
-  emitRect(left);
-  emitRect(right);
-  const auto corner = [&](float cx, float cy, float cw, float ch) {
-    if (cw <= 0.f || ch <= 0.f) {
-      return;
-    }
-    const int x0 = static_cast<int>(std::floor(cx)) - 1;
-    const int y0 = static_cast<int>(std::floor(cy)) - 1;
-    const int x1 = static_cast<int>(std::ceil(cx + cw)) + 1;
-    const int y1 = static_cast<int>(std::ceil(cy + ch)) + 1;
-    for (int y = y0; y < y1; ++y) {
-      Strip s;
-      s.y = static_cast<float>(y);
-      s.height = 1.f;
-      for (int x = x0; x < x1; ++x) {
-        const float px = static_cast<float>(x) + 0.5f;
-        const float py = static_cast<float>(y) + 0.5f;
-        const bool inTiled =
-          (touches(body, x, y) || touches(top, x, y) || touches(bot, x, y) || touches(left, x, y) ||
-           touches(right, x, y)) &&
-          (touches(body, x + 1.f, y) || touches(top, x + 1.f, y) || touches(bot, x + 1.f, y) ||
-           touches(left, x + 1.f, y) || touches(right, x + 1.f, y)) &&
-          (touches(body, x, y + 1.f) || touches(top, x, y + 1.f) || touches(bot, x, y + 1.f) ||
-           touches(left, x, y + 1.f) || touches(right, x, y + 1.f)) &&
-          (touches(body, x + 1.f, y + 1.f) || touches(top, x + 1.f, y + 1.f) ||
-           touches(bot, x + 1.f, y + 1.f) || touches(left, x + 1.f, y + 1.f) ||
-           touches(right, x + 1.f, y + 1.f));
-        if (inTiled) {
-          continue;
-        }
-        addSpan(
-          s, static_cast<float>(x), static_cast<float>(x + 1), roundedCoverage(rect, radius, px, py)
-        );
-      }
-      if (!s.spans.empty()) {
-        out.push_back(std::move(s));
-      }
-    }
-  };
-  corner(rect.origin.x, rect.origin.y, radius.lt, radius.lt);
-  corner(rect.origin.x + rect.size.x - radius.rt, rect.origin.y, radius.rt, radius.rt);
-  corner(rect.origin.x, rect.origin.y + rect.size.y - radius.lb, radius.lb, radius.lb);
-  corner(
-    rect.origin.x + rect.size.x - radius.rb,
-    rect.origin.y + rect.size.y - radius.rb,
-    radius.rb,
-    radius.rb
-  );
 }
 
 void flattenStroke(const Rect& rect, Radius radius, float width, std::vector<Strip>& out) {

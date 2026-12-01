@@ -43,9 +43,7 @@ inline constexpr GradientStop kThree[3] = {
   {1.f, Color{0x302060ff}},
 };
 
-// Translucent stops interpolate premultiplied. Only on shapes whose CPU
-// strips do not overlap: asymmetric radii on one side and pills paint
-// their overlap twice there, which the GPU instance does not.
+// Translucent stops interpolate premultiplied.
 inline constexpr GradientStop kVeil[3] = {
   {0.f, Color{0xffe060ff}},
   {0.45f, Color{0xe0604a80}},

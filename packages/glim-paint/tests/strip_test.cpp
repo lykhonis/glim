@@ -201,6 +201,75 @@ int checkClipCutsBothAxes() {
   return failures;
 }
 
+// A rounded rect paints each pixel once, with the coverage every renderer
+// shares (roundedCoverage), and its area: uniform, asymmetric, one-sided,
+// pill and fractional radii on fractional rects.
+int checkRoundedPaintsOnce() {
+  using namespace glim::paint;
+  std::uint32_t seed = 23;
+  auto pick = [&](float lo, float hi) {
+    return lo + (hi - lo) * static_cast<float>(lcg(seed) % 10000) / 10000.f;
+  };
+  int failures = 0;
+  for (int c = 0; c < 600; ++c) {
+    const glim::Rect rect{{pick(1, 9), pick(1, 7)}, {pick(0.5f, 52), pick(0.5f, 38)}};
+    const float shortSide = std::min(rect.size.x, rect.size.y);
+    glim::Radius radius;
+    switch (c % 5) {
+      case 0:
+        radius = glim::Radius{pick(0, shortSide * 0.5f)};
+        break;
+      case 1:
+        radius = {pick(0, 20), pick(0, 20), pick(0, 20), pick(0, 20)};
+        break;
+      case 2:
+        radius = c % 2 ? glim::Radius{pick(1, 30), 0.f, pick(1, 30), 0.f}
+                       : glim::Radius{pick(1, 30), pick(1, 30), 0.f, 0.f};
+        break;
+      case 3:
+        radius = glim::Radius{c % 2 ? shortSide * 0.5f : 999.f};
+        break;
+      default:
+        radius = {pick(0, 3), pick(0, 3), pick(0, 3), pick(0, 3)};
+        break;
+    }
+    std::vector<Strip> strips;
+    flattenRounded(rect, radius, strips);
+    std::vector<Quad> quads;
+    stripsToQuads(strips, glim::Vec4{1.f, 1.f, 1.f, 1.f}, quads);
+    const std::vector<float> got = painted(quads);
+    const glim::Radius r = clampRadius(rect, radius);
+    float sum = 0.f;
+    bool reported = false;
+    for (int y = 0; y < kTargetH; ++y)
+      for (int x = 0; x < kTargetW; ++x) {
+        const float a = got[static_cast<std::size_t>(y * kTargetW + x)];
+        sum += a;
+        const float want =
+          roundedCoverage(rect, r, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
+        const bool twice = a > 1.f + 1e-4f;
+        if (!reported && (twice || (!sharp(r) && std::fabs(a - want) > 1.5f / 255.f))) {
+          reported = true;
+          if (++failures < 8)
+            std::cerr << "rounded case " << c << " pixel " << x << "," << y << " paints " << a
+                      << ", coverage " << want << "\n";
+        }
+      }
+    const float corners = r.lt * r.lt + r.rt * r.rt + r.lb * r.lb + r.rb * r.rb;
+    // The coverage ramp is an area only where opposite edges sit a few
+    // pixels apart, and the formula below only where corners leave the
+    // sides straight.
+    const bool measurable =
+      shortSide >= 4.f && std::max({r.lt, r.rt, r.lb, r.rb}) <= shortSide * 0.5f + 1e-4f;
+    const float area = rect.size.x * rect.size.y - (1.f - 3.14159265f / 4.f) * corners;
+    const float tolerance = 0.02f * (rect.size.x + rect.size.y) + 0.05f;
+    if (measurable && std::fabs(sum - area) > tolerance && ++failures < 8)
+      std::cerr << "rounded case " << c << " paints area " << sum << ", want " << area << "\n";
+  }
+  if (failures) std::cerr << failures << " rounded cases fail\n";
+  return failures;
+}
+
 }  // namespace
 
 int main() {
@@ -304,7 +373,9 @@ int main() {
       return EXIT_FAILURE;
     }
   }
-  if (checkRotatedCull() + checkCullKeepsPixels() + checkClipCutsBothAxes() > 0)
+  if (checkRotatedCull() + checkCullKeepsPixels() + checkClipCutsBothAxes() +
+        checkRoundedPaintsOnce() >
+      0)
     return EXIT_FAILURE;
   std::cout << "strip_test ok\n";
   return EXIT_SUCCESS;

@@ -27,18 +27,18 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
               : glim::examples::GpuBand{.maxOverDelta = 500, .maxChannelDelta = 16};
   }
   // Gradient rounded rects, pinned 2026-12-01 on Metal (over / maxDelta).
-  // The GPU draws them as analytic instances. At 1x the deltas are the
-  // CPU strips painting twice where a fractional corner box meets an edge
-  // rect (angles 100 / 39), the tilt's resampling (isolated 989 / 85), and
+  // The GPU draws them as analytic instances. At 1x angles match exactly
+  // (0 / 0; CPU strips painting corners twice measured 100 / 39); the
+  // deltas are the tilt's resampling (isolated 989 / 85), and
   // a fractional clip edge, which the GPU rounds to whole pixels where the
   // CPU blends the partial one (clipped 375 / 118). At 2x the instance's
   // antialiased ramp is one logical pixel, like the solid rounded
   // instance's, where the CPU's is one device pixel, and strips (a line, a
-  // rounded clip) sample per logical pixel (angles 48787 / 223, isolated
+  // rounded clip) sample per logical pixel (angles 48683 / 223, isolated
   // 4776 / 74, clipped 9238 / 158).
   if (scene == "gradient-angles") {
     return hi ? glim::examples::GpuBand{.maxOverDelta = 53000, .maxChannelDelta = 235}
-              : glim::examples::GpuBand{.maxOverDelta = 400, .maxChannelDelta = 64};
+              : glim::examples::GpuBand{.maxOverDelta = 100, .maxChannelDelta = 16};
   }
   if (scene == "gradient-isolated") {
     return hi ? glim::examples::GpuBand{.maxOverDelta = 5500, .maxChannelDelta = 90}
