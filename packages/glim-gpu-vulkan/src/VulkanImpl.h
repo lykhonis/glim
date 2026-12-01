@@ -123,7 +123,6 @@ struct GpuImage {
   int width = 0;
   int height = 0;
   bool swapchain = false;
-  bool inUse = false;
   bool borrowed = false;
   bool foreign = false;
 };
@@ -238,6 +237,8 @@ struct Device::Impl {
   ~Impl() { destroy(); }
 
   void destroyImage(vulkan::GpuImage& img);
+  // Frees `img` once the frame slot that last used it completes; clears it now.
+  void retire(vulkan::GpuImage& img);
   vulkan::Frame& advanceFrame();
 
   void destroyBuffer(vulkan::GpuBuffer& buf);

@@ -180,13 +180,7 @@ void Renderer::submitLayer(
       const int hw = std::max(1, viewportW / 2);
       const int hh = std::max(1, viewportH / 2);
       if (!glassFrozen) {
-        if (!targets_.glassSrc.native() || targets_.glassSrc.width() != hw ||
-            targets_.glassSrc.height() != hh) {
-          auto bg = device_.createFrameTarget({hw, hh});
-          if (bg.ok()) {
-            targets_.glassSrc = std::move(bg.value());
-          }
-        }
+        TargetPool::ensure(device_, targets_.glassSrc, {hw, hh});
         void* src = nativeColor ? nativeColor : device_.colorNative();
         if (targets_.glassSrc.native() && src) {
           blitTexture(
@@ -264,17 +258,9 @@ void Renderer::submitLayer(
       if (!snapshotted) {
         const int hw = std::max(1, viewportW / 2);
         const int hh = std::max(1, viewportH / 2);
-        if (!targets_.backdrop.native() || targets_.backdrop.width() != hw ||
-            targets_.backdrop.height() != hh) {
-          gpu::FrameTargetDesc bgDesc;
-          bgDesc.width = hw;
-          bgDesc.height = hh;
-          bgDesc.mipmaps = true;
-          auto bg = device_.createFrameTarget(bgDesc);
-          if (bg.ok()) {
-            targets_.backdrop = std::move(bg.value());
-          }
-        }
+        TargetPool::ensure(
+          device_, targets_.backdrop, {.width = hw, .height = hh, .mipmaps = true}
+        );
         if (targets_.backdrop.native()) {
           if (!encoder.copyColorTo(targets_.backdrop)) {
             void* src = nativeColor ? nativeColor : device_.colorNative();
@@ -507,7 +493,7 @@ void Renderer::submit(const FramePacket& packet) {
     return;
   }
   textures_.setImages(packet.images);
-  targets_.reset();
+  targets_.nextFrame(device_);
   for (const BlitQuad& q : packet.blits) {
     textures_.get(q.imageId);
   }

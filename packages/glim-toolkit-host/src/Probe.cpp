@@ -205,9 +205,10 @@ bool Probe::render(bool gpu) {
       return false;
     }
     gpu_->renderer->drawToTarget(ctx.scene(), target.value());
-    if (!gpu_->device.readPixels(
-          target.value(), frame_.pixels.rgba.data(), frame_.pixels.rgba.size()
-        )) {
+    const bool read =
+      gpu_->device.readPixels(target.value(), frame_.pixels.rgba.data(), frame_.pixels.rgba.size());
+    gpu_->device.destroyFrameTarget(target.value());
+    if (!read) {
       out_ << "gpu readPixels unsupported on this backend\n";
       return false;
     }
@@ -341,6 +342,7 @@ bool Probe::benchGpu([[maybe_unused]] int frames) {
       gpu_->renderer->drawToTarget(ctx.scene(), target.value());
       gpu_->device.readPixels(target.value(), px.data(), px.size());
     }
+    gpu_->device.destroyFrameTarget(target.value());
     draw.push_back(msSince(t));
     gpuMs.push_back(gpu_->device.lastGpuMs());
     last = gpu_->renderer->stats();

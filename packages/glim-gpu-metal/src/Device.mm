@@ -40,13 +40,12 @@ struct Device::Impl {
   std::vector<id<MTLFunction>> shaders;
   std::vector<id<MTLRenderPipelineState>> pipelines;
   std::vector<id<MTLBuffer>> buffers;
+  // Textures and frame targets, by handle.
   std::vector<id<MTLTexture>> textures;
-  struct PooledTarget {
-    id<MTLTexture> tex = nil;
-    bool inUse = false;
-    bool mipmaps = false;
-  };
-  std::vector<PooledTarget> targetPool;
+  // Command buffers retain what they use, so dropping ours is enough.
+  void drop(Handle h) {
+    if (h != 0 && h < textures.size()) textures[h] = nil;
+  }
   id<MTLSamplerState> sampler = nil;
 };
 
@@ -307,9 +306,6 @@ float Device::lastGpuMs() const { return impl_ ? impl_->gpuMs->load() : 0.f; }
 void Device::notifyNextPresented(std::function<void(PresentTiming)> fn) { impl_->onPresented = std::move(fn); }
 
 Result<Drawable> Device::nextDrawable() {
-  for (Impl::PooledTarget& t : impl_->targetPool) {
-    t.inUse = false;
-  }
   impl_->currentDrawable = [impl_->layer nextDrawable];
   if (!impl_->currentDrawable) {
     return Result<Drawable>::fail("nextDrawable returned nil");
@@ -325,36 +321,27 @@ Result<Drawable> Device::nextDrawable() {
 Result<FrameTarget> Device::createFrameTarget(const FrameTargetDesc& desc) {
   const int w = std::max(desc.width, 1);
   const int h = std::max(desc.height, 1);
-  const bool mips = desc.mipmaps;
-  id<MTLTexture> tex = nil;
-  for (Impl::PooledTarget& slot : impl_->targetPool) {
-    if (!slot.inUse && slot.tex && slot.mipmaps == mips && static_cast<int>(slot.tex.width) == w &&
-        static_cast<int>(slot.tex.height) == h) {
-      slot.inUse = true;
-      tex = slot.tex;
-      break;
-    }
-  }
+  // sRGB offscreen matches swapchain; single-format rule (see Surface::attach).
+  MTLTextureDescriptor* td =
+      [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB
+                                                         width:static_cast<NSUInteger>(w)
+                                                        height:static_cast<NSUInteger>(h)
+                                                     mipmapped:desc.mipmaps ? YES : NO];
+  td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+  td.storageMode = MTLStorageModePrivate;
+  id<MTLTexture> tex = [impl_->device newTextureWithDescriptor:td];
   if (!tex) {
-    // sRGB offscreen matches swapchain; single-format rule (see Surface::attach).
-    MTLTextureDescriptor* td =
-        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB
-                                                           width:static_cast<NSUInteger>(w)
-                                                          height:static_cast<NSUInteger>(h)
-                                                       mipmapped:mips ? YES : NO];
-    td.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
-    td.storageMode = MTLStorageModePrivate;
-    tex = [impl_->device newTextureWithDescriptor:td];
-    if (!tex) {
-      return Result<FrameTarget>::fail("Metal FrameTarget texture failed");
-    }
-    impl_->targetPool.push_back({tex, true, mips});
+    return Result<FrameTarget>::fail("Metal FrameTarget texture failed");
   }
   FrameTarget t;
   t.handle_ = impl_->next++;
   t.width_ = w;
   t.height_ = h;
   t.native_ = (__bridge void*)tex;
+  if (t.handle_ >= impl_->textures.size()) {
+    impl_->textures.resize(t.handle_ + 1);
+  }
+  impl_->textures[t.handle_] = tex;
   return Result<FrameTarget>::ok(t);
 }
 
@@ -482,13 +469,14 @@ Result<Texture> Device::wrapNativeTexture(void* native, int width, int height) {
   return Result<Texture>::ok(t);
 }
 
-// Command buffers retain what they sample, so dropping ours is enough.
 void Device::destroyTexture(Texture& texture) {
-  const Handle h = texture.handle();
+  if (impl_) impl_->drop(texture.handle());
   texture = {};
-  if (impl_ && h != 0 && h < impl_->textures.size()) {
-    impl_->textures[h] = nil;
-  }
+}
+
+void Device::destroyFrameTarget(FrameTarget& target) {
+  if (impl_) impl_->drop(target.handle());
+  target = {};
 }
 
 Result<Texture> Device::importSurface(void* surface, int width, int height, SampleFormat format) {

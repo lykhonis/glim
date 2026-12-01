@@ -52,9 +52,6 @@ Result<Drawable> Device::nextDrawable() {
   if (!impl_ || impl_->isHeadless) {
     return Result<Drawable>::fail("headless device has no drawable");
   }
-  for (GpuImage& t : impl_->targets) {
-    t.inUse = false;
-  }
 #if defined(VK_USE_PLATFORM_ANDROID_KHR)
   if (!impl_->surface) {
     return Result<Drawable>::fail("Android window is gone");

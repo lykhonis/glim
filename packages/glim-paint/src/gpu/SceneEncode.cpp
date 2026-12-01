@@ -197,13 +197,8 @@ void Renderer::encodeGroup(
   const auto freezeGlassSrc = [&]() -> void* {
     const int hw = std::max(1, viewportW / 2);
     const int hh = std::max(1, viewportH / 2);
-    if (!targets_.glassSrc.native() || targets_.glassSrc.width() != hw ||
-        targets_.glassSrc.height() != hh) {
-      auto ft = device_.createFrameTarget({hw, hh});
-      if (!ft.ok()) {
-        return nullptr;
-      }
-      targets_.glassSrc = std::move(ft.value());
+    if (!TargetPool::ensure(device_, targets_.glassSrc, {hw, hh})) {
+      return nullptr;
     }
     if (!nativeColor && encoder.copyColorTo(targets_.glassSrc)) {
       return targets_.glassSrc.native();
@@ -838,7 +833,7 @@ void Renderer::drawInto(
     ++warmup_;
   }
   textures_.setImages(scene.images);
-  targets_.reset();
+  targets_.nextFrame(device_);
   Group root = merge(scene.root, &stats_);
   const auto prefetch = [this](auto& self, const Group& g) -> void {
     for (const Shape& s : g.shapes) {

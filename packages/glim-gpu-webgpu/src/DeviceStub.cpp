@@ -118,6 +118,8 @@ Result<Texture> Device::wrapNativeTexture(void*, int, int) {
   return Result<Texture>::fail("glim-gpu-webgpu: browser target requires Emscripten");
 }
 void Device::destroyTexture(Texture& texture) { texture = {}; }
+
+void Device::destroyFrameTarget(FrameTarget& target) { target = {}; }
 Result<Texture> Device::importSurface(void*, int, int, SampleFormat) {
   return Result<Texture>::fail("glim-gpu-webgpu: browser target requires Emscripten");
 }

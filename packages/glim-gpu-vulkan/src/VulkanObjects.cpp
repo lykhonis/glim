@@ -11,41 +11,33 @@ using namespace vulkan;
 Result<FrameTarget> Device::createFrameTarget(const FrameTargetDesc& desc) {
   const int w = std::max(desc.width, 1);
   const int h = std::max(desc.height, 1);
-  GpuImage* found = nullptr;
-  Handle handle = 0;
-  for (std::size_t i = 1; i < impl_->targets.size(); ++i) {
-    GpuImage& img = impl_->targets[i];
-    if (!img.inUse && img.image && img.width == w && img.height == h) {
-      found = &img;
-      handle = static_cast<Handle>(i);
-      break;
-    }
+  const Handle handle = impl_->next++;
+  if (handle >= impl_->targets.size()) {
+    impl_->targets.resize(handle + 1);
   }
-  if (!found) {
-    handle = impl_->next++;
-    if (handle >= impl_->targets.size()) {
-      impl_->targets.resize(handle + 1);
-    }
-    GpuImage& img = impl_->targets[handle];
-    if (impl_->makeImage(
-          w,
-          h,
-          VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-            VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-          img,
-          true
-        ) != VK_SUCCESS) {
-      return Result<FrameTarget>::fail("Vulkan FrameTarget image failed");
-    }
-    found = &img;
+  GpuImage& img = impl_->targets[handle];
+  if (impl_->makeImage(
+        w,
+        h,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+          VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+        img,
+        true
+      ) != VK_SUCCESS) {
+    return Result<FrameTarget>::fail("Vulkan FrameTarget image failed");
   }
-  found->inUse = true;
   FrameTarget t;
   t.handle_ = handle;
   t.width_ = w;
   t.height_ = h;
-  t.native_ = found->view;
+  t.native_ = img.view;
   return Result<FrameTarget>::ok(t);
+}
+
+void Device::destroyFrameTarget(FrameTarget& target) {
+  const Handle h = target.handle();
+  target = {};
+  if (impl_ && h != 0 && h < impl_->targets.size()) impl_->retire(impl_->targets[h]);
 }
 
 Result<Buffer> Device::createBuffer(const BufferDesc& desc) {
@@ -217,15 +209,7 @@ Result<Texture> Device::wrapNativeTexture(void* native, int width, int height) {
 void Device::destroyTexture(Texture& texture) {
   const Handle h = texture.handle();
   texture = {};
-  if (!impl_ || h == 0 || h >= impl_->sampled.size()) {
-    return;
-  }
-  GpuImage& img = impl_->sampled[h];
-  if (!img.image && !img.view) {
-    return;
-  }
-  impl_->frames[impl_->frameIndex].retired.push_back(img);
-  img = {};
+  if (impl_ && h != 0 && h < impl_->sampled.size()) impl_->retire(impl_->sampled[h]);
 }
 
 #if defined(GLIM_VK_DMABUF)

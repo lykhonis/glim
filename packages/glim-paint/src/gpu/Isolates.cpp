@@ -157,22 +157,6 @@ void packPill(float* dst, const BackdropPill& pill) {
   dst[3] = pill.rect.size.y;
 }
 
-int bucketSize(int n) {
-  constexpr int k = 32;
-  return std::max(k, (n + k - 1) / k * k);
-}
-
-void ensureRt(gpu::Device& device, gpu::FrameTarget& ft, int w, int h) {
-  w = std::max(1, w);
-  h = std::max(1, h);
-  if (!ft.native() || ft.width() != w || ft.height() != h) {
-    auto created = device.createFrameTarget({w, h});
-    if (created.ok()) {
-      ft = std::move(created.value());
-    }
-  }
-}
-
 void blur1dPass(
   gpu::CommandEncoder& encoder,
   const Renderer::Pipelines& pipes,
@@ -276,35 +260,40 @@ std::uint64_t Renderer::TargetPool::bytes() const {
   for (const gpu::FrameTarget* t : {&backdrop, &glassSrc, &glassBlurTmp, &glassBlur}) {
     if (t->native()) total += rgbaBytes(t->width(), t->height());
   }
-  for (const Slot& s : slots_) {
-    if (s.ft.native()) total += rgbaBytes(s.ft.width(), s.ft.height());
+  for (const gpu::FrameTarget& t : pooled) {
+    if (t.native()) total += rgbaBytes(t.width(), t.height());
   }
   return total;
 }
 
+bool Renderer::TargetPool::ensure(
+  gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc
+) {
+  desc.width = std::max(1, desc.width);
+  desc.height = std::max(1, desc.height);
+  if (target.native() && target.width() == desc.width && target.height() == desc.height) {
+    return true;
+  }
+  auto created = device.createFrameTarget(desc);
+  if (!created.ok()) return false;
+  device.destroyFrameTarget(target);
+  target = std::move(created.value());
+  return true;
+}
+
 gpu::FrameTarget* Renderer::TargetPool::acquire(gpu::Device& device, int w, int h) {
-  w = bucketSize(std::max(1, w));
-  h = bucketSize(std::max(1, h));
-  for (int i = used_; i < static_cast<int>(slots_.size()); ++i) {
-    if (slots_[i].w == w && slots_[i].h == h && slots_[i].ft.native()) {
-      if (i != used_) {
-        std::swap(slots_[i], slots_[used_]);
-      }
-      return &slots_[used_++].ft;
-    }
+  const TargetSlots::Lease lease = slots.acquire(w, h);
+  if (lease.index == pooled.size()) pooled.emplace_back();
+  gpu::FrameTarget& target = pooled[lease.index];
+  if (lease.fresh) {
+    const TargetSlots::Slot& slot = slots.slots()[lease.index];
+    ensure(device, target, {slot.w, slot.h});
   }
-  if (used_ < static_cast<int>(slots_.size())) {
-    ensureRt(device, slots_[used_].ft, w, h);
-    slots_[used_].w = w;
-    slots_[used_].h = h;
-    return &slots_[used_++].ft;
-  }
-  Slot s;
-  ensureRt(device, s.ft, w, h);
-  s.w = w;
-  s.h = h;
-  slots_.push_back(std::move(s));
-  return &slots_[used_++].ft;
+  return &target;
+}
+
+void Renderer::TargetPool::nextFrame(gpu::Device& device) {
+  for (const std::size_t i : slots.nextFrame()) device.destroyFrameTarget(pooled[i]);
 }
 
 void drawIsolate(
@@ -424,8 +413,8 @@ void* blurGlass(
   const float sigma = sigmaEff / std::sqrt(static_cast<float>(n));
   const int bw = std::max(1, contentW / div);
   const int bh = std::max(1, contentH / div);
-  ensureRt(device, targets.glassBlurTmp, bw, bh);
-  ensureRt(device, targets.glassBlur, bw, bh);
+  Renderer::TargetPool::ensure(device, targets.glassBlurTmp, {bw, bh});
+  Renderer::TargetPool::ensure(device, targets.glassBlur, {bw, bh});
   if (!targets.glassBlurTmp.native() || !targets.glassBlur.native()) {
     return sharp;
   }

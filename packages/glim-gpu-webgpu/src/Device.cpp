@@ -310,17 +310,30 @@ Result<Texture> Device::wrapNativeTexture(void* native, int width, int height) {
 }
 
 // WebGPU defers the free until queued work using the texture finishes.
-void Device::destroyTexture(Texture& texture) {
-  const Handle h = texture.handle();
-  texture = {};
-  if (!impl_ || h == 0 || h >= impl_->textures.size() || impl_->textures[h].tex == nullptr) {
+namespace {
+
+// Frame targets live with the textures, by handle.
+void releaseTexture(Device::Impl* impl, Handle h) {
+  if (!impl || h == 0 || h >= impl->textures.size() || impl->textures[h].tex == nullptr) {
     return;
   }
-  auto& t = impl_->textures[h];
+  auto& t = impl->textures[h];
   wgpuTextureViewRelease(t.view);
   if (!t.borrowed) wgpuTextureDestroy(t.tex);
   wgpuTextureRelease(t.tex);
   t = {};
+}
+
+}  // namespace
+
+void Device::destroyTexture(Texture& texture) {
+  releaseTexture(impl_.get(), texture.handle());
+  texture = {};
+}
+
+void Device::destroyFrameTarget(FrameTarget& target) {
+  releaseTexture(impl_.get(), target.handle());
+  target = {};
 }
 
 // A producer's WGPUTexture on this device (filled from a VideoFrame, a

@@ -28,7 +28,7 @@ int main() {
     glim::paint::Renderer::TargetPool pool;
     glim::gpu::FrameTarget* outer = pool.acquire(device, 64, 64);
     for (int i = 0; i < 20; ++i) pool.acquire(device, 64 + 64 * i, 64);
-    expect(outer == &pool.slots_.front().ft, "an acquired target stays put as the pool grows");
+    expect(outer == &pool.pooled.front(), "an acquired target stays put as the pool grows");
   }
   for (const Case& c : kCases) {
     glim::paint::Context ctx;

@@ -9,6 +9,7 @@
 
 #if !GLIM_SOFTWARE
 #include <glim/gpu/Device.h>
+#include <glim/paint/TargetSlots.h>
 #endif
 #if GLIM_EMBED
 #include <glim/paint/FramePacket.h>
@@ -152,23 +153,24 @@ class Renderer {
     std::vector<BlitInstance> glyph;
     void* glyphTex = nullptr;
   };
+  // Offscreen targets: isolates' from a pool (TargetSlots decides which
+  // and when they go), and the glass and backdrop ones by size.
   struct TargetPool {
     gpu::FrameTarget* acquire(gpu::Device& device, int w, int h);
-    void reset() { used_ = 0; }
+    // Ends a frame: frees the targets the pool stopped using.
+    void nextFrame(gpu::Device& device);
     std::uint64_t bytes() const;
+    // Makes `target` desc's size, freeing the one it held; false, holding
+    // the old one, when the device cannot.
+    static bool ensure(gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc);
     gpu::FrameTarget backdrop;
     gpu::FrameTarget glassSrc;
     gpu::FrameTarget glassBlurTmp;
     gpu::FrameTarget glassBlur;
-    struct Slot {
-      gpu::FrameTarget ft;
-      int w = 0;
-      int h = 0;
-    };
-    // A deque: nested isolates hold a target while inner ones acquire
-    // more, so growth must not move handed-out slots.
-    std::deque<Slot> slots_;
-    int used_ = 0;
+    TargetSlots slots;
+    // By slot. A deque: nested isolates hold a target while inner ones
+    // acquire more, so growth must not move handed-out targets.
+    std::deque<gpu::FrameTarget> pooled;
   };
 
  private:

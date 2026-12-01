@@ -204,6 +204,7 @@ class Device {
   // presented. Metal on macOS reports both times; elsewhere either may
   // be unknown, left at the zero time point.
   void notifyNextPresented(std::function<void(PresentTiming)> fn);
+  // A new target each call; its owner frees it with destroyFrameTarget.
   Result<FrameTarget> createFrameTarget(const FrameTargetDesc&);
   bool headless() const;
   bool readPixels(const FrameTarget&, void* rgba8, std::uint64_t bytes);
@@ -216,6 +217,7 @@ class Device {
   // Frees once frames already submitted with it complete; the handle is
   // cleared either way.
   void destroyTexture(Texture&);
+  void destroyFrameTarget(FrameTarget&);
   Result<Shader> createShader(ShaderStage, const char* sourceUtf8, std::uint64_t size);
   std::vector<Result<Shader>> createShaders(std::span<const ShaderSource> sources);
   Result<Pipeline> createPipeline(const PipelineDesc&);

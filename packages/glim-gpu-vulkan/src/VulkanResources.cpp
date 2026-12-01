@@ -40,6 +40,12 @@ void Device::Impl::destroyBuffer(GpuBuffer& buf) {
   buf = {};
 }
 
+void Device::Impl::retire(GpuImage& img) {
+  if (!img.image && !img.view) return;
+  frames[frameIndex].retired.push_back(img);
+  img = {};
+}
+
 // Released textures wait in the slot that last sampled them until its
 // fence passes, then free here.
 Frame& Device::Impl::advanceFrame() {

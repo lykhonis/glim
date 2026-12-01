@@ -22,6 +22,7 @@ packages/glim-paint/include/glim/paint/Renderer.h
 packages/glim-paint/include/glim/paint/Reuse.h
 packages/glim-paint/include/glim/paint/Scene.h
 packages/glim-paint/include/glim/paint/Software.h
+packages/glim-paint/include/glim/paint/TargetSlots.h
 packages/glim-runtime-wamr/include/glim/runtime_wamr/Wamr.h
 packages/glim-shell/include/glim/shell/A11y.h
 packages/glim-shell/include/glim/shell/Clipboard.h

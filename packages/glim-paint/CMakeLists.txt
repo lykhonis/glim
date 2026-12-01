@@ -15,6 +15,7 @@ add_library(glim-paint STATIC
     src/PolylineCache.cpp
     src/StripGeometry.cpp
     src/Reuse.cpp
+    src/TargetSlots.cpp
     src/Font.cpp)
 add_library(glim::paint ALIAS glim-paint)
 target_include_directories(glim-paint PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
@@ -172,12 +173,21 @@ if(GLIM_HOST_TESTS)
         target_link_libraries(glim-warp-gpu-test PRIVATE glim::paint-gpu ${_glim_warp_gpu})
         glim_test_defaults(glim-warp-gpu-test)
         add_test(NAME glim-warp-gpu-test COMMAND glim-warp-gpu-test)
+        add_executable(glim-pool-gpu-test tests/pool_gpu_test.cpp)
+        target_link_libraries(glim-pool-gpu-test PRIVATE glim::paint-gpu ${_glim_warp_gpu})
+        glim_test_defaults(glim-pool-gpu-test)
+        add_test(NAME glim-pool-gpu-test COMMAND glim-pool-gpu-test)
     endif()
 
     add_executable(glim-perf-test tests/perf_test.cpp)
     target_link_libraries(glim-perf-test PRIVATE glim::paint-cpu)
     glim_test_defaults(glim-perf-test)
     add_test(NAME glim-perf-test COMMAND glim-perf-test)
+
+    add_executable(glim-target-slots-test tests/target_slots_test.cpp)
+    target_link_libraries(glim-target-slots-test PRIVATE glim::paint)
+    glim_test_defaults(glim-target-slots-test)
+    add_test(NAME glim-target-slots-test COMMAND glim-target-slots-test)
 
     add_executable(glim-reuse-test tests/reuse_test.cpp)
     target_link_libraries(glim-reuse-test PRIVATE glim::paint)
