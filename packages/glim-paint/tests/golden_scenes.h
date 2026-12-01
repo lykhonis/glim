@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "clip_cases.h"
 #include "gradient_cases.h"
 #include "rotated_cases.h"
 
@@ -42,6 +43,11 @@ inline std::optional<Scene> named(std::string_view name) {
   if (name == "gradient-clipped") {
     return Scene{gradient_cases::kLogical, [](glim::paint::Context& ctx) {
                    gradient_cases::record(ctx, gradient_cases::Scene::Clipped);
+                 }};
+  }
+  if (name == "clip-nested") {
+    return Scene{clip_cases::kLogical, [](glim::paint::Context& ctx) {
+                   clip_cases::record(ctx, clip_cases::Scene::Nested);
                  }};
   }
   return std::nullopt;

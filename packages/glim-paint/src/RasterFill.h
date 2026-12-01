@@ -37,7 +37,8 @@ void blitBuffer(
   int sw,
   int sh,
   Rect dstRect,
-  float opacity
+  float opacity,
+  const ClipState& clip
 );
 
 // Projective composite: warp maps the src unit square to dest pixels.
@@ -50,7 +51,8 @@ void warpBuffer(
   int sh,
   const Mat3& warp,
   float opacity,
-  const AlphaRamp& fade
+  const AlphaRamp& fade,
+  const ClipState& clip
 );
 
 void blitImage(

@@ -48,6 +48,14 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 10000, .maxChannelDelta = 170}
               : glim::examples::GpuBand{.maxOverDelta = 450, .maxChannelDelta = 130};
   }
+  // Isolates under clips, pinned 2026-12-01 on Metal: the tilts resample
+  // their edges and the shadow blurs differently (1x 3089 / 57, 2x 660 /
+  // 57). An isolate spilling past its clip on the CPU measured 6235 / 223
+  // and 11692 / 223.
+  if (scene == "clip-nested") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 800, .maxChannelDelta = 64}
+              : glim::examples::GpuBand{.maxOverDelta = 3400, .maxChannelDelta = 64};
+  }
   return std::nullopt;
 }
 

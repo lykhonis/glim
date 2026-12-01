@@ -45,6 +45,14 @@ foreach(_scene angles isolated clipped)
             ARGS gradient-${_scene} ${_ratio})
     endforeach()
 endforeach()
+foreach(_scene nested)
+    foreach(_ratio 1 2)
+        glim_add_gpu_golden(paint-clip-${_scene}-${_ratio}x
+            GOLDEN "${_glim_paint_tests}/golden/clip-${_scene}-${_ratio}x.png"
+            SOURCES "${_glim_paint_tests}/scene_gpu_golden.cpp"
+            ARGS clip-${_scene} ${_ratio})
+    endforeach()
+endforeach()
 
 # The toolkit's clip() goldens (packages/glim-toolkit-host/tests).
 set(_glim_clip "${CMAKE_SOURCE_DIR}/packages/glim-toolkit-host/tests")

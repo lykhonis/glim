@@ -208,7 +208,7 @@ void rasterGroup(
         const float ssigma = snapShadowSigma(sb.sigma) * effPr * 0.5f;
         blurCheap(sh, iw, ih, ssigma);
         const Rect shRect{{xf.origin.x + sb.offset.x, xf.origin.y + sb.offset.y}, xf.size};
-        blitBuffer(dest, w, h, sh, iw, ih, shRect, 1.f);
+        blitBuffer(dest, w, h, sh, iw, ih, shRect, 1.f, parentClip);
       }
       for (std::size_t i = 0; i < card.size() && i < tmp.size(); ++i) {
         srcOver(tmp[i], card[i]);
@@ -218,10 +218,19 @@ void rasterGroup(
     }
     if (const std::optional<Mat3> warp = isolateWarp(g.params, world, surface)) {
       warpBuffer(
-        dest, w, h, tmp, iw, ih, *warp, g.params.opacity, unitFade(g.params.fade, surface)
+        dest,
+        w,
+        h,
+        tmp,
+        iw,
+        ih,
+        *warp,
+        g.params.opacity,
+        unitFade(g.params.fade, surface),
+        parentClip
       );
     } else {
-      blitBuffer(dest, w, h, tmp, iw, ih, xf, g.params.opacity);
+      blitBuffer(dest, w, h, tmp, iw, ih, xf, g.params.opacity, parentClip);
     }
     return;
   }
@@ -338,7 +347,7 @@ void rasterIsolate(
       const Rect shRect{
         {iso.destX + iso.shadow.offset.x, iso.destY + iso.shadow.offset.y}, {iso.destW, iso.destH}
       };
-      blitBuffer(dest, w, h, sh, cw, ch, shRect, 1.f);
+      blitBuffer(dest, w, h, sh, cw, ch, shRect, 1.f, {});
     }
     for (std::size_t i = 0; i < card.size() && i < tmp.size(); ++i) {
       srcOver(tmp[i], card[i]);
@@ -347,11 +356,11 @@ void rasterIsolate(
     paintQuads(tmp, cw, ch, iso.quads, iso.blits, iso.gradients, iso.isolates, images, pixelRatio);
   }
   if (iso.warp) {
-    warpBuffer(dest, w, h, tmp, cw, ch, *iso.warp, iso.opacity, iso.fade);
+    warpBuffer(dest, w, h, tmp, cw, ch, *iso.warp, iso.opacity, iso.fade, {});
     return;
   }
   blitBuffer(
-    dest, w, h, tmp, cw, ch, Rect{{iso.destX, iso.destY}, {iso.destW, iso.destH}}, iso.opacity
+    dest, w, h, tmp, cw, ch, Rect{{iso.destX, iso.destY}, {iso.destW, iso.destH}}, iso.opacity, {}
   );
 }
 

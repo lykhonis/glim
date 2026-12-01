@@ -182,7 +182,8 @@ void blitBuffer(
   int sw,
   int sh,
   Rect dstRect,
-  float opacity
+  float opacity,
+  const ClipState& clip
 ) {
   const int x0 = std::max(0, static_cast<int>(std::floor(dstRect.origin.x)));
   const int y0 = std::max(0, static_cast<int>(std::floor(dstRect.origin.y)));
@@ -200,15 +201,22 @@ void blitBuffer(
       const Pixel* row = src.data() + static_cast<std::size_t>(sy * sw);
       for (int x = x0; x < x1; ++x) {
         const int sx = std::min(sw - 1, std::max(0, x - ox));
+        const float a =
+          opacity *
+          clipCoverageAt(clip, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
+        if (a <= 0.f) {
+          continue;
+        }
         Pixel p = row[sx];
-        p.r *= opacity;
-        p.g *= opacity;
-        p.b *= opacity;
-        p.a *= opacity;
+        p.r *= a;
+        p.g *= a;
+        p.b *= a;
+        p.a *= a;
         srcOver(dest[static_cast<std::size_t>(y * dw + x)], p);
       }
       continue;
     }
+    const float py0 = static_cast<float>(y) + 0.5f;
     const float py = sh <= 1 ? 0.5f
                              : (static_cast<float>(y) + 0.5f - dstRect.origin.y) / dstRect.size.y *
                                  static_cast<float>(sh);
@@ -216,11 +224,15 @@ void blitBuffer(
       const float px = sw <= 1 ? 0.5f
                                : (static_cast<float>(x) + 0.5f - dstRect.origin.x) /
                                    dstRect.size.x * static_cast<float>(sw);
+      const float a = opacity * clipCoverageAt(clip, static_cast<float>(x) + 0.5f, py0);
+      if (a <= 0.f) {
+        continue;
+      }
       Pixel p = samplePixel(src, sw, sh, px, py);
-      p.r *= opacity;
-      p.g *= opacity;
-      p.b *= opacity;
-      p.a *= opacity;
+      p.r *= a;
+      p.g *= a;
+      p.b *= a;
+      p.a *= a;
       srcOver(dest[static_cast<std::size_t>(y * dw + x)], p);
     }
   }
@@ -235,7 +247,8 @@ void warpBuffer(
   int sh,
   const Mat3& warp,
   float opacity,
-  const AlphaRamp& fade
+  const AlphaRamp& fade,
+  const ClipState& clip
 ) {
   const std::optional<Mat3> inv = warp.inverse();
   if (!inv) {
@@ -264,8 +277,13 @@ void warpBuffer(
       if (u < 0.f || u > 1.f || v < 0.f || v > 1.f) {
         continue;
       }
+      const float a =
+        opacity * fade.at({u, v}) *
+        clipCoverageAt(clip, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
+      if (a <= 0.f) {
+        continue;
+      }
       Pixel p = samplePixel(src, sw, sh, u * static_cast<float>(sw), v * static_cast<float>(sh));
-      const float a = opacity * fade.at({u, v});
       p.r *= a;
       p.g *= a;
       p.b *= a;

@@ -1,0 +1,73 @@
+#pragma once
+
+// Clips every renderer must agree on. Clip edges sit on whole logical
+// pixels: the GPU cuts with a scissor, which rounds a fractional edge.
+
+#include <glim/paint/Context.h>
+
+namespace clip_cases {
+
+using glim::Rect;
+
+constexpr glim::Vec2 kLogical{320, 120};
+
+enum class Scene { Nested };
+
+inline glim::Mat4 tiltAbout(float cx, float cy, float radians) {
+  return glim::Mat4::translate(cx, cy) * glim::Mat4::perspective(300) *
+         glim::Mat4::rotateY(radians) * glim::Mat4::translate(-cx, -cy);
+}
+
+// Isolates nested in clips, each reaching past them: an opacity group
+// and a tilt under a plain clip, and a shadowed group inside a clipped
+// tilt. Only what the clips let show may land. Each clip holds a backing
+// fill too, so merge keeps it on its own group.
+inline void recordNested(glim::paint::Context& ctx) {
+  glim::paint::GroupParams plain;
+  plain.clip = Rect{{20, 20}, {80, 80}};
+  ctx.pushGroup(plain);
+  ctx.setFillColor(0x302060ff);
+  ctx.fill(Rect{{30, 30}, {60, 60}});
+  glim::paint::GroupParams faded;
+  faded.opacity = 0.6f;
+  ctx.pushGroup(faded);
+  ctx.setFillColor(0xe0604aff);
+  ctx.fill(Rect{{0, 40}, {120, 30}});
+  ctx.popGroup();
+  ctx.popGroup();
+
+  glim::paint::GroupParams plainTilt;
+  plainTilt.clip = Rect{{120, 20}, {80, 80}};
+  ctx.pushGroup(plainTilt);
+  ctx.setFillColor(0x302060ff);
+  ctx.fill(Rect{{130, 30}, {60, 60}});
+  glim::paint::GroupParams tilt;
+  tilt.transform = tiltAbout(160, 60, 0.5f);
+  ctx.pushGroup(tilt);
+  ctx.setFillColor(0x58b8ffff);
+  ctx.fill(Rect{{100, 45}, {120, 30}});
+  ctx.popGroup();
+  ctx.popGroup();
+
+  glim::paint::GroupParams clippedTilt;
+  clippedTilt.clip = Rect{{220, 20}, {80, 80}};
+  clippedTilt.transform = tiltAbout(260, 60, 0.4f);
+  ctx.pushGroup(clippedTilt);
+  ctx.setFillColor(0x302060ff);
+  ctx.fill(Rect{{220, 20}, {80, 80}});
+  glim::paint::GroupParams inner;
+  inner.shadow = glim::paint::ShadowBlur{.sigma = 4.f, .offset = {0, 6}};
+  ctx.pushGroup(inner);
+  ctx.setFillColor(0xffe060ff);
+  ctx.fill(Rect{{200, 45}, {120, 30}});
+  ctx.popGroup();
+  ctx.popGroup();
+}
+
+inline void record(glim::paint::Context& ctx, Scene) {
+  ctx.setFillColor(0x202428ff);
+  ctx.fill(Rect::fromSize(kLogical));
+  recordNested(ctx);
+}
+
+}  // namespace clip_cases
