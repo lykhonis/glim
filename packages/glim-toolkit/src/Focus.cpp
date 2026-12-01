@@ -67,17 +67,15 @@ int focusAt(const Block& root, const Box& box, float x, float y, const Engine& e
   return at;
 }
 
-bool dispatchCaptured(
+std::optional<bool> dispatchCaptured(
   const Block& root, const Box& box, int index, const Event& ev, const Engine& e
 ) {
   std::vector<FocusedBox> found;
   collectFocus(root, box, e, found);
-  if (index < 0 || static_cast<std::size_t>(index) >= found.size()) return false;
+  if (index < 0 || static_cast<std::size_t>(index) >= found.size()) return std::nullopt;
   const FocusedBox& f = found[static_cast<std::size_t>(index)];
   detail::AutoHandle h(e.store ? &e.store->get() : nullptr, f.path);
-  // Return is routing, not consumption: routed-but-ignored moves must not read as stale.
-  detail::handleIn(*f.block, f.box, f.toNode, ev);
-  return true;
+  return detail::handleIn(*f.block, f.box, f.toNode, ev);
 }
 
 namespace {

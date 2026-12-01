@@ -21,10 +21,10 @@ namespace toolkit {
 struct Drag {
   enum class Phase { Down, Move, Up };
   Phase phase = Phase::Down;
-  Box box;        // the node's laid-out box
-  Vec2 down;      // where the press went down
-  Vec2 at;        // where the pointer is now
-  Vec2 velocity;  // px/s, between the last two samples
+  Box box;              // the node's laid-out box
+  Vec2 down;            // where the press went down
+  Vec2 at;              // where the pointer is now
+  Vec2 velocity;        // px/s, between the last two samples
   float travel = 0.0f;  // the farthest distance from `down` so far
   float time = 0.0f;
 };

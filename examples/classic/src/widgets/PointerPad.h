@@ -46,18 +46,24 @@ struct PointerPad {
       pointer = d->get().x;
       return true;
     }
+    const auto inside = [&](float x, float y) {
+      return x >= box.x && x < box.x + box.w && y >= box.y &&
+             y < box.y + box.h;
+    };
     if (auto m = ev.as<toolkit::PointerMove>()) {
       const toolkit::PointerMove& p = m->get();
       if (!p.pressed) return false;
-      // A drag that leaves lets go: the release may land elsewhere.
-      const bool inside = p.x >= box.x && p.x < box.x + box.w &&
-                          p.y >= box.y && p.y < box.y + box.h;
-      pointer = inside ? std::optional<float>(p.x) : std::nullopt;
+      // A drag that leaves lets go.
+      pointer =
+        inside(p.x, p.y) ? std::optional<float>(p.x) : std::nullopt;
       return true;
     }
     if (auto u = ev.as<toolkit::PointerUp>()) {
       pointer = std::nullopt;
-      if (release) release(u->get().x);
+      // The release reaches the pad wherever it lands; only one on it
+      // counts.
+      if (release && inside(u->get().x, u->get().y))
+        release(u->get().x);
       return true;
     }
     return false;

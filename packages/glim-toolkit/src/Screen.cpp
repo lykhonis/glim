@@ -76,8 +76,13 @@ bool Screen::holdTick(const Block& tree, const Box& box, const Engine& engine) {
 bool Screen::pointerUp(const Block& tree, const Box& box, float x, float y, const Engine& engine) {
   const PointerUp release{x, y, clock.now};
   Event up = Event::borrow(release);
+  const int captured = drag;
   drag = -1;
   held.reset();
+  // The node that took the press hears its release, wherever it lands.
+  if (captured >= 0) {
+    if (const std::optional<bool> r = dispatchCaptured(tree, box, captured, up, engine)) return *r;
+  }
   return dispatchPointer(tree, box, x, y, up, engine);
 }
 
@@ -100,7 +105,7 @@ bool Screen::pointerMove(
     // Second finger never hijacks the drag.
     if (pointerId != dragId) return false;
     // Routed (not consumed) keeps the drag; stale falls back to hit-test.
-    if (dispatchCaptured(tree, box, drag, moved, engine)) return false;
+    if (dispatchCaptured(tree, box, drag, moved, engine).has_value()) return false;
     drag = -1;
   }
   return dispatchPointer(tree, box, x, y, moved, engine);

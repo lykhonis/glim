@@ -45,9 +45,11 @@ Box focusBox(const Block& root, const Box& box, int index, const Engine& e = Eng
 // Hit → focus index; PointerDown stores it, pressed moves route via dispatchCaptured.
 int focusAt(const Block& root, const Box& box, float x, float y, const Engine& e = Engine{});
 
-// Captured-pointer routing: return is routing, not consumption, so ignored moves keep capture.
-// Returns false only when i is out of range (caller falls back to dispatchPointer).
-bool dispatchCaptured(
+// Captured-pointer routing to the node at focus index `index`, through its
+// plane map. None when the index is stale (the caller falls back to
+// dispatchPointer); otherwise whether the node handled the event. Routing
+// keeps a drag's capture even when a move is ignored.
+std::optional<bool> dispatchCaptured(
   const Block& root, const Box& box, int index, const Event& ev, const Engine& e = Engine{}
 );
 

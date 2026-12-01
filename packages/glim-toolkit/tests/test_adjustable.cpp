@@ -23,7 +23,9 @@ Block sized(float w, float h) { return Block{Custom{Sized{w, h}}}; }
 
 bool near(float a, float b) { return std::fabs(a - b) < 1e-3f; }
 
-std::optional<A11yNode> nodeOfKind(const Block& tree, const Box& tb, const Engine& e, const std::string& kind) {
+std::optional<A11yNode> nodeOfKind(
+  const Block& tree, const Box& tb, const Engine& e, const std::string& kind
+) {
   for (const A11yNode& n : a11yNodes(tree, tb, e)) {
     if (n.kind == kind) return n;
   }
@@ -70,7 +72,8 @@ void test_adjustable() {
     assert(*v == 10.0f);  // clamped
     tree = build();
     screen.pointerUp(tree, tb, 400, 10, e);
-    assert(froms.size() == 3 && froms[0] == 3.0f && froms[1] == 3.0f && froms[2] == 3.0f);
+    assert(froms.size() == 4);
+    for (float f : froms) assert(f == 3.0f);
 
     tree = build();
     const std::optional<A11yNode> n = nodeOfKind(tree, tb, e, "Adjustable");
@@ -104,7 +107,8 @@ void test_adjustable() {
     e.store = store;
     State<float> v = rootScope(e).state("v", 0.0f);
     const auto build = [&] {
-      return column(adjustable(sized(100, 20), {.value = v, .lo = 0, .hi = 50, .kindName = "Dial"}));
+      return column(adjustable(sized(100, 20), {.value = v, .lo = 0, .hi = 50, .kindName = "Dial"})
+      );
     };
     Block tree = build();
     const Box tb = e.place(tree, {0, 400, 0, 100});
@@ -177,8 +181,7 @@ void test_adjustable() {
     std::vector<Drag> seen;
     const auto build = [&](TransformTag t) {
       return column(
-        pad(100),
-        column(t, drag(sized(100, 20), [&](const Drag& d) { seen.push_back(d); }))
+        pad(100), column(t, drag(sized(100, 20), [&](const Drag& d) { seen.push_back(d); }))
       );
     };
     const auto run = [&](TransformTag t, Vec2 a, Vec2 b) {
@@ -206,6 +209,30 @@ void test_adjustable() {
     run(transform({.rotate = 90}), {150, 100}, {150, 120});
     assert(seen.size() == 4 && near(seen[1].at.x - seen[1].down.x, 20.0f));
     assert(near(seen[1].at.y - seen[1].down.y, 0.0f));
+
+    // The release reaches the node that took the press, wherever it lands;
+    // its gesture ends there, so a later drag entering from outside is
+    // still not its own.
+    {
+      seen.clear();
+      Screen screen;
+      Block tree = build({});
+      const Box tb = e.place(tree, {0, 300, 0, 300});
+      screen.pointerDown(tree, tb, 150, 110, 1, e);
+      tree = build({});
+      screen.pointerMove(tree, tb, 150, 250, true, 1, e);
+      tree = build({});
+      screen.pointerUp(tree, tb, 150, 250, e);
+      assert(seen.size() == 3 && seen[2].phase == Drag::Phase::Up);
+      assert(near(seen[2].at.y, 250.0f));
+      tree = build({});
+      screen.pointerDown(tree, tb, 150, 250, 1, e);
+      tree = build({});
+      screen.pointerMove(tree, tb, 150, 110, true, 1, e);
+      tree = build({});
+      screen.pointerUp(tree, tb, 150, 110, e);
+      assert(seen.size() == 3);
+    }
 
     Block tree = build({});
     const Box tb = e.place(tree, {0, 300, 0, 300});
