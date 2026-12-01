@@ -172,6 +172,12 @@ class Renderer {
     // Makes `target` desc's size; the one it held is freed at the next
     // frame. False, holding the old one, when the device cannot.
     bool ensure(gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc);
+    // Makes `target` at least desc's size, keeping a larger one, so draws
+    // into parts of it of different sizes share one texture. Sizes are
+    // powers of two: a texel's uv then scales exactly with the size, so
+    // a draw samples the same whatever the target has grown to (lavapipe
+    // rounds bilinear weights from u * width).
+    bool grow(gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc);
     gpu::FrameTarget backdrop;
     gpu::FrameTarget glassSrc;
     gpu::FrameTarget glassBlurTmp;
