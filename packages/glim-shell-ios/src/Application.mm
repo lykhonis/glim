@@ -4,6 +4,10 @@
 
 #include "WindowRegistry.h"
 
+#include <glim/clock.h>
+
+#include <chrono>
+
 #import <QuartzCore/CADisplayLink.h>
 #import <UIKit/UIKit.h>
 
@@ -17,8 +21,10 @@ using glim::shell::Window;
 
 @implementation GlimDisplayLinkTarget
 - (void)tick:(CADisplayLink*)link {
-    (void)link;
-    const Event frame(EventType::Frame);
+    Event frame(EventType::Frame);
+    frame.setFrameTime(
+        glim::steadyAt(link.targetTimestamp, CACurrentMediaTime(), std::chrono::steady_clock::now())
+    );
     for (Window* window : glim::shell::detail::shownWindows()) {
         window->dispatch(frame);
     }

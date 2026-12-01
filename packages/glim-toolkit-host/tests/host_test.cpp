@@ -15,6 +15,7 @@
 #include <glim/toolkit/host/Drive.h>
 #include <glim/toolkit/host/EditMenu.h>
 #include <glim/toolkit/host/Embedded.h>
+#include <glim/toolkit/host/FrameClock.h>
 #include <glim/toolkit/host/Host.h>
 #include <glim/toolkit/host/Paint.h>
 #include <glim/toolkit/host/Power.h>
@@ -1433,6 +1434,24 @@ int main() {
     const std::string guessed = headless.summary();
     assert(line(guessed, "present").find("p50   26.67") != std::string::npos);
     assert(guessed.find("queue") == std::string::npos);
+  }
+
+  {
+    // Motion steps on the display link's stamps, one refresh apart,
+    // however late and bunched the main thread ran the frames.
+    using namespace std::chrono;
+    const steady_clock::time_point t0{seconds(10)};
+    glim::toolkit::host::FrameClock frames(t0);
+    glim::toolkit::Clock motion;
+    const glim::toolkit::Tween fade{0.f, 1.f, 0.f, 0.1f, glim::toolkit::Ease::Linear};
+    const milliseconds ran[] = {5ms, 40ms, 41ms, 42ms, 90ms, 91ms};
+    for (int i = 0; i < 6; ++i) {
+      motion.advance(frames.tick(t0 + (i + 1) * microseconds(16667), t0 + ran[i]));
+      assert(std::fabs(fade.at(motion.now) - (i + 1) / 6.f) < 1e-3f);
+    }
+    // An unstamped tick follows the wall clock and never steps back.
+    assert(frames.tick({}, t0 + 50ms) == 0.f);
+    assert(std::fabs(frames.tick({}, t0 + 150ms) - 0.05f) < 1e-4f);
   }
 
   {

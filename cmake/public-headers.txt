@@ -135,6 +135,7 @@ packages/glim-toolkit-host/include/glim/toolkit/host/Drive.h
 packages/glim-toolkit-host/include/glim/toolkit/host/EditMenu.h
 packages/glim-toolkit-host/include/glim/toolkit/host/Embedded.h
 packages/glim-toolkit-host/include/glim/toolkit/host/Feed.h
+packages/glim-toolkit-host/include/glim/toolkit/host/FrameClock.h
 packages/glim-toolkit-host/include/glim/toolkit/host/Host.h
 packages/glim-toolkit-host/include/glim/toolkit/host/Paint.h
 packages/glim-toolkit-host/include/glim/toolkit/host/Power.h

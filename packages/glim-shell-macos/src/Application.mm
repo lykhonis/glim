@@ -11,6 +11,9 @@
 #import <QuartzCore/CADisplayLink.h>
 
 #include <atomic>
+#include <chrono>
+
+#include <glim/clock.h>
 
 using glim::shell::Event;
 using glim::shell::EventType;
@@ -22,8 +25,13 @@ id gDisplayLink = nil;
 CVDisplayLinkRef gCVLink = nullptr;
 std::atomic_bool gCVFramePosted{false};
 
-void GlimDispatchFrame() {
-  const Event frame(EventType::Frame);
+// `due`: when the frame is due on screen, on the CACurrentMediaTime clock;
+// zero when unknown.
+void GlimDispatchFrame(double due = 0) {
+  Event frame(EventType::Frame);
+  if (due > 0) {
+    frame.setFrameTime(glim::steadyAt(due, CACurrentMediaTime(), std::chrono::steady_clock::now()));
+  }
   for (Window* window : glim::shell::detail::shownWindows()) {
     window->dispatch(frame);
   }
@@ -31,15 +39,18 @@ void GlimDispatchFrame() {
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-CVReturn
-GlimCVLinkCallback(CVDisplayLinkRef, const CVTimeStamp*, const CVTimeStamp*, CVOptionFlags, CVOptionFlags*, void*) {
+CVReturn GlimCVLinkCallback(
+    CVDisplayLinkRef, const CVTimeStamp*, const CVTimeStamp* output, CVOptionFlags, CVOptionFlags*, void*
+) {
   bool expected = false;
   if (!gCVFramePosted.compare_exchange_strong(expected, true)) {
     return kCVReturnSuccess;
   }
+  // Host time ticks mach_absolute_time, the clock CACurrentMediaTime reads.
+  const double due = static_cast<double>(output->hostTime) / CVGetHostClockFrequency();
   dispatch_async(dispatch_get_main_queue(), ^{
     gCVFramePosted.store(false);
-    GlimDispatchFrame();
+    GlimDispatchFrame(due);
   });
   return kCVReturnSuccess;
 }
@@ -53,8 +64,9 @@ GlimCVLinkCallback(CVDisplayLinkRef, const CVTimeStamp*, const CVTimeStamp*, CVO
 
 @implementation GlimDisplayLinkTarget
 - (void)tick:(id)link {
-  (void)link;
-  GlimDispatchFrame();
+  if (@available(macOS 14.0, *)) {
+    GlimDispatchFrame(((CADisplayLink*)link).targetTimestamp);
+  }
 }
 @end
 

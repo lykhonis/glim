@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+
 namespace glim::shell {
 
 enum class EventType {
@@ -55,6 +57,9 @@ class Event {
   // Wheel in logical px, web sign (dy > 0 reveals below); AppKit deltas negated.
   float dx() const { return dx_; }
   float dy() const { return dy_; }
+  // Frame: when the frame it asks for is due on screen, from the display
+  // link; the zero time point where the shell cannot tell.
+  std::chrono::steady_clock::time_point frameTime() const { return frameTime_; }
 
   Event& setSize(int w, int h) {
     width_ = w;
@@ -94,6 +99,11 @@ class Event {
     return *this;
   }
 
+  Event& setFrameTime(std::chrono::steady_clock::time_point at) {
+    frameTime_ = at;
+    return *this;
+  }
+
   explicit operator bool() const { return type_ != EventType::None; }
 
  private:
@@ -108,6 +118,7 @@ class Event {
   bool shift_ = false;
   float dx_ = 0;
   float dy_ = 0;
+  std::chrono::steady_clock::time_point frameTime_{};
 };
 
 }  // namespace glim::shell

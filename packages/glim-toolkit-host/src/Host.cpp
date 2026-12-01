@@ -19,6 +19,7 @@
 #include <glim/toolkit/host/Chrome.h>
 #include <glim/toolkit/host/Drive.h>
 #include <glim/toolkit/host/EditMenu.h>
+#include <glim/toolkit/host/FrameClock.h>
 #include <glim/toolkit/host/Paint.h>
 #include <glim/toolkit/host/Present.h>
 #include <glim/toolkit/host/Seats.h>
@@ -220,13 +221,15 @@ int run(
     };
   };
 
-  const auto tickClock = [&] {
+  // Motion follows the display (FrameClock); frameMs, the loop's own
+  // interval, the wall clock.
+  FrameClock motion(start);
+  const auto tickClock = [&](std::chrono::steady_clock::time_point due) {
     const auto now = std::chrono::steady_clock::now();
-    const float dt = std::chrono::duration<float>(now - lastTick).count();
+    lastFrameMs = std::chrono::duration<float, std::milli>(now - lastTick).count();
     lastTick = now;
-    screen.clock.advance(dt);
-    lastFrameMs = dt * 1000.0f;
-    return now;
+    screen.clock.advance(motion.tick(due, now));
+    return motion.at();
   };
 
   // Built only once the OS asked (see Window::a11yActive); kept so a
@@ -452,7 +455,7 @@ int run(
       return;
     }
     if (e.type() == T::Wheel) {
-      tickClock();
+      tickClock({});
       auto [tree, box] = buildFresh(window.size());
       if (screen.wheel(tree, box, e.x(), e.y(), e.dx(), e.dy(), active)) {
         invalidate();
@@ -476,8 +479,7 @@ int run(
       // Paint synchronously inside the tracking iteration so paint, geometry,
       // and seat frames land in the same commit. Tick paints must not repaint
       // here or the two sources interleave phases and judder.
-      const auto now = std::chrono::steady_clock::now();
-      paintBody(now, 0.f);
+      paintBody(motion.at(), 0.f);
       paintedSize = window.size();
       return;
     }
@@ -500,7 +502,7 @@ int run(
       // Clock ticks every admitted vsync; the scene re-records only when Screen's
       // revision moved. Live values step first (tree-free); their writes
       // bump the revision and paint below.
-      const auto now = tickClock();
+      const auto now = tickClock(e.frameTime());
       if (store.valuesLive()) {
         store.stepValues(screen.clock.now);
       }
