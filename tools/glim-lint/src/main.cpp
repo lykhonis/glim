@@ -13,22 +13,15 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// Factory scope: element factories, example widget dirs, themed().
+// Factory scope: element factories, tags, themed(), and every
+// examples/*/src/widgets.
 constexpr const char* kScopeDirs[] = {
   "packages/glim-toolkit/include/glim/toolkit/elements",
-  "examples/smarthome/src/widgets",
-  "examples/infotainment/src/widgets",
-  "examples/classic/src/widgets",
   "packages/glim-toolkit/include/glim/toolkit/tags",
 };
-// Composition scope: everywhere UI trees are written.
+// Composition scope: toolkit elements, and every examples/*/src.
 constexpr const char* kTreeDirs[] = {
   "packages/glim-toolkit/include/glim/toolkit/elements",
-  "examples/smarthome/src",
-  "examples/infotainment/src",
-  "examples/glass/src",
-  "examples/video/src",
-  "examples/classic/src",
 };
 constexpr const char* kScopeFiles[] = {
   "packages/glim-toolkit/include/glim/toolkit/theme/Themed.h",
@@ -58,6 +51,15 @@ std::vector<fs::path> sources(const fs::path& dir) {
   return files;
 }
 
+// Every examples/*/<sub> directory, sorted.
+std::vector<fs::path> exampleDirs(const fs::path& root, const char* sub) {
+  std::vector<fs::path> dirs;
+  for (const auto& e : fs::directory_iterator(root / "examples"))
+    if (e.is_directory() && fs::is_directory(e.path() / sub)) dirs.push_back(e.path() / sub);
+  std::sort(dirs.begin(), dirs.end());
+  return dirs;
+}
+
 std::vector<fs::path> scopedFiles(const fs::path& root) {
   std::vector<fs::path> files;
   for (const char* d : kScopeDirs) {
@@ -67,17 +69,21 @@ std::vector<fs::path> scopedFiles(const fs::path& root) {
     std::sort(dir.begin(), dir.end());
     files.insert(files.end(), dir.begin(), dir.end());
   }
+  for (const fs::path& d : exampleDirs(root, "src/widgets"))
+    for (const fs::path& f : sources(d))
+      if (f.extension() == ".h") files.push_back(f);
   for (const char* f : kScopeFiles) files.push_back(root / f);
   return files;
 }
 
 std::vector<fs::path> treeFiles(const fs::path& root) {
+  std::vector<fs::path> dirs;
+  for (const char* d : kTreeDirs) dirs.push_back(root / d);
+  for (const fs::path& d : exampleDirs(root, "src")) dirs.push_back(d);
   std::vector<fs::path> files;
-  for (const char* d : kTreeDirs)
-    for (const auto& e : fs::recursive_directory_iterator(root / d)) {
-      const auto ext = e.path().extension();
-      if (ext == ".h" || ext == ".cpp") files.push_back(e.path());
-    }
+  for (const fs::path& d : dirs)
+    for (const fs::path& f : sources(d))
+      if (f.extension() == ".h" || f.extension() == ".cpp") files.push_back(f);
   std::sort(files.begin(), files.end());
   return files;
 }

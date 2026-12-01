@@ -50,7 +50,9 @@ inline TransformTag webMotion(WebMotion m, float amount) {
       return {.tilt = {0, amount}, .perspective = 900, .fit = true};
     case WebMotion::Skew:
       return {
-        .skew = {amount / 3, 0}, .anchor = {0.5f, 1}, .fit = true
+        .skew = {amount / 3, 0},
+        .anchor = {0.5f, 1},
+        .fit = true,
       };
     case WebMotion::Swing:
       return {
@@ -160,11 +162,13 @@ inline Block webChrome(const WebScreen& s) {
       pad(12, 0),
       webMotionPicker(s),
       slider(
-        {.value = s.amount,
-         .lo = -kWebAmountMax,
-         .hi = kWebAmountMax,
-         .step = 1,
-         .width = sliderW},
+        {
+          .value = s.amount,
+          .lo = -kWebAmountMax,
+          .hi = kWebAmountMax,
+          .step = 1,
+          .width = sliderW,
+        },
         semantic("Amount")
       )
     ),
@@ -209,12 +213,12 @@ inline Block webPage(const WebScreen& s) {
       {.id = s.seatId, .width = size.x, .height = size.y},
       semantic("Web page")
     );
-  return layer(
-    {.image = s.image,
-     .onInput = s.input,
-     .width = size.x,
-     .height = size.y}
-  );
+  return layer({
+    .image = s.image,
+    .onInput = s.input,
+    .width = size.x,
+    .height = size.y,
+  });
 }
 
 // The chrome sits above the page; the page and its reflection move as
