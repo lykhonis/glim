@@ -2,7 +2,33 @@
 // the one shape function of every analytic rect instance. The CPU twin is
 // roundedCoverage (packages/glim-paint/src/StripCoverage.cpp).
 
+// Radii (lt, rt, lb, rb) scaled down until each side holds its two
+// corners. The CPU twin is clampRadius (StripGeometry.cpp).
+vec4 clampRadii(vec2 size, vec4 r) {
+    r = max(r, vec4(0.0));
+    const float w = max(size.x, 0.0);
+    const float h = max(size.y, 0.0);
+    const float top = r.x + r.y;
+    if (top > w && top > 0.0) {
+        r.xy *= w / top;
+    }
+    const float bottom = r.z + r.w;
+    if (bottom > w && bottom > 0.0) {
+        r.zw *= w / bottom;
+    }
+    const float left = r.x + r.z;
+    if (left > h && left > 0.0) {
+        r.xz *= h / left;
+    }
+    const float right = r.y + r.w;
+    if (right > h && right > 0.0) {
+        r.yw *= h / right;
+    }
+    return r;
+}
+
 float roundedRectCoverage(vec2 p, vec4 rect, vec4 radii) {
+    radii = clampRadii(rect.zw, radii);
     const vec2 center = rect.xy + 0.5 * rect.zw;
     const vec2 b = 0.5 * rect.zw;
     const vec2 q = p - center;

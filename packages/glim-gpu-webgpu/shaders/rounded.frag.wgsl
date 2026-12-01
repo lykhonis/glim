@@ -6,107 +6,189 @@ var<private> v_rect_1: vec4<f32>;
 var<private> v_radii_1: vec4<f32>;
 var<private> v_strokeWidth_1: f32;
 
+fn clampRadii_u0028_vf2_u003b_vf4_u003b(size: ptr<function, vec2<f32>>, r: ptr<function, vec4<f32>>) -> vec4<f32> {
+    var w: f32;
+    var h: f32;
+    var top: f32;
+    var bottom: f32;
+    var left: f32;
+    var right: f32;
+
+    let _e23 = (*r);
+    (*r) = max(_e23, vec4<f32>(0f, 0f, 0f, 0f));
+    let _e26 = (*size)[0u];
+    w = max(_e26, 0f);
+    let _e29 = (*size)[1u];
+    h = max(_e29, 0f);
+    let _e32 = (*r)[0u];
+    let _e34 = (*r)[1u];
+    top = (_e32 + _e34);
+    let _e36 = top;
+    let _e37 = w;
+    let _e39 = top;
+    if ((_e36 > _e37) && (_e39 > 0f)) {
+        let _e42 = w;
+        let _e43 = top;
+        let _e45 = (*r);
+        let _e47 = (_e45.xy * (_e42 / _e43));
+        (*r)[0u] = _e47.x;
+        (*r)[1u] = _e47.y;
+    }
+    let _e53 = (*r)[2u];
+    let _e55 = (*r)[3u];
+    bottom = (_e53 + _e55);
+    let _e57 = bottom;
+    let _e58 = w;
+    let _e60 = bottom;
+    if ((_e57 > _e58) && (_e60 > 0f)) {
+        let _e63 = w;
+        let _e64 = bottom;
+        let _e66 = (*r);
+        let _e68 = (_e66.zw * (_e63 / _e64));
+        (*r)[2u] = _e68.x;
+        (*r)[3u] = _e68.y;
+    }
+    let _e74 = (*r)[0u];
+    let _e76 = (*r)[2u];
+    left = (_e74 + _e76);
+    let _e78 = left;
+    let _e79 = h;
+    let _e81 = left;
+    if ((_e78 > _e79) && (_e81 > 0f)) {
+        let _e84 = h;
+        let _e85 = left;
+        let _e87 = (*r);
+        let _e89 = (_e87.xz * (_e84 / _e85));
+        (*r)[0u] = _e89.x;
+        (*r)[2u] = _e89.y;
+    }
+    let _e95 = (*r)[1u];
+    let _e97 = (*r)[3u];
+    right = (_e95 + _e97);
+    let _e99 = right;
+    let _e100 = h;
+    let _e102 = right;
+    if ((_e99 > _e100) && (_e102 > 0f)) {
+        let _e105 = h;
+        let _e106 = right;
+        let _e108 = (*r);
+        let _e110 = (_e108.yw * (_e105 / _e106));
+        (*r)[1u] = _e110.x;
+        (*r)[3u] = _e110.y;
+    }
+    let _e115 = (*r);
+    return _e115;
+}
+
 fn roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b(p: ptr<function, vec2<f32>>, rect: ptr<function, vec4<f32>>, radii: ptr<function, vec4<f32>>) -> f32 {
+    var param: vec2<f32>;
+    var param_1: vec4<f32>;
     var center: vec2<f32>;
     var b: vec2<f32>;
     var q: vec2<f32>;
-    var r: f32;
+    var r_1: f32;
     var d: vec2<f32>;
     var outside: f32;
-    var phi_55_: bool;
-    var phi_69_: bool;
-    var phi_83_: bool;
+    var phi_178_: bool;
+    var phi_192_: bool;
+    var phi_206_: bool;
 
-    let _e24 = (*rect);
     let _e26 = (*rect);
-    center = (_e24.xy + (_e26.zw * 0.5f));
+    param = _e26.zw;
+    let _e28 = (*radii);
+    param_1 = _e28;
+    let _e29 = clampRadii_u0028_vf2_u003b_vf4_u003b((&param), (&param_1));
+    (*radii) = _e29;
     let _e30 = (*rect);
-    b = (_e30.zw * 0.5f);
-    let _e33 = (*p);
-    let _e34 = center;
-    q = (_e33 - _e34);
-    r = 0f;
-    let _e37 = q[0u];
-    let _e38 = (_e37 < 0f);
-    phi_55_ = _e38;
-    if _e38 {
-        let _e40 = q[1u];
-        phi_55_ = (_e40 < 0f);
+    let _e32 = (*rect);
+    center = (_e30.xy + (_e32.zw * 0.5f));
+    let _e36 = (*rect);
+    b = (_e36.zw * 0.5f);
+    let _e39 = (*p);
+    let _e40 = center;
+    q = (_e39 - _e40);
+    r_1 = 0f;
+    let _e43 = q[0u];
+    let _e44 = (_e43 < 0f);
+    phi_178_ = _e44;
+    if _e44 {
+        let _e46 = q[1u];
+        phi_178_ = (_e46 < 0f);
     }
-    let _e43 = phi_55_;
-    if _e43 {
-        let _e45 = (*radii)[0u];
-        r = _e45;
+    let _e49 = phi_178_;
+    if _e49 {
+        let _e51 = (*radii)[0u];
+        r_1 = _e51;
     } else {
-        let _e47 = q[0u];
-        let _e48 = (_e47 >= 0f);
-        phi_69_ = _e48;
-        if _e48 {
-            let _e50 = q[1u];
-            phi_69_ = (_e50 < 0f);
+        let _e53 = q[0u];
+        let _e54 = (_e53 >= 0f);
+        phi_192_ = _e54;
+        if _e54 {
+            let _e56 = q[1u];
+            phi_192_ = (_e56 < 0f);
         }
-        let _e53 = phi_69_;
-        if _e53 {
-            let _e55 = (*radii)[1u];
-            r = _e55;
+        let _e59 = phi_192_;
+        if _e59 {
+            let _e61 = (*radii)[1u];
+            r_1 = _e61;
         } else {
-            let _e57 = q[0u];
-            let _e58 = (_e57 < 0f);
-            phi_83_ = _e58;
-            if _e58 {
-                let _e60 = q[1u];
-                phi_83_ = (_e60 >= 0f);
+            let _e63 = q[0u];
+            let _e64 = (_e63 < 0f);
+            phi_206_ = _e64;
+            if _e64 {
+                let _e66 = q[1u];
+                phi_206_ = (_e66 >= 0f);
             }
-            let _e63 = phi_83_;
-            if _e63 {
-                let _e65 = (*radii)[2u];
-                r = _e65;
+            let _e69 = phi_206_;
+            if _e69 {
+                let _e71 = (*radii)[2u];
+                r_1 = _e71;
             } else {
-                let _e67 = (*radii)[3u];
-                r = _e67;
+                let _e73 = (*radii)[3u];
+                r_1 = _e73;
             }
         }
     }
-    let _e68 = q;
-    let _e70 = b;
-    let _e72 = r;
-    d = ((abs(_e68) - _e70) + vec2(_e72));
-    let _e75 = d;
-    let _e79 = d[0u];
-    let _e81 = d[1u];
-    let _e85 = r;
-    outside = ((length(max(_e75, vec2<f32>(0f, 0f))) + min(max(_e79, _e81), 0f)) - _e85);
-    let _e87 = outside;
-    return clamp((0.5f - _e87), 0f, 1f);
+    let _e74 = q;
+    let _e76 = b;
+    let _e78 = r_1;
+    d = ((abs(_e74) - _e76) + vec2(_e78));
+    let _e81 = d;
+    let _e85 = d[0u];
+    let _e87 = d[1u];
+    let _e91 = r_1;
+    outside = ((length(max(_e81, vec2<f32>(0f, 0f))) + min(max(_e85, _e87), 0f)) - _e91);
+    let _e93 = outside;
+    return clamp((0.5f - _e93), 0f, 1f);
 }
 
 fn roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b(p_1: ptr<function, vec2<f32>>, rect_1: ptr<function, vec4<f32>>, radii_1: ptr<function, vec4<f32>>, strokeWidth: ptr<function, f32>) -> f32 {
-    var param: vec2<f32>;
-    var param_1: vec4<f32>;
-    var param_2: vec4<f32>;
+    var param_2: vec2<f32>;
+    var param_3: vec4<f32>;
+    var param_4: vec4<f32>;
     var halfw: f32;
     var outer: vec4<f32>;
     var outerCov: f32;
-    var param_3: vec2<f32>;
-    var param_4: vec4<f32>;
-    var param_5: vec4<f32>;
+    var param_5: vec2<f32>;
+    var param_6: vec4<f32>;
+    var param_7: vec4<f32>;
     var innerSize: vec2<f32>;
     var inner: vec4<f32>;
     var irad: vec4<f32>;
-    var param_6: vec2<f32>;
-    var param_7: vec4<f32>;
-    var param_8: vec4<f32>;
-    var phi_178_: bool;
+    var param_8: vec2<f32>;
+    var param_9: vec4<f32>;
+    var param_10: vec4<f32>;
+    var phi_299_: bool;
 
     let _e34 = (*strokeWidth);
     if (_e34 <= 0f) {
         let _e36 = (*p_1);
-        param = _e36;
+        param_2 = _e36;
         let _e37 = (*rect_1);
-        param_1 = _e37;
+        param_3 = _e37;
         let _e38 = (*radii_1);
-        param_2 = _e38;
-        let _e39 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param), (&param_1), (&param_2));
+        param_4 = _e38;
+        let _e39 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_2), (&param_3), (&param_4));
         return _e39;
     }
     let _e40 = (*strokeWidth);
@@ -121,23 +203,23 @@ fn roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b(p_1: ptr<fu
     let _e57 = (*radii_1);
     let _e58 = halfw;
     let _e61 = (*p_1);
-    param_3 = _e61;
+    param_5 = _e61;
     let _e62 = outer;
-    param_4 = _e62;
-    param_5 = (_e57 + vec4(_e58));
-    let _e63 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_3), (&param_4), (&param_5));
+    param_6 = _e62;
+    param_7 = (_e57 + vec4(_e58));
+    let _e63 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_5), (&param_6), (&param_7));
     outerCov = _e63;
     let _e64 = (*rect_1);
     let _e66 = (*strokeWidth);
     innerSize = (_e64.zw - vec2(_e66));
     let _e70 = innerSize[0u];
     let _e71 = (_e70 <= 0f);
-    phi_178_ = _e71;
+    phi_299_ = _e71;
     if !(_e71) {
         let _e74 = innerSize[1u];
-        phi_178_ = (_e74 <= 0f);
+        phi_299_ = (_e74 <= 0f);
     }
-    let _e77 = phi_178_;
+    let _e77 = phi_299_;
     if _e77 {
         let _e78 = outerCov;
         return _e78;
@@ -152,31 +234,31 @@ fn roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b(p_1: ptr<fu
     irad = max((_e90 - vec4(_e91)), vec4<f32>(0f, 0f, 0f, 0f));
     let _e95 = outerCov;
     let _e96 = (*p_1);
-    param_6 = _e96;
+    param_8 = _e96;
     let _e97 = inner;
-    param_7 = _e97;
+    param_9 = _e97;
     let _e98 = irad;
-    param_8 = _e98;
-    let _e99 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_6), (&param_7), (&param_8));
+    param_10 = _e98;
+    let _e99 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_8), (&param_9), (&param_10));
     return max(0f, (_e95 - _e99));
 }
 
 fn main_1() {
-    var param_9: vec2<f32>;
-    var param_10: vec4<f32>;
-    var param_11: vec4<f32>;
-    var param_12: f32;
+    var param_11: vec2<f32>;
+    var param_12: vec4<f32>;
+    var param_13: vec4<f32>;
+    var param_14: f32;
 
     let _e19 = v_color_1;
     let _e20 = v_logical_1;
-    param_9 = _e20;
+    param_11 = _e20;
     let _e21 = v_rect_1;
-    param_10 = _e21;
+    param_12 = _e21;
     let _e22 = v_radii_1;
-    param_11 = _e22;
+    param_13 = _e22;
     let _e23 = v_strokeWidth_1;
-    param_12 = _e23;
-    let _e24 = roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param_9), (&param_10), (&param_11), (&param_12));
+    param_14 = _e23;
+    let _e24 = roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param_11), (&param_12), (&param_13), (&param_14));
     out_color = (_e19 * _e24);
     return;
 }

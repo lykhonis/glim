@@ -118,11 +118,10 @@ std::optional<Renderer::GradientInstance> roundedGradientInstance(
     return std::nullopt;
   }
   Renderer::GradientInstance inst = gradientInstance(*q);
-  const Radius r = clampRadius(rect, radius);
-  inst.radii[0] = r.lt;
-  inst.radii[1] = r.rt;
-  inst.radii[2] = r.lb;
-  inst.radii[3] = r.rb;
+  inst.radii[0] = radius.lt;
+  inst.radii[1] = radius.rt;
+  inst.radii[2] = radius.lb;
+  inst.radii[3] = radius.rb;
   inst.shape[0] = strokeWidth;
   inst.shape[1] = 1.f;
   return inst;

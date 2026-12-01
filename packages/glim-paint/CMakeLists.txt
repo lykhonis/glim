@@ -236,7 +236,7 @@ if(GLIM_HOST_TESTS)
                              "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/gradient-${_scene}-${_ratio}x.png")
         endforeach()
     endforeach()
-    foreach(_scene nested empty)
+    foreach(_scene nested empty rounded)
         foreach(_ratio 1 2)
             add_test(NAME glim-clip-${_scene}-${_ratio}x-golden
                      COMMAND glim-scene-golden clip-${_scene} ${_ratio}

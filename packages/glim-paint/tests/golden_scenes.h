@@ -55,6 +55,11 @@ inline std::optional<Scene> named(std::string_view name) {
                    clip_cases::record(ctx, clip_cases::Scene::Empty);
                  }};
   }
+  if (name == "clip-rounded") {
+    return Scene{clip_cases::kLogical, [](glim::paint::Context& ctx) {
+                   clip_cases::record(ctx, clip_cases::Scene::Rounded);
+                 }};
+  }
   return std::nullopt;
 }
 

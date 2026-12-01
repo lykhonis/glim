@@ -11,7 +11,7 @@ using glim::Rect;
 
 constexpr glim::Vec2 kLogical{320, 120};
 
-enum class Scene { Nested, Empty };
+enum class Scene { Nested, Empty, Rounded };
 
 inline glim::Mat4 tiltAbout(float cx, float cy, float radians) {
   return glim::Mat4::translate(cx, cy) * glim::Mat4::perspective(300) *
@@ -91,13 +91,40 @@ inline void recordEmpty(glim::paint::Context& ctx) {
   ctx.popGroup();
 }
 
+// Solid rounded rects whose radii overrun their sides, filled and
+// stroked, and one cut by a rounded clip.
+inline void recordRounded(glim::paint::Context& ctx) {
+  ctx.setFillColor(0xe0604aff);
+  ctx.fillRounded(Rect{{20, 20}, {80, 30}}, glim::Radius{40.f});
+  ctx.setFillColor(0x58b8ffff);
+  ctx.fillRounded(Rect{{120, 15}, {50, 40}}, glim::Radius{30.f, 0.f, 30.f, 0.f});
+  ctx.setFillColor(0xffe060ff);
+  ctx.strokeRect(Rect{{24, 76}, {56, 28}}, glim::Radius{30.f}, 4.f);
+  ctx.setFillColor(0x40c080ff);
+  ctx.strokeRect(Rect{{110, 72}, {60, 36}}, glim::Radius{40.f, 4.f, 4.f, 40.f}, 3.f);
+
+  glim::paint::GroupParams rounded;
+  rounded.clip = Rect{{200, 20}, {100, 80}};
+  rounded.clipRadius = glim::Radius{24.f};
+  ctx.pushGroup(rounded);
+  ctx.setFillColor(0x302060ff);
+  ctx.fill(Rect{{190, 10}, {120, 100}});
+  ctx.setFillColor(0xe0604aff);
+  ctx.fillRounded(Rect{{190, 10}, {120, 50}}, glim::Radius{6.f});
+  ctx.setFillColor(0xffe060ff);
+  ctx.strokeRect(Rect{{196, 66}, {108, 40}}, glim::Radius{8.f}, 4.f);
+  ctx.popGroup();
+}
+
 inline void record(glim::paint::Context& ctx, Scene scene) {
   ctx.setFillColor(0x202428ff);
   ctx.fill(Rect::fromSize(kLogical));
   if (scene == Scene::Nested) {
     recordNested(ctx);
-  } else {
+  } else if (scene == Scene::Empty) {
     recordEmpty(ctx);
+  } else {
+    recordRounded(ctx);
   }
 }
 

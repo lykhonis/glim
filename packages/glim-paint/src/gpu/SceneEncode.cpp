@@ -27,6 +27,11 @@ bool instanceCovers(const Rect& rect) { return rect.size.x > 0.f && rect.size.y 
 // pixels where the CPU blends the partial one.
 bool scissorClips(const ClipState& clip) { return !clip.active || sharp(clip.radius); }
 
+// Whether a rounded-rect instance, solid or gradient, can draw the shape.
+bool instanceFits(const Rect& rect, const ClipState& clip) {
+  return instanceCovers(rect) && scissorClips(clip);
+}
+
 // Whether a rounded rect's antialiased bounds reach into the clip rect.
 bool overlaps(const Rect& rect, float strokeWidth, const Rect& clipRect) {
   const float pad = strokeWidth * 0.5f + 1.f;
@@ -159,7 +164,7 @@ DrawList Renderer::buildDrawList(
                                       float strokeWidth,
                                       const Matter& matter
                                     ) {
-      if (!instanceCovers(rect) || !scissorClips(clip)) {
+      if (!instanceFits(rect, clip)) {
         std::vector<Quad> unused;
         std::vector<BlitQuad> unusedBlits;
         std::vector<GradientQuad> grads;
@@ -211,22 +216,24 @@ DrawList Renderer::buildDrawList(
           if (!rect || !radius || !matter) {
             return;
           }
-          inst.rect[0] = rect->origin.x;
-          inst.rect[1] = rect->origin.y;
-          inst.rect[2] = rect->size.x;
-          inst.rect[3] = rect->size.y;
-          inst.radii[0] = radius->lt;
-          inst.radii[1] = radius->rt;
-          inst.radii[2] = radius->lb;
-          inst.radii[3] = radius->rb;
-          const Vec4 premul = premulLinear(matter->color);
-          inst.color[0] = premul.x;
-          inst.color[1] = premul.y;
-          inst.color[2] = premul.z;
-          inst.color[3] = premul.w;
-          inst.extra[0] = strokeWidth;
-          batch_.rounded.push_back(inst);
-          return;
+          if (instanceFits(*rect, clip)) {
+            inst.rect[0] = rect->origin.x;
+            inst.rect[1] = rect->origin.y;
+            inst.rect[2] = rect->size.x;
+            inst.rect[3] = rect->size.y;
+            inst.radii[0] = radius->lt;
+            inst.radii[1] = radius->rt;
+            inst.radii[2] = radius->lb;
+            inst.radii[3] = radius->rb;
+            const Vec4 premul = premulLinear(matter->color);
+            inst.color[0] = premul.x;
+            inst.color[1] = premul.y;
+            inst.color[2] = premul.z;
+            inst.color[3] = premul.w;
+            inst.extra[0] = strokeWidth;
+            batch_.rounded.push_back(inst);
+            return;
+          }
         }
         std::vector<Quad> quads;
         std::vector<BlitQuad> unused;

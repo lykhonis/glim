@@ -62,6 +62,15 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
   if (scene == "clip-empty") {
     return glim::examples::GpuBand{.maxOverDelta = 0, .maxChannelDelta = 0};
   }
+  // Solid rounded rects with overrunning radii and under a rounded clip,
+  // pinned 2026-12-01 on Metal. 1x matches exactly (0 / 0). At 2x the
+  // instance's ramp is one logical pixel and the rounded clip's strips
+  // sample per logical pixel (12102 / 148). Unclamped radii and an
+  // ignored clip radius measured 8720 / 223 and 39918 / 223.
+  if (scene == "clip-rounded") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 13000, .maxChannelDelta = 160}
+              : glim::examples::GpuBand{.maxOverDelta = 0, .maxChannelDelta = 0};
+  }
   return std::nullopt;
 }
 
