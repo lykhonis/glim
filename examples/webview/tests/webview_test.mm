@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
+#import <objc/runtime.h>
 
 #include <glim/shell/Application.h>
 #include <glim/shell/Window.h>
@@ -57,10 +58,27 @@ WKWebView* findWebView(NSView* root) {
   return nil;
 }
 
+// The buttons a synthetic click holds. WebKit reads a mouse event's buttons
+// from the desktop (+[NSEvent pressedMouseButtons]), not from the event, so
+// a real press anywhere on screen during the click turned its release into
+// a held button: no pointerup, no tap. There is no public way to hand
+// WebKit the buttons, so the test answers that class method itself.
+NSUInteger held = 0;
+
+void holdButtonsHere() {
+  method_setImplementation(
+    class_getClassMethod(NSEvent.class, @selector(pressedMouseButtons)),
+    imp_implementationWithBlock(^NSUInteger(id) {
+      return held;
+    })
+  );
+}
+
 // Straight to the view: a test process may not become the active app, and
 // AppKit routes clicks to inactive windows only to make them key.
 void click(NSView* view, NSPoint at) {
   for (NSEventType type : {NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp}) {
+    held = type == NSEventTypeLeftMouseDown ? 1 : 0;
     NSEvent* e = [NSEvent mouseEventWithType:type
                                     location:at
                                modifierFlags:0
@@ -99,6 +117,7 @@ double snapshotMs(WKWebView* web, int count) {
 // live WKWebView at its box, the page loads, and a real click reaches it.
 int main() {
   @autoreleasepool {
+    holdButtonsHere();
     glim::shell::Application application;
     glim::shell::Window window;
     window.setSize(960, 640);
@@ -165,11 +184,20 @@ int main() {
     if (rect.count != 2) return EXIT_FAILURE;
     const NSPoint inPage = NSMakePoint([rect[0] doubleValue], [rect[1] doubleValue]);
     const NSPoint at = [web convertPoint:inPage toView:nil];
+    evaluate(
+      web,
+      @"window.pressed = [];"
+       " for (const t of ['pointerdown', 'pointerup']) addEventListener(t, (e) => pressed.push(e.buttons), true)"
+    );
     // A reflected page is layer-hosted even flat; Glim routes its clicks.
     click(root, at);
     expect(
       spinUntil([&] { return [evaluate(web, @"taps") intValue] == 1; }),
       "a real click reaches the page"
+    );
+    expect(
+      [evaluate(web, @"pressed.join()") isEqual:@"1,0"],
+      "the page sees the click's own buttons, not the desktop's"
     );
 
     std::cout << "webview snapshot: " << snapshotMs(web, 10) << " ms per frame at "
