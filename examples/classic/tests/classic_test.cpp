@@ -23,7 +23,7 @@
 #include "Dock.h"
 #include "Menus.h"
 #include "Notes.h"
-#include "Window.h"
+#include "Desk.h"
 #include "Stage.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/EditMenu.h"
@@ -560,6 +560,48 @@ void testWindow() {
   assert(near(right.x, 1024 - b.keep));
 }
 
+// The desk keeps windows back to front: opening or raising one brings
+// it to the front and keeps the others' order; a closed window is not
+// in front; a move clamps per window and pins it where it was put.
+void testDesk() {
+  using namespace classic;
+  const DeskFrame f{.screen = {1024, 640}, .top = 22, .grip = 22};
+  classic::Desk d = startDesk({460, 290});
+  assert(d.windows.size() == 1 && frontWindow(d) == WindowId::Notes);
+  const DeskWindow& notes = *findWindow(d, WindowId::Notes);
+  assert(!notes.placed);
+  assert(near(windowAt(notes, f).x, (1024 - 460) / 2.0f));
+  d = openWindow(d, WindowId::Settings, {300, 200});
+  assert(d.windows.size() == 2 && frontWindow(d) == WindowId::Settings);
+  d = raiseWindow(d, WindowId::Notes);
+  assert(
+    d.windows[0].id == WindowId::Settings &&
+    frontWindow(d) == WindowId::Notes
+  );
+  d = openWindow(d, WindowId::Settings, {999, 999});
+  assert(
+    d.windows.size() == 2 &&
+    findWindow(d, WindowId::Settings)->size.x == 300
+  );
+  d = closeWindow(d, WindowId::Settings);
+  assert(frontWindow(d) == WindowId::Notes && d.windows.size() == 2);
+  d = closeWindow(d, WindowId::Notes);
+  assert(!frontWindow(d));
+  d = startDesk({460, 290});
+  d = moveWindow(d, WindowId::Notes, {30, -12}, f);
+  const Vec2 home =
+    windowAt(*findWindow(startDesk({460, 290}), WindowId::Notes), f);
+  const Vec2 moved = *findWindow(d, WindowId::Notes)->placed;
+  assert(near(moved.x, home.x + 30) && near(moved.y, home.y - 12));
+  d = moveWindow(d, WindowId::Notes, {0, -1000}, f);
+  assert(near(findWindow(d, WindowId::Notes)->placed->y, f.top));
+  // A pinned window stays in reach when the screen shrinks.
+  const DeskFrame small{.screen = {400, 300}, .top = 22, .grip = 22};
+  assert(
+    windowAt(*findWindow(d, WindowId::Notes), small).x <= 400 - 80
+  );
+}
+
 void testNotes() {
   using namespace classic;
   assert(wordCount("") == 0 && wordCount("  ") == 0);
@@ -981,18 +1023,18 @@ void testWindowDrag() {
     assert(rec.ops.size() == 1 && rec.ops[0].box.x >= movedTitle.x);
   }
   // The window lands where the drag left it.
-  const glim::Vec2 at =
-    d.store.state("notes/at", std::optional<glim::Vec2>{})->value();
+  const auto placed = [&] {
+    const classic::Desk desk = *d.store.state("desk", classic::Desk{});
+    return findWindow(desk, classic::WindowId::Notes)->placed.value();
+  };
+  const glim::Vec2 at = placed();
   assert(
     near(at.x, (classic::kScreen.x - classic::kNotesSize.x) / 2 + 60)
   );
   const Vec2 g2{movedTitle.x + 200, movedTitle.y - 46};
   d.drag(g2, {g2.x, g2.y - 500}, 5);
   d.release({g2.x, g2.y - 500});
-  assert(near(
-    d.store.state("notes/at", std::optional<glim::Vec2>{})->value().y,
-    22
-  ));
+  assert(near(placed().y, 22));
 }
 
 // The desktop lays out for the window's real size: the size the paint
@@ -1111,6 +1153,7 @@ int main(int argc, char** argv) {
   testShelf();
   testWindowMirror();
   testWindow();
+  testDesk();
   testNotes();
   testShelfHit();
   testMirrorView();

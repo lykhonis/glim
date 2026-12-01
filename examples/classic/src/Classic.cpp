@@ -6,11 +6,11 @@
 #include <utility>
 #include <vector>
 
+#include "Desk.h"
 #include "Desktop.h"
 #include "Dock.h"
 #include "Menus.h"
 #include "Notes.h"
-#include "Window.h"
 #include "glim/image/Load.h"
 #include "glim/toolkit/host/Host.h"
 #include "widgets/Look.h"
@@ -160,16 +160,13 @@ Block classicTree(
   if (*pointer && *lastX != **pointer) lastX = **pointer;
   const float reach = dockReach(app, pointer->has_value());
 
-  const WindowBounds bounds{
+  const DeskFrame frame{
     .screen = screen,
-    .size = kNotesSize,
     .top = Look::kMenuBarH,
     .grip = Look::kTitleBarH,
   };
-  State<std::optional<Vec2>> placed =
-    app.state("notes/at", std::optional<Vec2>{});
-  const Vec2 at =
-    clampWindow(placed->value_or(windowHome(bounds)), bounds);
+  State<Desk> desk = app.state("desk", startDesk(kNotesSize));
+  const Vec2 at = windowAt(*findWindow(*desk, WindowId::Notes), frame);
   DockMetrics metrics;
   metrics.peak = metrics.base + (metrics.peak - metrics.base) * reach;
   const DockLayout layout = dockLayout(
@@ -189,8 +186,10 @@ Block classicTree(
       .password = password,
       .status = noteStatus(now, *saved),
       .save = [saved, now] { saved = now; },
-      .drag = [placed, at, bounds](Vec2 travel
-              ) { placed = dragWindow(at, travel, bounds); },
+      .drag =
+        [desk, frame](Vec2 travel) {
+          desk = moveWindow(*desk, WindowId::Notes, travel, frame);
+        },
     },
     .menuBar =
       {

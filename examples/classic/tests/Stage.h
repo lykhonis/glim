@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "Classic.h"
+#include "Desk.h"
 #include "Desktop.h"
 #include "Dock.h"
 #include "glim/toolkit.h"
@@ -31,10 +32,11 @@ inline void stageGolden(toolkit::Store& store) {
 inline void stageWindowAbove(toolkit::Store& store, float gap) {
   stageGolden(store);
   const float back = shelfFrame(Shelf{}, kScreen.y).back;
-  store.state("notes/at", std::optional<Vec2>{}) =
-    std::optional<Vec2>{Vec2{
-      (kScreen.x - kNotesSize.x) / 2 - 160, back - gap - kNotesSize.y
-    }};
+  Desk desk = startDesk(kNotesSize);
+  desk.windows[0].placed = Vec2{
+    (kScreen.x - kNotesSize.x) / 2 - 160, back - gap - kNotesSize.y
+  };
+  store.state("desk", startDesk(kNotesSize)) = desk;
 }
 
 }  // namespace glim::classic
