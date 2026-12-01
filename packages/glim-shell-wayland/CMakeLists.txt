@@ -57,13 +57,14 @@ add_library(glim-shell STATIC
     src/PrimarySelection.cpp
     src/Transfer.cpp
     src/RunLoop.cpp
-    src/WindowRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src/WindowRegistry.cpp
     src/Display.cpp
     src/Keyboard.cpp
     src/TextInput.cpp
     ${GLIM_WL_PROTOCOL_SOURCES}
     ${GLIM_WL_PROTOCOL_HEADERS})
 add_library(glim::shell ALIAS glim-shell)
+target_include_directories(glim-shell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src)
 target_include_directories(glim-shell PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_include_directories(glim-shell PRIVATE ${_glim_wl_gen} ${WAYLAND_CLIENT_INCLUDE_DIRS} ${XKBCOMMON_INCLUDE_DIRS})
 target_link_libraries(glim-shell PUBLIC glim::core glim::gpu glim::shell-api)

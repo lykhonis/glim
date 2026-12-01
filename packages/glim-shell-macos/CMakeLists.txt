@@ -9,8 +9,9 @@ add_library(glim-shell STATIC
     src/SlotLayers.mm
     src/Surface.mm
     src/RunLoop.mm
-    src/WindowRegistry.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src/WindowRegistry.cpp)
 add_library(glim::shell ALIAS glim-shell)
+target_include_directories(glim-shell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src)
 target_include_directories(glim-shell PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(glim-shell PUBLIC glim::core glim::gpu glim::shell-api)
 target_include_directories(glim-shell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../glim-shell/src/apple)
