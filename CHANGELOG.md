@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Classic: the Dock's shelf is opaque, so a window dragged behind it no longer shows through, and the shelf keeps mirroring the part of the window above its back edge. The mirror fades from that line toward the shelf's front, in the shelf's plane, instead of from the window's own bottom edge, which sank behind the shelf and took the whole image with it. Gates: `testShelfOpaque` (14000 shelf pixels showed what was behind) and `testMirrorBehind` (a window sunk deeper than the shelf mirrored 0 pixels, now 12800). Both classic goldens change; Metal over delta 2 is 78909 (mirror 69242).
 - CI: `pnpm drive-gate` (`tools/drive-gate.mjs`, ceilings in `tools/drive-ceilings.json`) drives classic's window drag (`examples/classic/drive/window-drag.drive`) in a live window after the bench gate and fails on any stall or when `present` p95 is over 120 ms; where the runner gives no present times, GPU end plus one refresh stands in.
 - Fixed: the host's first frame tick reported the time since startup as its frame interval, so a drive that began before it counted a false frame gap (stall). `toolkit::host::TickInterval` reports none for the first tick.
 - Metal: the presented callback reads the GPU end time from the command buffer's completion instead of holding the command buffer, so a drawable no longer keeps itself alive through its own handler.

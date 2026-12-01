@@ -526,7 +526,7 @@ Box ShelfPlate::place(Constraints c, const Engine&) const {
 void ShelfPlate::paint(const Box& box, AnySink& sink, const Engine&)
   const {
   constexpr int kRadius = 5;
-  sink.fillGradient(box, kRadius, 0x8d9ab840u, 0x9eabc660u);
+  sink.fillGradient(box, kRadius, 0x363c55ffu, 0x5a6380ffu);
   sink.fill({box.x + 2, box.y, box.w - 4, 2}, 0xffffffa0u);
   sink.stroke(box, kRadius, 1.0f, 0xffffff60u);
   const float lip = box.h * 0.12f;

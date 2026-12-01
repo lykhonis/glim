@@ -57,10 +57,12 @@ TransformTag shelfLaid(const DockView& v) {
 }
 
 // The window's image in the shelf (K89): a copy in the shelf's plane,
-// laid down with it, cut to it, and inert. The copy fades from its
-// bottom edge, the part nearest the glass, over the shelf's depth.
-// Flipped about its top edge, its bottom-left lands on the image's
-// corner; it hangs under the plane's area, so it lifts by the depth.
+// laid down with it, cut to it, faded from the mirror line at its back
+// edge toward its front, and inert. Whatever part of the window stands
+// above the line is what shows, even with the rest sunk behind the
+// shelf. Flipped about its top edge, its bottom-left lands on the
+// image's corner; it hangs under the plane's area, so it lifts by the
+// depth.
 Block windowMirror(const DockView& v, const ShelfReflection& r) {
   const float depth = Shelf{}.depth;
   return anchored(
@@ -74,18 +76,18 @@ Block windowMirror(const DockView& v, const ShelfReflection& r) {
               .scale = {1, -1},
               .anchor = {0, 0},
             }),
-            fade({
-              .edge = FadeEdge::Bottom,
-              .length = depth,
-              .fromAlpha = 0.35f,
-              .toAlpha = 0,
-            }),
             v.window
           ),
         },
     },
     shelfLaid(v),
     clip(),
+    fade({
+      .edge = FadeEdge::Top,
+      .length = depth,
+      .fromAlpha = 0.35f,
+      .toAlpha = 0,
+    }),
     inert()
   );
 }

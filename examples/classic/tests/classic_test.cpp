@@ -222,6 +222,52 @@ glim::image::Image render(Store& store, Vec2 size) {
   return img;
 }
 
+// One block painted alone on a black raster.
+glim::image::Image raster(const Block& block, Vec2 size) {
+  glim::paint::Context ctx;
+  ctx.setSize(size);
+  ctx.beginFrame();
+  {
+    host::LayerFeed feed;
+    host::ContextSink sink{ctx};
+    paintTree(
+      block, place(block, {0, size.x, 0, size.y}), Engine{}, sink, feed
+    );
+  }
+  ctx.finish();
+  const int w = static_cast<int>(size.x), h = static_cast<int>(size.y);
+  glim::image::Image img = glim::image::Image::rgba8(w, h);
+  glim::paint::rasterScene(ctx.scene(), w, h, img.rgba.data());
+  return img;
+}
+
+// Pixels in the middle of the shelf's face where a and b differ by more
+// than tolerance in any channel.
+int shelfFaceDiffers(
+  const glim::image::Image& a,
+  const glim::image::Image& b,
+  int tolerance
+) {
+  const classic::ShelfFrame f =
+    classic::shelfFrame({}, classic::kScreen.y);
+  const int w = static_cast<int>(classic::kScreen.x);
+  int differs = 0;
+  for (int y = static_cast<int>(f.back) + 4;
+       y < static_cast<int>(f.front) - 4;
+       ++y)
+    for (int x = w / 2 - 200; x < w / 2 + 200; ++x) {
+      const std::size_t i = static_cast<std::size_t>((y * w + x) * 4);
+      bool any = false;
+      for (std::size_t c = 0; c < 3; ++c)
+        any = any || std::abs(
+                       static_cast<int>(a.rgba[i + c]) -
+                       static_cast<int>(b.rgba[i + c])
+                     ) > tolerance;
+      differs += any;
+    }
+  return differs;
+}
+
 void testDock() {
   using namespace classic;
   const DockMetrics m;
@@ -533,21 +579,7 @@ void testShelfHit() {
       classic::dockApps().size(), size.x / 2, std::nullopt, {}
     ),
   };
-  const Block shelf = classic::dockShelf(v);
-  const Engine e;
-  glim::paint::Context ctx;
-  ctx.setSize(size);
-  ctx.beginFrame();
-  {
-    host::LayerFeed feed;
-    host::ContextSink sink{ctx};
-    paintTree(
-      shelf, place(shelf, {0, size.x, 0, size.y}), e, sink, feed
-    );
-  }
-  ctx.finish();
-  glim::image::Image img = glim::image::Image::rgba8(w, h);
-  glim::paint::rasterScene(ctx.scene(), w, h, img.rgba.data());
+  const glim::image::Image img = raster(classic::dockShelf(v), size);
   Desk d;
   auto [tree, box] = d.frame();
   const float below = classic::dockBaseline(size) + 1;
@@ -620,6 +652,54 @@ void testMirrorView() {
   assert(cuts() == 0);
   v.mirror = ShelfReflection{{120, 30}, s.depth - 30};
   assert(cuts() == 1);
+}
+
+// The shelf is opaque: a window behind it does not show through.
+void testShelfOpaque() {
+  using namespace classic;
+  const DockView v{
+    .screen = kScreen,
+    .layout =
+      dockLayout(dockApps().size(), kScreen.x / 2, std::nullopt, {}),
+  };
+  const Block behind =
+    art(WindowFrame{.width = kScreen.x, .height = kScreen.y});
+  const int seen = shelfFaceDiffers(
+    raster(dockShelf(v), kScreen),
+    raster(stack(behind, dockShelf(v)), kScreen),
+    1
+  );
+  std::cout << "shelf shows through " << seen << " px\n";
+  assert(seen == 0);
+}
+
+// A window sunk behind the shelf deeper than the shelf is deep still
+// mirrors its part above the back edge: the image fades from the mirror
+// line, not from the window's own bottom edge.
+void testMirrorBehind() {
+  using namespace classic;
+  const Shelf s;
+  const ShelfFrame f = shelfFrame(s, kScreen.y);
+  DockView v{
+    .screen = kScreen,
+    .layout =
+      dockLayout(dockApps().size(), kScreen.x / 2, std::nullopt, {}),
+    .window =
+      art(WindowFrame{.width = kNotesSize.x, .height = kNotesSize.y}),
+    .windowSize = kNotesSize,
+  };
+  const float sunk = s.depth + 40;
+  const glim::Rect window{
+    {(kScreen.x - kNotesSize.x) / 2, f.back + sunk - kNotesSize.y},
+    kNotesSize
+  };
+  const glim::image::Image bare = raster(dock(v), kScreen);
+  v.mirror = shelfReflection(window, v.layout, s, f);
+  assert(v.mirror);
+  const int mirrored =
+    shelfFaceDiffers(bare, raster(dock(v), kScreen), 2);
+  std::cout << "mirror behind the shelf " << mirrored << " px\n";
+  assert(mirrored > 2000);
 }
 
 void testText() {
@@ -998,6 +1078,8 @@ int main(int argc, char** argv) {
   testNotes();
   testShelfHit();
   testMirrorView();
+  testShelfOpaque();
+  testMirrorBehind();
   testText();
   testDockInput();
   testDockHover();
