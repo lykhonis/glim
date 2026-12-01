@@ -65,11 +65,7 @@ Rgb at(const std::vector<std::uint8_t>& px, int x, int y) {
 
 int main() {
   glim::gpu::DeviceCreateInfo info{};
-#if defined(__APPLE__)
-  info.backend = glim::gpu::Backend::Metal;
-#else
-  info.backend = glim::gpu::Backend::Vulkan;
-#endif
+  info.backend = glim::gpu::kBuildBackend;
   auto created = glim::gpu::Device::create(info);
   if (!created.ok()) {
     std::cerr << "headless GPU device failed: " << created.message() << '\n';
