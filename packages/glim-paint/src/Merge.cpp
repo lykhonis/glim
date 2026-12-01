@@ -1,5 +1,7 @@
 #include <glim/paint/Scene.h>
 
+#include "IsolateSurface.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -474,6 +476,20 @@ Rect shadowContentSurface(const Group& g) {
     return b;
   }
   return {{b.origin.x - pad, b.origin.y - pad}, {b.size.x + pad * 2.f, b.size.y + pad * 2.f}};
+}
+
+Rect isolateSurface(const Group& g) {
+  if (hasGlassWork(g)) {
+    return glassSurface(g);
+  }
+  if (hasBackdrop(g)) {
+    return backdropSurface(g);
+  }
+  if (hasShadow(g) || hasContentBlur(g)) {
+    return shadowContentSurface(g);
+  }
+  const bool explicitBounds = g.params.bounds.size.x > 0.f && g.params.bounds.size.y > 0.f;
+  return explicitBounds ? g.params.bounds : contentBounds(g);
 }
 
 void clearShadowParams(GroupParams& p) {

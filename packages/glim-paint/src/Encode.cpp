@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "GroupOrder.h"
+#include "IsolateSurface.h"
 #include "Strip.h"
 
 namespace glim::paint {
@@ -33,13 +34,7 @@ Isolate encodeIsolate(
   const bool shadow = hasShadow(g);
   const bool content = hasContentBlur(g);
   GLIM_ASSERT(!(hasBackdrop(g) && glassWork), "a Group cannot be both backdrop and glass");
-  const bool explicitBounds = g.params.bounds.size.x > 0.f && g.params.bounds.size.y > 0.f;
-  const Rect surface =
-    glassWork ? glassSurface(g)
-              : (hasBackdrop(g)
-                   ? backdropSurface(g)
-                   : ((shadow || content) ? shadowContentSurface(g)
-                                          : (explicitBounds ? g.params.bounds : contentBounds(g))));
+  const Rect surface = isolateSurface(g);
   iso.contentW = isolatePixelSizeFor(g, surface.size.x, pixelRatio);
   iso.contentH = isolatePixelSizeFor(g, surface.size.y, pixelRatio);
   iso.surface = surface.size;

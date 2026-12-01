@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "GroupOrder.h"
+#include "IsolateSurface.h"
 #include "Parallel.h"
 #include "RasterFill.h"
 #include "RasterGlass.h"
@@ -142,13 +143,7 @@ void rasterGroup(
     const bool glassWork = hasGlassWork(g);
     const bool shadow = hasShadow(g);
     const bool content = hasContentBlur(g);
-    const bool explicitBounds = g.params.bounds.size.x > 0.f && g.params.bounds.size.y > 0.f;
-    const Rect surface =
-      glassWork ? glassSurface(g)
-                : (hasBackdrop(g) ? backdropSurface(g)
-                                  : ((shadow || content)
-                                       ? shadowContentSurface(g)
-                                       : (explicitBounds ? g.params.bounds : contentBounds(g))));
+    const Rect surface = isolateSurface(g);
     const float pr = pixelRatio > 0.f ? pixelRatio : 1.f;
     const float effPr = useHalfIsolate(g) ? pr * 0.5f : pr;
     const int iw = isolatePixelSize(surface.size.x, effPr);
