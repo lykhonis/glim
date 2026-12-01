@@ -204,6 +204,11 @@ if(GLIM_HOST_TESTS)
     glim_test_defaults(glim-reuse-test)
     add_test(NAME glim-reuse-test COMMAND glim-reuse-test)
 
+    add_executable(glim-repeat-test tests/repeat_test.cpp)
+    target_link_libraries(glim-repeat-test PRIVATE glim::paint)
+    glim_test_defaults(glim-repeat-test)
+    add_test(NAME glim-repeat-test COMMAND glim-repeat-test)
+
     add_executable(glim-hash-fields-test tests/hash_fields_test.cpp)
     target_link_libraries(glim-hash-fields-test PRIVATE glim::paint)
     glim_test_defaults(glim-hash-fields-test)

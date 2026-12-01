@@ -10,6 +10,8 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- A frame that shows exactly what the last one showed is skipped even with 3D content (a tilted shelf, a perspective card): the GPU renderer no longer redraws such a frame. Foreign content (video, imported textures) still always draws. The decision is `RepeatGate` on a `FrameKey` (`Reuse.h`), made from the Scene before a drawable is taken. `hashSubtrees` gives every Group a `SubtreeKey`: `self` leaves out the Group's own translation and its children's content, `deep` holds them, and `pixels` adds image content.
+
 - Fixed: WebGPU pages with glass drew nothing after the isolate pool change. Resizing a glass, blur or backdrop target freed the old texture at once, while the frame's unsubmitted commands still used it, so WebGPU rejected the frame. Replaced targets are now freed when the next frame starts; the backdrop also stops leaking the target it replaced. The web goldens (WebGPU on Metal) gate it.
 - Classic: the Dock's bell grows in over 0.18 s as the pointer enters and shrinks back where it left, and a launched icon bounces twice, the second lower, over 0.9 s, built from `State` and `Anim` in the app.
 - Fixed: an isolate was sized to all of its content, even where `clip()` cuts it away. `isolateSurface` now keeps only the texels that its clips (its own or deeper) let show, plus one, on the same texel grid, so the clip goldens are unchanged. The classic shelf mirror's isolate shrinks from 231×146 to about 202×48 px, and the CPU renderer no longer lets the mirrored window spill past the shelf (`classic-mirror.png`; icon reflections in both classic goldens resample by a few levels).

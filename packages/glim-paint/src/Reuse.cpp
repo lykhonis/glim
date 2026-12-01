@@ -52,8 +52,11 @@ float bucketPixelRatio(float pr) {
   return std::floor(pr * 32.f + 0.5f) / 32.f;
 }
 
+// h takes geometry; px takes what only pixels show (image content,
+// foreign handles), so a key can leave pixels out.
 struct FpContext {
   Hasher h;
+  Hasher px;
   Vec2 origin{};
   bool hasForeign = false;
   bool has3D = false;
@@ -114,19 +117,19 @@ void hashImageRef(FpContext& ctx, std::uint32_t imageId) {
     return;
   }
   const StoredImage& im = img->get();
+  ctx.h.u32(static_cast<std::uint32_t>(im.width));
+  ctx.h.u32(static_cast<std::uint32_t>(im.height));
   if (im.foreign) {
     // Volatile (video): native handle in the key; scene uncacheable.
     ctx.hasForeign = true;
-    ctx.h.u64(static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(im.native)));
-    ctx.h.u32(static_cast<std::uint32_t>(im.width));
-    ctx.h.u32(static_cast<std::uint32_t>(im.height));
-    ctx.h.u32(static_cast<std::uint32_t>(im.format));
+    ctx.px.u64(static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(im.native)));
+    ctx.px.u32(static_cast<std::uint32_t>(im.format));
     return;
   }
   auto it = ctx.imageFp.find(imageId);
   if (it != ctx.imageFp.end() && it->second.ptr == &im && it->second.w == im.width &&
       it->second.h == im.height && it->second.bytes == im.rgba.size()) {
-    ctx.h.u64(it->second.fp);
+    ctx.px.u64(it->second.fp);
     return;
   }
   SceneHashCache::Entry entry;
@@ -136,7 +139,7 @@ void hashImageRef(FpContext& ctx, std::uint32_t imageId) {
   entry.bytes = im.rgba.size();
   entry.fp = fingerprintSampled(im);
   ctx.imageFp[imageId] = entry;
-  ctx.h.u64(entry.fp);
+  ctx.px.u64(entry.fp);
 }
 
 void hashMatter(FpContext& ctx, const Matter& m, bool normalize) {
@@ -170,6 +173,7 @@ void hashRadius(FpContext& ctx, const Radius& r) {
 void hashShape(FpContext& ctx, const Shape& s, bool normalize);
 
 void hashGroup(FpContext& ctx, const Group& g, int windowLevel);
+SubtreeKey keyGroup(FpContext& ctx, const Group& g, int windowLevel, std::vector<SubtreeKey>* out);
 
 // Only root-level quantities live in window space; deeper levels hash raw.
 Vec2 windowOrigin(const Group& root) {
@@ -254,22 +258,22 @@ void hashPoint(FpContext& ctx, Vec2 p, bool normalize) {
   ctx.h.f32(normalize ? p.y - ctx.origin.y : p.y);
 }
 
-// Column-major Mat4: m[12], m[13] are the XY translation.
-void hashTransform(FpContext& ctx, const Mat4& t, bool normalize) {
+// Column-major Mat4: m[12], m[13] are the XY translation. A Group's own
+// key leaves its translation out; its parent's deep key holds it.
+void hashLinear(FpContext& ctx, const Mat4& t) {
   if (t.is3D()) {
     ctx.has3D = true;
   }
   for (int i = 0; i < 16; ++i) {
-    float v = t.m[i];
-    if (normalize) {
-      if (i == 12) {
-        v -= ctx.origin.x;
-      } else if (i == 13) {
-        v -= ctx.origin.y;
-      }
+    if (i != 12 && i != 13) {
+      ctx.h.f32(t.m[i]);
     }
-    ctx.h.f32(v);
   }
+}
+
+void hashTranslation(Hasher& h, const Mat4& t, bool normalize, Vec2 origin) {
+  h.f32(normalize ? t.m[12] - origin.x : t.m[12]);
+  h.f32(normalize ? t.m[13] - origin.y : t.m[13]);
 }
 
 void hashShape(FpContext& ctx, const Shape& s, bool normalize) {
@@ -332,13 +336,22 @@ void hashShape(FpContext& ctx, const Shape& s, bool normalize) {
   }
 }
 
-// Level 0 normalizes content, 1 normalizes transform only, 2+ hashes raw.
-void hashGroup(FpContext& ctx, const Group& g, int windowLevel) {
+// One Group's keys, children first (see SubtreeKey). Level 0 (the root)
+// hashes its content window-relative, level 1 its translation; deeper
+// levels hash raw. `out`, when given, collects keys in visit order.
+SubtreeKey keyGroup(FpContext& ctx, const Group& g, int windowLevel, std::vector<SubtreeKey>* out) {
+  const std::size_t at = out ? out->size() : 0;
+  if (out) {
+    out->push_back({});
+  }
+  const Hasher outerH = ctx.h;
+  const Hasher outerPx = ctx.px;
+  ctx.h = Hasher{};
+  ctx.px = Hasher{};
   const GroupParams& p = g.params;
   const bool windowContent = windowLevel == 0;
-  const bool windowTransform = windowLevel == 1;
   ctx.h.f32(p.opacity);
-  hashTransform(ctx, p.transform, windowTransform);
+  hashLinear(ctx, p.transform);
   hashRect(ctx, p.bounds, windowContent);
   ctx.h.boolean(p.isolate);
   ctx.h.u32(static_cast<std::uint32_t>(p.blend));
@@ -391,11 +404,47 @@ void hashGroup(FpContext& ctx, const Group& g, int windowLevel) {
   }
   ctx.h.u32(p.semantic);
   const int childLevel = windowLevel >= 2 ? 2 : windowLevel + 1;
+  struct Child {
+    const Group* group;
+    SubtreeKey key;
+  };
+  std::vector<Child> children;
   visitGroup(
     g,
     [&](const Shape& s) { hashShape(ctx, s, windowContent); },
-    [&](const Group& child) { hashGroup(ctx, child, childLevel); }
+    [&](const Group& child) {
+      ctx.h.u32(0x63686c64u);  // 'chld': a child's slot in the order
+      children.push_back({&child, keyGroup(ctx, child, childLevel, out)});
+    }
   );
+  SubtreeKey key;
+  key.self = ctx.h.h;
+  Hasher deep;
+  deep.u64(key.self);
+  Hasher pixels;
+  pixels.u64(ctx.px.h);
+  for (const Child& c : children) {
+    hashTranslation(deep, c.group->params.transform, childLevel == 1, ctx.origin);
+    deep.u64(c.key.deep);
+    pixels.u64(c.key.pixels);
+  }
+  key.deep = deep.h;
+  pixels.u64(key.deep);
+  key.pixels = pixels.h;
+  ctx.h = outerH;
+  ctx.px = outerPx;
+  if (out) {
+    (*out)[at] = key;
+  }
+  return key;
+}
+
+// A Group as one item of an enclosing hash: its translation at its level,
+// then its pixels key.
+void hashGroup(FpContext& ctx, const Group& g, int windowLevel) {
+  const SubtreeKey key = keyGroup(ctx, g, windowLevel, nullptr);
+  hashTranslation(ctx.h, g.params.transform, windowLevel == 1, ctx.origin);
+  ctx.h.u64(key.pixels);
 }
 
 // ---- Tile dirty tracking -------------------------------------------------
@@ -482,6 +531,7 @@ std::uint64_t hashTileItemShape(FpContext& base, const Shape& s) {
   tmp.h.u32(0x74696c65u);  // 'tile': domain tag so item hashes never alias group hashes
   hashShape(tmp, s, true);
   base.imageFp = tmp.imageFp;
+  tmp.h.u64(tmp.px.h);
   return tmp.h.h;
 }
 
@@ -734,6 +784,42 @@ std::uint64_t hashSceneStructure(
     *outHas3D = ctx.has3D;
   }
   return ctx.h.h;
+}
+
+std::vector<SubtreeKey> hashSubtrees(const Scene& scene, SceneHashCache& cache) {
+  FpContext ctx;
+  ctx.imageFp = cache.images;
+  ctx.images = scene.images;
+  ctx.origin = windowOrigin(scene.root);
+  std::vector<SubtreeKey> keys;
+  keyGroup(ctx, scene.root, 0, &keys);
+  cache.images = ctx.imageFp;
+  return keys;
+}
+
+FrameKey frameKeyOf(const Scene& scene, float pixelRatio, SceneHashCache& cache) {
+  FrameKey k;
+  bool hasForeign = false;
+  k.hash = hashSceneStructure(scene, pixelRatio, cache, &k.origin, &hasForeign);
+  k.reusable = !hasForeign;
+  k.logical = scene.logicalSize;
+  k.prBucket = bucketPixelRatio(pixelRatio);
+  return k;
+}
+
+bool RepeatGate::repeats(const FrameKey& key) const {
+  return hasLast_ && key.reusable && presented_ >= kWarmupFrames && key.hash == last_.hash &&
+         key.origin.x == last_.origin.x && key.origin.y == last_.origin.y &&
+         key.logical.x == last_.logical.x && key.logical.y == last_.logical.y &&
+         key.prBucket == last_.prBucket;
+}
+
+void RepeatGate::presented(const FrameKey& key) {
+  last_ = key;
+  hasLast_ = true;
+  if (presented_ < kWarmupFrames) {
+    ++presented_;
+  }
 }
 
 FramePacket ReuseCache::encode(const Scene& scene, float pixelRatio) {

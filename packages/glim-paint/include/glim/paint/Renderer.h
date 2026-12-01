@@ -14,6 +14,7 @@
 #if GLIM_EMBED
 #include <glim/paint/FramePacket.h>
 #else
+#include <glim/paint/Reuse.h>
 #include <glim/paint/Scene.h>
 #endif
 
@@ -208,26 +209,21 @@ class Renderer {
     const Mat4& extra = Mat4::identity()
   );
   void submitList(gpu::CommandEncoder& encoder, const DrawList& list, gpu::LoadOp load);
-  // What decides whether a frame repeats the last one drawn.
-  struct FrameKey {
-    std::uint64_t hash = 0;
-    Vec2 origin{};
-    Vec2 logical{};
+  // The repeat key of a frame, and the ratio and tiles it draws at.
+  struct Frame {
+    FrameKey key;
     float pixelRatio = 1.f;
-    float prBucket = 1.f;
     unsigned tiles = 0;
-    bool reusable = false;
   };
-  FrameKey frameKey(const Scene& scene, int targetW, int targetH);
-  bool repeats(const FrameKey& key) const;
-  void skipRepeat(const FrameKey& key, std::chrono::steady_clock::time_point t0);
+  Frame frameFor(const Scene& scene, int targetW, int targetH);
+  void skipRepeat(const Frame& frame, std::chrono::steady_clock::time_point t0);
   void drawInto(
     const Scene& scene,
     int targetW,
     int targetH,
     void* nativeColor,
     const gpu::Drawable* drawable,
-    const FrameKey& key,
+    const Frame& frame,
     std::chrono::steady_clock::time_point t0
   );
 #endif
@@ -236,13 +232,8 @@ class Renderer {
   TargetPool targets_;
   TextureCache textures_;
   Batch batch_;
-  std::uint64_t lastHash_ = 0;
-  Vec2 lastOrigin{};
-  Vec2 lastLogical{};
-  float lastPrBucket_ = 0.f;
-  bool hasLast_ = false;
-  unsigned warmup_ = 0;
 #if !GLIM_EMBED
+  RepeatGate repeat_;
   std::unique_ptr<SceneHashCache> hashCache_;
 #endif
 #else

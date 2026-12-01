@@ -18,8 +18,6 @@ namespace glim::paint {
 
 namespace {
 
-constexpr unsigned kWarmupSubmitFrames = 30;
-
 // The rounded-rect instance needs a rect with area: a stroke around an
 // empty rect (a line) keeps strips.
 bool instanceCovers(const Rect& rect) { return rect.size.x > 0.f && rect.size.y > 0.f; }
@@ -821,34 +819,22 @@ float targetPixelRatio(const Scene& scene, int targetW, int targetH, int rotatio
 
 }  // namespace
 
-Renderer::FrameKey Renderer::frameKey(const Scene& scene, int targetW, int targetH) {
-  FrameKey k;
-  k.pixelRatio = targetPixelRatio(scene, targetW, targetH, device_.presentRotationDegrees());
+Renderer::Frame Renderer::frameFor(const Scene& scene, int targetW, int targetH) {
+  Frame f;
+  f.pixelRatio = targetPixelRatio(scene, targetW, targetH, device_.presentRotationDegrees());
   if (!hashCache_) {
     hashCache_ = std::make_unique<SceneHashCache>();
   }
-  bool hasForeign = false;
-  bool has3D = false;
-  k.hash = hashSceneStructure(scene, k.pixelRatio, *hashCache_, &k.origin, &hasForeign, &has3D);
-  k.reusable = !hasForeign && !has3D;
-  k.logical = scene.logicalSize;
-  k.prBucket = k.pixelRatio > 0.f ? std::floor(k.pixelRatio * 32.f + 0.5f) / 32.f : 1.f;
-  k.tiles = static_cast<unsigned>(coarseTileCount(scene.logicalSize, k.pixelRatio));
-  return k;
+  f.key = frameKeyOf(scene, f.pixelRatio, *hashCache_);
+  f.tiles = static_cast<unsigned>(coarseTileCount(scene.logicalSize, f.pixelRatio));
+  return f;
 }
 
-bool Renderer::repeats(const FrameKey& k) const {
-  return hasLast_ && k.reusable && k.hash == lastHash_ && k.origin.x == lastOrigin.x &&
-         k.origin.y == lastOrigin.y && k.logical.x == lastLogical.x &&
-         k.logical.y == lastLogical.y && k.prBucket == lastPrBucket_ &&
-         warmup_ >= kWarmupSubmitFrames;
-}
-
-void Renderer::skipRepeat(const FrameKey& k, std::chrono::steady_clock::time_point t0) {
+void Renderer::skipRepeat(const Frame& frame, std::chrono::steady_clock::time_point t0) {
   stats_ = Stats{};
   stats_.reuseHits = 1;
   stats_.reuseMisses = 0;
-  stats_.tileCount = k.tiles;
+  stats_.tileCount = frame.tiles;
   stats_.dirtyTiles = 0;
   stats_.encodeMs =
     std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -862,7 +848,7 @@ void Renderer::drawInto(
   int targetH,
   void* nativeColor,
   const gpu::Drawable* drawable,
-  const FrameKey& key,
+  const Frame& frame,
   std::chrono::steady_clock::time_point t0
 ) {
   stats_ = Stats{};
@@ -872,22 +858,11 @@ void Renderer::drawInto(
   if (targetW <= 0 || targetH <= 0) {
     return;
   }
-  if (key.reusable) {
-    lastHash_ = key.hash;
-    lastOrigin = key.origin;
-    lastLogical = key.logical;
-    lastPrBucket_ = key.prBucket;
-    hasLast_ = true;
-  } else {
-    hasLast_ = false;
-  }
+  repeat_.presented(frame.key);
   stats_.reuseHits = 0;
   stats_.reuseMisses = 1;
-  stats_.tileCount = key.tiles;
-  stats_.dirtyTiles = key.tiles;
-  if (warmup_ < kWarmupSubmitFrames) {
-    ++warmup_;
-  }
+  stats_.tileCount = frame.tiles;
+  stats_.dirtyTiles = frame.tiles;
   textures_.setImages(scene.images);
   targets_.nextFrame(device_);
   Group root = merge(scene.root, &stats_);
@@ -909,7 +884,7 @@ void Renderer::drawInto(
   const Mat4 proj =
     presentProjection(Mat4::orthoYDown(0, 0, scene.logicalSize.x, scene.logicalSize.y), rotation);
   const DrawList list =
-    buildDrawList(root, proj, targetW, targetH, nativeColor, key.pixelRatio, scene.logicalSize);
+    buildDrawList(root, proj, targetW, targetH, nativeColor, frame.pixelRatio, scene.logicalSize);
   submitList(encoder, list, gpu::LoadOp::Clear);
   if (drawable) {
     encoder.present(*drawable);
@@ -926,10 +901,10 @@ void Renderer::draw(const Scene& scene) {
   // and never presented starves the swapchain (Metal blocks the next
   // acquire for its 1 s timeout; Vulkan leaves a fence unsignaled).
   const gpu::Extent size = device_.drawableSize();
-  std::optional<FrameKey> predicted;
+  std::optional<Frame> predicted;
   if (size.width > 0 && size.height > 0) {
-    predicted = frameKey(scene, size.width, size.height);
-    if (repeats(*predicted)) {
+    predicted = frameFor(scene, size.width, size.height);
+    if (repeat_.repeats(predicted->key)) {
       skipRepeat(*predicted, t0);
       return;
     }
@@ -945,17 +920,17 @@ void Renderer::draw(const Scene& scene) {
   }
   const int w = drawable->width();
   const int h = drawable->height();
-  const FrameKey key =
-    predicted && size.width == w && size.height == h ? *predicted : frameKey(scene, w, h);
-  drawInto(scene, w, h, nullptr, &drawable.value(), key, t0);
+  const Frame frame =
+    predicted && size.width == w && size.height == h ? *predicted : frameFor(scene, w, h);
+  drawInto(scene, w, h, nullptr, &drawable.value(), frame, t0);
   stats_.acquireMs = acquireMs;
 }
 
 // Never skips a repeat: the target may be fresh, so it holds no earlier frame.
 void Renderer::drawToTarget(const Scene& scene, gpu::FrameTarget& target) {
   const auto t0 = std::chrono::steady_clock::now();
-  const FrameKey key = frameKey(scene, target.width(), target.height());
-  drawInto(scene, target.width(), target.height(), target.native(), nullptr, key, t0);
+  const Frame frame = frameFor(scene, target.width(), target.height());
+  drawInto(scene, target.width(), target.height(), target.native(), nullptr, frame, t0);
 }
 
 }  // namespace glim::paint
