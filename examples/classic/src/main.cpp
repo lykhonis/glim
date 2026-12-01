@@ -9,6 +9,7 @@
 
 #include "Classic.h"
 #include "widgets/Look.h"
+#include "glim/shell/Main.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/Host.h"
 #include "glim/toolkit/host/Probe.h"
@@ -16,11 +17,7 @@
 using namespace glim::toolkit;
 
 #ifndef GLIM_GOLDEN
-#if defined(__ANDROID__)
-extern "C" int glim_app_main(int argc, char** argv) {
-#else
-int main(int argc, char** argv) {
-#endif
+GLIM_APP_MAIN(argc, argv) {
   const host::E2eFlags flags = host::parseE2e(argc, argv);
   if (flags.help) {
     std::cout << "usage: glim-classic " << host::kE2eUsage << "\n";

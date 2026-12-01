@@ -1,17 +1,14 @@
 #include <iostream>
 
 #include "Glass.h"
+#include "glim/shell/Main.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/Host.h"
 #include "glim/toolkit/host/Probe.h"
 
 namespace host = glim::toolkit::host;
 
-#if defined(__ANDROID__)
-extern "C" int glim_app_main(int argc, char** argv) {
-#else
-int main(int argc, char** argv) {
-#endif
+GLIM_APP_MAIN(argc, argv) {
   const host::E2eFlags flags = host::parseE2e(argc, argv);
   if (flags.help) {
     std::cout << "usage: glim-glass [--drive script [--drive-trace "

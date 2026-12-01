@@ -1,4 +1,5 @@
 #include <glim/shell/Clipboard.h>
+#include <glim/shell/Main.h>
 #include <glim/toolkit.h>
 #include <glim/toolkit/host/Host.h>
 
@@ -12,11 +13,7 @@ namespace host = glim::toolkit::host;
 // so a device test can type into it and read what the field holds.
 // --clipboard-check round-trips the system clipboard and logs the
 // result.
-#if defined(__ANDROID__)
-extern "C" int glim_app_main(int argc, char** argv) {
-#else
-int main(int argc, char** argv) {
-#endif
+GLIM_APP_MAIN(argc, argv) {
   if (argc > 1 && std::string(argv[1]) == "--clipboard-check") {
     const bool wrote = glim::shell::writeClipboard("glim clip") ==
                        glim::shell::ClipboardStatus::Ok;

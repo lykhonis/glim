@@ -23,6 +23,7 @@
 #include "Flight.h"
 #include "InfoTheme.h"
 #include "Infotainment.h"
+#include "glim/shell/Main.h"
 #include "glim/toolkit.h"
 #include "glim/toolkit/host/Host.h"
 #include "glim/toolkit/host/Paint.h"
@@ -200,11 +201,7 @@ void paintClusterOnlyScene(
 }
 
 #ifndef GLIM_GOLDEN
-#if defined(__ANDROID__)
-extern "C" int glim_app_main(int argc, char** argv) {
-#else
-int main(int argc, char** argv) {
-#endif
+GLIM_APP_MAIN(argc, argv) {
   const host::E2eFlags flags = host::parseE2e(argc, argv);
   if (flags.help) {
     std::cout << "usage: glim-infotainment " << host::kE2eUsage
