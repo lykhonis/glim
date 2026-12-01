@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "BlurPlan.h"
+
 namespace glim::paint::raster {
 
 Pixel samplePixel(const std::vector<Pixel>& img, int w, int h, float px, float py) {
@@ -128,10 +130,10 @@ void blurSeparable(std::vector<Pixel>& img, int w, int h, float sigma) {
 }  // namespace
 
 void blurCheap(std::vector<Pixel>& img, int w, int h, float sigma) {
-  if (sigma < 0.45f || w < 2 || h < 2 || img.empty()) {
+  if (sigma < kMinBlurSigmaPx || w < 2 || h < 2 || img.empty()) {
     return;
   }
-  const int scale = sigma >= 18.f ? 4 : (sigma >= 3.f ? 2 : 1);
+  const int scale = blurDownscale(sigma);
   if (scale == 1) {
     blurSeparable(img, w, h, sigma);
     return;
