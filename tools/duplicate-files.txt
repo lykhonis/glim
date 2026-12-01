@@ -1,10 +1,17 @@
-# Byte-identical files across packages/*/src, one path per line.
+# Byte-identical files across packages/*/{src,include}, one path per line.
 # Shrink only: delete a path when its copy is gone; a stale entry fails.
+packages/glim-shell-android/include/glim/shell/Application.h
 packages/glim-shell-android/src/WindowRegistry.cpp
 packages/glim-shell-android/src/WindowRegistry.h
+packages/glim-shell-custom/include/glim/shell/Application.h
+packages/glim-shell-ios/include/glim/shell/Application.h
+packages/glim-shell-ios/include/glim/shell/Surface.h
 packages/glim-shell-ios/src/WindowRegistry.cpp
 packages/glim-shell-ios/src/WindowRegistry.h
+packages/glim-shell-macos/include/glim/shell/Surface.h
 packages/glim-shell-macos/src/WindowRegistry.cpp
 packages/glim-shell-macos/src/WindowRegistry.h
+packages/glim-shell-wayland/include/glim/shell/Application.h
 packages/glim-shell-wayland/src/WindowRegistry.cpp
 packages/glim-shell-wayland/src/WindowRegistry.h
+packages/glim-shell-web/include/glim/shell/Application.h

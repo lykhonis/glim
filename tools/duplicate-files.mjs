@@ -1,6 +1,7 @@
 // @ts-check
-// Duplicate files: a file under packages/*/src/** whose bytes equal a file
-// in another package's src/ is a copy that wants one home. Today's copies
+// Duplicate files: a file under packages/*/{src,include}/** whose bytes
+// equal a file in another package's src/ or include/ is a copy that wants
+// one home. Today's copies
 // are listed in tools/duplicate-files.txt, one path per line; the list only
 // shrinks, so a listed path that is no longer a copy fails as stale.
 import { createHash } from "node:crypto";
@@ -12,7 +13,8 @@ import { checkAllowlist, walk } from "./tree.mjs";
 export const allowlistPath = "tools/duplicate-files.txt";
 
 /**
- * Every packages/*\/src file whose content also occurs in another package,
+ * Every packages/*\/{src,include} file whose content also occurs in another
+ * package,
  * mapped to the copies it matches.
  * @param {string} root
  */
@@ -20,11 +22,13 @@ export function duplicateFiles(root) {
   /** @type {Map<string, string[]>} */
   const byHash = new Map();
   for (const name of readdirSync(path.join(root, "packages")).sort()) {
-    const src = path.join(root, "packages", name, "src");
-    if (!existsSync(src)) continue;
-    for (const file of walk(src, `packages/${name}/src`, [])) {
-      const hash = createHash("sha1").update(readFileSync(path.join(root, file))).digest("hex");
-      byHash.set(hash, [...(byHash.get(hash) ?? []), file]);
+    for (const dir of ["src", "include"]) {
+      const abs = path.join(root, "packages", name, dir);
+      if (!existsSync(abs)) continue;
+      for (const file of walk(abs, `packages/${name}/${dir}`, [])) {
+        const hash = createHash("sha1").update(readFileSync(path.join(root, file))).digest("hex");
+        byHash.set(hash, [...(byHash.get(hash) ?? []), file]);
+      }
     }
   }
   /** @type {Map<string, string>} */
