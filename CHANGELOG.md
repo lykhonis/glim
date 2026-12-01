@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- CI: jobs with Emscripten fetch the Dawn port (`embuilder build emdawnwebgpu`, three attempts 15 s apart) before building, so GitHub's intermittent release-download error (HTTP 618 `jwt:expired`, about one web job in five) no longer fails the build mid-compile.
 - CI: the drive gate's stall is an event waiting, or the screen frozen, longer than `stall_ms` (250 ms, in `tools/drive-ceilings.json`), read from the report's longest lag and frame gap. A single 113 ms gap on a slow hosted runner failed the gate while present p95 was 47 ms; the ~1 s drawable waits it exists for still fail. The report still counts gaps over 100 ms.
 - Tests: the Wayland text e2e waits for the cut text to reach another client (`until_paste`) instead of reading the clipboard once; taking the selection is a compositor round trip, so the first read could find nothing.
 - Changed (shell): `glim/shell/RunLoop.h` is one header in shell-api instead of a copy per shell. Each shell keeps its platform state private (macOS and iOS no longer expose `CFRunLoopRef`). `RunLoop::requestFrame` is on every shell; macOS and iOS define it as `wake()`. `gpu::kBuildBackend` (`glim/gpu/Types.h`) names the backend the build links, from `GLIM_GPU`, and every shell Surface uses it. Each shell compiles `glim-shell/tests/window_contract.cpp` against its `Window.h`, so the 30 shared `Window` members cannot drift. Internal: the four identical `WindowRegistry` copies are one, in `glim-shell/src`.
