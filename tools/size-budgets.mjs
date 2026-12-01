@@ -44,7 +44,9 @@ const budgets = {
       "glim-shell-android/libglim-android-glue.a",
     ]),
     measure: (files) => files.reduce((sum, f) => sum + stripped(f), 0),
-    limit: 6 * MB,
+    // 5.99 MB on 2026-12-01 before onKey, the OS accessibility prefs and the
+    // blur tags (+0.10 MB); about 4% headroom over that.
+    limit: 6.25 * MB,
   },
   "metal-toolkit": {
     files: toolkit("macos-metal-release", [

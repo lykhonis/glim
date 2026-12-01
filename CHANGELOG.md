@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- CI: the Android toolkit size budget is 6.25 MB (was 6.00). It stood at 5.99 MB, and `onKey`, the OS accessibility prefs and the coming blur tags add about 0.10 MB.
 - README: the examples table shows classic, a looping preview recorded headless with the probe (`--probe`, GPU snapshots every 50 ms): the Dock magnifying and bouncing, the Notes window sliding behind the mirrored shelf, and a menu.
 - `TestApp::pointer(PointerPhase, x, y)` steps the pointer headless: an unpressed move hovers, a move between `Down` and `Up` drags. The probe takes it as `move X Y`, `down X Y` and `up X Y`, so a probe script can hover and drag, not only tap. `tap` delivers through the same steps.
 - Tests: `glim-webview-test` no longer flakes when someone uses the mouse during it. WebKit reads a click's buttons from the desktop (`+[NSEvent pressedMouseButtons]`), not from the event, so a real press during the synthetic click turned its release into a held button and the page never saw the tap (4 of 30 runs under load). The test answers that class method with its click's own buttons and checks the page sees `1,0`; 50/50 alone and 20/20 under load after.
