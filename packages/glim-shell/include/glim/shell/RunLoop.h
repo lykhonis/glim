@@ -1,15 +1,12 @@
 #pragma once
 
-#include <atomic>
 #include <chrono>
-#include <cstdint>
 #include <functional>
-#include <mutex>
-#include <vector>
 
 namespace glim::shell {
 
-// Same scheduling API as wayland; browser owns the frame clock, run() never blocks.
+// One run loop per thread. Every shell implements this contract; its
+// platform state stays in its own LocalRunLoop.
 class RunLoop final {
  public:
   struct TaskContext {
@@ -43,17 +40,7 @@ class RunLoop final {
     bool repeated = false;
   };
 
-  struct LocalRunLoop {
-    static LocalRunLoop& get();
-    LocalRunLoop() noexcept;
-    ~LocalRunLoop();
-
-    std::atomic_bool running{false};
-    std::atomic_bool framePending{false};
-    std::mutex mutex;
-    std::vector<ScheduledTask> tasks;
-    FrameCallback frameCallback;
-  };
+  struct LocalRunLoop;
 
   LocalRunLoop& local_;
 };

@@ -1,12 +1,12 @@
+#include <CoreFoundation/CoreFoundation.h>
 #include <glim/shell/RunLoop.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
-
-extern "C" void glimRunLoopTimerCallback(CFRunLoopTimerRef, void*) {
-  glim::shell::RunLoop().onTimer();
-}
+#include <atomic>
+#include <mutex>
+#include <vector>
 
 namespace glim::shell {
 namespace {
@@ -14,6 +14,24 @@ namespace {
 constexpr CFTimeInterval kDistantFuture = 1.0e10;
 
 }  // namespace
+
+struct RunLoop::LocalRunLoop {
+  static LocalRunLoop& get();
+  LocalRunLoop() noexcept;
+  ~LocalRunLoop();
+
+  // CF timer entry: wakes run(), or drains tasks when run() is not entered.
+  static void onTimer(CFRunLoopTimerRef, void*);
+  void drain();
+  void armOutsideRun();
+
+  CFRunLoopRef runLoop = nullptr;
+  CFRunLoopTimerRef timer = nullptr;
+  std::atomic_bool running{false};
+  std::mutex mutex;
+  std::vector<ScheduledTask> tasks;
+  FrameCallback frameCallback;
+};
 
 RunLoop::LocalRunLoop& RunLoop::LocalRunLoop::get() {
   thread_local LocalRunLoop runLoop;
@@ -24,9 +42,8 @@ RunLoop::LocalRunLoop::LocalRunLoop() noexcept : runLoop(CFRunLoopGetCurrent()) 
   CFRunLoopTimerContext ctx{};
   ctx.version = 0;
   ctx.info = runLoop;
-  timer = CFRunLoopTimerCreate(
-    kCFAllocatorDefault, kDistantFuture, kDistantFuture, 0, 0, glimRunLoopTimerCallback, &ctx
-  );
+  timer =
+    CFRunLoopTimerCreate(kCFAllocatorDefault, kDistantFuture, kDistantFuture, 0, 0, onTimer, &ctx);
   CFRunLoopAddTimer(runLoop, timer, kCFRunLoopCommonModes);
 }
 
@@ -52,38 +69,39 @@ void RunLoop::run() {
     if (frame) {
       frame();
     }
-    drain();
+    local_.drain();
   }
 }
 
-void RunLoop::onTimer() {
-  if (local_.running.load(std::memory_order_relaxed)) {
-    CFRunLoopStop(local_.runLoop);
+void RunLoop::LocalRunLoop::onTimer(CFRunLoopTimerRef, void*) {
+  LocalRunLoop& local = get();
+  if (local.running.load(std::memory_order_relaxed)) {
+    CFRunLoopStop(local.runLoop);
   } else {
-    drain();
+    local.drain();
   }
 }
 
-void RunLoop::drain() {
-  std::vector<ScheduledTask> tasks;
+void RunLoop::LocalRunLoop::drain() {
+  std::vector<ScheduledTask> due;
   std::vector<ScheduledTask> repeated;
   {
-    std::scoped_lock lock(local_.mutex);
-    std::move(local_.tasks.begin(), local_.tasks.end(), std::back_inserter(tasks));
-    local_.tasks.clear();
+    std::scoped_lock lock(mutex);
+    std::move(tasks.begin(), tasks.end(), std::back_inserter(due));
+    tasks.clear();
   }
-  for (auto& task : tasks) {
+  for (auto& task : due) {
     TaskContext context;
     task(context);
     if (context.stopped_) {
-      local_.running = false;
+      running = false;
     }
     if (task.repeated && !context.cancelled_) {
       repeated.push_back(std::move(task));
     }
   }
-  std::scoped_lock lock(local_.mutex);
-  std::move(repeated.begin(), repeated.end(), std::back_inserter(local_.tasks));
+  std::scoped_lock lock(mutex);
+  std::move(repeated.begin(), repeated.end(), std::back_inserter(tasks));
 }
 
 void RunLoop::wake() { CFRunLoopStop(local_.runLoop); }
@@ -105,20 +123,20 @@ void RunLoop::scheduleTimer(std::chrono::duration<float> delay) {
 void RunLoop::scheduleTask(Task task) {
   std::scoped_lock lock(local_.mutex);
   local_.tasks.push_back({std::move(task)});
-  armOutsideRun();
+  local_.armOutsideRun();
 }
 
 void RunLoop::scheduleRepeatedTask(Task task) {
   std::scoped_lock lock(local_.mutex);
   local_.tasks.push_back({std::move(task), true});
-  armOutsideRun();
+  local_.armOutsideRun();
 }
 
 // UIApplicationMain owns the loop on iOS and run() is never entered, so
 // queued tasks need the timer to reach them.
-void RunLoop::armOutsideRun() {
-  if (!local_.running.load(std::memory_order_relaxed)) {
-    CFRunLoopTimerSetNextFireDate(local_.timer, CFAbsoluteTimeGetCurrent());
+void RunLoop::LocalRunLoop::armOutsideRun() {
+  if (!running.load(std::memory_order_relaxed)) {
+    CFRunLoopTimerSetNextFireDate(timer, CFAbsoluteTimeGetCurrent());
   }
 }
 
@@ -126,5 +144,8 @@ void RunLoop::scheduleFrameCallback(FrameCallback cb) {
   std::scoped_lock lock(local_.mutex);
   local_.frameCallback = std::move(cb);
 }
+
+// run() calls the frame callback on every turn, so a wake is a frame.
+void RunLoop::requestFrame() { wake(); }
 
 }  // namespace glim::shell

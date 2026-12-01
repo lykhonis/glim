@@ -1,6 +1,10 @@
+#include <CoreFoundation/CoreFoundation.h>
 #include <glim/shell/RunLoop.h>
 
 #include <iterator>
+#include <atomic>
+#include <mutex>
+#include <vector>
 
 extern "C" void glimRunLoopTimerCallback(CFRunLoopTimerRef, void* info) {
   CFRunLoopStop(static_cast<CFRunLoopRef>(info));
@@ -12,6 +16,19 @@ namespace {
 constexpr CFTimeInterval kDistantFuture = 1.0e10;
 
 }  // namespace
+
+struct RunLoop::LocalRunLoop {
+  static LocalRunLoop& get();
+  LocalRunLoop() noexcept;
+  ~LocalRunLoop();
+
+  CFRunLoopRef runLoop = nullptr;
+  CFRunLoopTimerRef timer = nullptr;
+  std::atomic_bool running{false};
+  std::mutex mutex;
+  std::vector<ScheduledTask> tasks;
+  FrameCallback frameCallback;
+};
 
 RunLoop::LocalRunLoop& RunLoop::LocalRunLoop::get() {
   thread_local LocalRunLoop runLoop;
@@ -103,5 +120,8 @@ void RunLoop::scheduleFrameCallback(FrameCallback cb) {
   std::scoped_lock lock(local_.mutex);
   local_.frameCallback = std::move(cb);
 }
+
+// run() calls the frame callback on every turn, so a wake is a frame.
+void RunLoop::requestFrame() { wake(); }
 
 }  // namespace glim::shell

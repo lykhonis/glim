@@ -7,6 +7,9 @@
 #include <cerrno>
 #include <cstdint>
 #include <iterator>
+#include <atomic>
+#include <mutex>
+#include <vector>
 
 #include "App.h"
 
@@ -17,6 +20,22 @@ constexpr int kWakeIdent = LOOPER_ID_USER;
 constexpr int kTimerIdent = LOOPER_ID_USER + 1;
 
 }  // namespace
+
+struct RunLoop::LocalRunLoop {
+  static LocalRunLoop& get();
+  LocalRunLoop() noexcept;
+  ~LocalRunLoop();
+
+  int wakeFd = -1;
+  int timerFd = -1;
+  bool fdsAdded = false;
+  void addLooperFds();
+  std::atomic_bool running{false};
+  std::atomic_bool framePending{false};
+  std::mutex mutex;
+  std::vector<ScheduledTask> tasks;
+  FrameCallback frameCallback;
+};
 
 RunLoop::LocalRunLoop& RunLoop::LocalRunLoop::get() {
   thread_local LocalRunLoop runLoop;

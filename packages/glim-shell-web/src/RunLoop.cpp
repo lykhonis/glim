@@ -1,6 +1,22 @@
 #include <glim/shell/RunLoop.h>
 
+#include <atomic>
+#include <mutex>
+#include <vector>
+
 namespace glim::shell {
+
+struct RunLoop::LocalRunLoop {
+  static LocalRunLoop& get();
+  LocalRunLoop() noexcept;
+  ~LocalRunLoop();
+
+  std::atomic_bool running{false};
+  std::atomic_bool framePending{false};
+  std::mutex mutex;
+  std::vector<ScheduledTask> tasks;
+  FrameCallback frameCallback;
+};
 
 RunLoop::LocalRunLoop& RunLoop::LocalRunLoop::get() {
   thread_local LocalRunLoop loop;
