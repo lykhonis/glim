@@ -161,18 +161,19 @@ struct ContextSink {
     static_assert(
       static_cast<int>(toolkit::GlassMaterial::Water) == static_cast<int>(PaintMaterial::Water)
     );
+    // Each material keeps its paint preset; only a set tint replaces the
+    // preset's own.
     ::glim::paint::Lens g;
     if (material == static_cast<std::uint8_t>(toolkit::GlassMaterial::LiquidMetal)) {
       g = ::glim::paint::Lens::liquidMetal(::glim::Color{tint});
     } else if (material == static_cast<std::uint8_t>(toolkit::GlassMaterial::Water)) {
       g = ::glim::paint::Lens::water();
-      if (tint != 0) {
-        g.tint = ::glim::Color{tint};
-      }
     } else if (material == static_cast<std::uint8_t>(toolkit::GlassMaterial::Clear)) {
       g = ::glim::paint::Lens::clear();
+    } else {
+      g.thicknessPx = Tokens::kGlassThickness;
     }
-    g.thicknessPx = Tokens::kGlassThickness;
+    if (tint != 0) g.tint = ::glim::Color{tint};
     g.edge = static_cast<PaintEdge>(edge);
     // Flat plates are panels, not droplets: they never melt into neighbors
     // and have no lens bevel, so their sides stay square.
@@ -181,7 +182,6 @@ struct ContextSink {
       g.thicknessPx = 0.f;
     }
     if (!merge) g.mergeKPx = 0.f;
-    g.tint = ::glim::Color{tint};
     p.lens = g;
     ctx.pushGroup(p);
   }

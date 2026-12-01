@@ -1115,6 +1115,62 @@ int main() {
     assert(teal.tint.rgba == 0x2a9d8fff);
   }
 
+  // glass({.material}) through the bridge is paint's preset for that
+  // material; only a tint the app set replaces the preset's.
+  {
+    using glim::paint::Lens;
+    using glim::toolkit::GlassMaterial;
+    using glim::toolkit::GlassTag;
+    auto bridged = [](GlassTag t) {
+      glim::paint::Context ctx;
+      ctx.setSize({100, 100});
+      ctx.beginFrame();
+      glim::toolkit::host::ContextSink sink{ctx};
+      sink.pushGlass(
+        {0, 0, 50, 50},
+        t.radius,
+        static_cast<std::uint8_t>(t.edge),
+        t.tint,
+        static_cast<std::uint8_t>(t.material),
+        t.merge
+      );
+      sink.pop();
+      ctx.finish();
+      return *ctx.scene().root.children[0]->params.lens;
+    };
+    auto preset = [](const Lens& a, const Lens& b) {
+      return a.variant == b.variant && a.material == b.material && a.tint.rgba == b.tint.rgba &&
+             a.ior == b.ior && a.thicknessPx == b.thicknessPx && a.mergeKPx == b.mergeKPx &&
+             a.refDistance == b.refDistance && a.dispersion == b.dispersion &&
+             a.transmit == b.transmit && a.rippleAmp == b.rippleAmp && a.envSoft == b.envSoft &&
+             a.absorbK == b.absorbK && a.swellAmp == b.swellAmp &&
+             a.swellScale.x == b.swellScale.x && a.swellScale.y == b.swellScale.y &&
+             a.motion.period == b.motion.period && a.motion.travel == b.motion.travel &&
+             a.motion.moveShare == b.motion.moveShare && a.motion.curve == b.motion.curve &&
+             a.motion.bounce == b.motion.bounce && a.envLight == b.envLight;
+    };
+    assert(preset(bridged(glim::toolkit::glass({.material = GlassMaterial::Water})), Lens::water())
+    );
+    assert(preset(
+      bridged(glim::toolkit::glass({.material = GlassMaterial::LiquidMetal})), Lens::liquidMetal()
+    ));
+    assert(preset(bridged(glim::toolkit::glass({.material = GlassMaterial::Clear})), Lens::clear())
+    );
+    Lens deep = Lens::water();
+    deep.tint = glim::Color{0x1d3557ff};
+    assert(preset(
+      bridged(glim::toolkit::glass({.tint = 0x1d3557ff, .material = GlassMaterial::Water})), deep
+    ));
+    assert(preset(
+      bridged(glim::toolkit::glass({.tint = 0xd8a84eff, .material = GlassMaterial::LiquidMetal})),
+      Lens::liquidMetal(glim::Color{0xd8a84eff})
+    ));
+    // The toolkit's own glass keeps its token thickness.
+    Lens plain;
+    plain.thicknessPx = glim::toolkit::Tokens::kGlassThickness;
+    assert(preset(bridged(glim::toolkit::glass()), plain));
+  }
+
   // Theme defaults mirror the fallback; a themed scope overrides them.
   {
     using glim::toolkit::Engine;
