@@ -58,7 +58,10 @@ struct MenuBarView {
   MenuState state;
   std::function<void(MenuState)> set;
   std::function<void(MenuCommand)> run;
+  // The open menu's shadow, and the frost and sheets of the bar and
+  // menus.
   ShadowLook shadow;
+  MenuLook look;
 };
 
 struct AboutView {

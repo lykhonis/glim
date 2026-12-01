@@ -35,18 +35,37 @@ Stock stockOf(Elevation e) {
 
 }  // namespace
 
+MenuLook menuLook(const Appearance& a) {
+  const float t = std::clamp(a.translucency, 0.0f, 1.0f);
+  const float bar = 0.95f - 0.6f * t;
+  return {
+    .frost = 16.0f,
+    .barAlpha = bar,
+    .panelAlpha = std::min(1.0f, bar + 0.2f),
+  };
+}
+
 ShadowLook shadowFor(Elevation e, const Appearance& a) {
   const Stock s = stockOf(e);
-  const int step = static_cast<int>(std::lround(std::clamp(a.shadowSize, 0.0f, 1.0f) * 4.0f));
+  const int step = static_cast<int>(
+    std::lround(std::clamp(a.shadowSize, 0.0f, 1.0f) * 4.0f)
+  );
   float sigma = s.sigma;
   if (step == 0) {
     sigma = 0.0f;
   } else if (step != 2) {
-    const int tier = std::clamp(s.tier + step - 2, 0, static_cast<int>(kTiers.size()) - 1);
+    const int tier = std::clamp(
+      s.tier + step - 2, 0, static_cast<int>(kTiers.size()) - 1
+    );
     sigma = kTiers[static_cast<std::size_t>(tier)];
   }
-  const float alpha =
-    std::clamp(std::round(s.alpha * 2.0f * std::clamp(a.shadowDarkness, 0.0f, 1.0f)), 0.0f, 255.0f);
+  const float alpha = std::clamp(
+    std::round(
+      s.alpha * 2.0f * std::clamp(a.shadowDarkness, 0.0f, 1.0f)
+    ),
+    0.0f,
+    255.0f
+  );
   return {
     .sigma = sigma,
     .offsetY = s.offsetY * sigma / s.sigma,

@@ -161,6 +161,10 @@ Block runningLight(const DockView& v, std::size_t i) {
 
 namespace {
 
+float menuHeight(const Menu& menu) {
+  return static_cast<float>(menu.items.size()) * Look::kMenuRowH + 8;
+}
+
 Block dropMenu(const MenuBarView& v, const Menu& menu) {
   Column rows;
   for (std::size_t i = 0; i < menu.items.size(); ++i) {
@@ -181,15 +185,29 @@ Block dropMenu(const MenuBarView& v, const Menu& menu) {
       );
     rows.children.push_back(std::move(row));
   }
-  const float height =
-    static_cast<float>(menu.items.size()) * Look::kMenuRowH + 8;
-  return column(
-    shadowOf(v.shadow),
-    stack(
-      art(MenuPanel{.width = Look::kMenuW, .height = height}),
-      finish(std::move(rows), translate(0, 4))
-    )
+  return stack(
+    art(MenuPanel{
+      .width = Look::kMenuW,
+      .height = menuHeight(menu),
+      .alpha = v.look.panelAlpha,
+    }),
+    finish(std::move(rows), translate(0, 4))
   );
+}
+
+// The titles' rooms without their paint, offset like the titles by room
+// rather than a transform (which would end a frost run); the open title
+// hangs `hang`.
+Block titleRooms(const MenuBarView& v, Block hang) {
+  Row rooms;
+  rooms.children.push_back(art(Blank{.width = kButtonsCorner.x}));
+  for (std::size_t i = 0; i < v.menus.size(); ++i) {
+    Block room = art(MenuTitleRoom{.label = v.menus[i].title});
+    if (v.state.open == i)
+      room = anchored({.children = {std::move(room), std::move(hang)}});
+    rooms.children.push_back(std::move(room));
+  }
+  return Block(std::move(rooms));
 }
 
 Block menuTitle(const MenuBarView& v, std::size_t i) {
@@ -214,12 +232,43 @@ Block menuBar(const MenuBarView& v, Vec2 screen) {
   Row titles;
   for (std::size_t i = 0; i < v.menus.size(); ++i)
     titles.children.push_back(menuTitle(v, i));
+  // Frost first, as one run: the bar's, then the open menu's, with the
+  // menu's shadow cast before them by a sheet of its shape that is not
+  // drawn itself (Leopard: frost, then a white sheet, then content).
   Stack bar;
   if (v.state.open)
     bar.children.push_back(
       tap(art(Veil{.size = screen}), [set = v.set] { set({}); })
     );
-  bar.children.push_back(art(MenuBarPlate{.width = v.width}));
+  const Menu* open = v.state.open ? &v.menus[*v.state.open] : nullptr;
+  if (open) {
+    ShadowTag cast = shadowOf(v.shadow);
+    cast.opacity = 0;
+    bar.children.push_back(titleRooms(
+      v,
+      column(
+        cast,
+        art(
+          MenuPanel{.width = Look::kMenuW, .height = menuHeight(*open)}
+        )
+      )
+    ));
+  }
+  bar.children.push_back(column(
+    backdrop({.blur = v.look.frost}),
+    art(Veil{.size = {v.width, Look::kMenuBarH}})
+  ));
+  if (open)
+    bar.children.push_back(titleRooms(
+      v,
+      column(
+        backdrop({.blur = v.look.frost, .radius = 5}),
+        art(Veil{.size = {Look::kMenuW, menuHeight(*open)}})
+      )
+    ));
+  bar.children.push_back(
+    art(MenuBarPlate{.width = v.width, .alpha = v.look.barAlpha})
+  );
   bar.children.push_back(column(
     translate(12, (Look::kMenuBarH - 12) / 2),
     art(GelDot{.size = 12, .color = Look::kGelBlue})

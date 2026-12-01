@@ -28,7 +28,6 @@ struct Blank {
   Box place(Constraints c, const Engine&) const {
     return toolkit::resolveSize(width, height, c);
   }
-  void paint(const Box&, AnySink&, const Engine&) const {}
 };
 
 // The desktop picture, scaled to cover what it is given and centered;
@@ -47,6 +46,8 @@ struct MenuBarPlate {
   static constexpr const char* kKind = "MenuBarPlate";
   const char* kind() const { return kKind; }
   float width = 0.0f;
+  // How opaque the white sheet is over the frost.
+  float alpha = 0.9f;
   Box place(Constraints c, const Engine&) const;
   void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
   void paint(const Box& box, AnySink& sink, const Engine&) const;
@@ -66,6 +67,15 @@ struct MenuTitle {
   void paint(const Box& box, AnySink& sink, const Engine& e) const;
 };
 
+// A title's room in the bar, as wide as its MenuTitle, painting
+// nothing: what a menu's shadow or frost hangs from.
+struct MenuTitleRoom {
+  static constexpr const char* kKind = "MenuTitleRoom";
+  const char* kind() const { return kKind; }
+  std::string label;
+  Box place(Constraints c, const Engine& e) const;
+};
+
 // A dropped menu's sheet: translucent white, square at the bar and
 // rounded below.
 struct MenuPanel {
@@ -73,6 +83,8 @@ struct MenuPanel {
   const char* kind() const { return kKind; }
   float width = 0.0f;
   float height = 0.0f;
+  // How opaque the sheet is over the frost.
+  float alpha = 0.94f;
   Box place(Constraints c, const Engine&) const;
   void record(const Box& box, Rec& rec) const { rec.push(kKind, box); }
   void paint(const Box& box, AnySink& sink, const Engine&) const;

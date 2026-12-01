@@ -6,6 +6,7 @@
 #include "Desk.h"
 #include "Desktop.h"
 #include "Dock.h"
+#include "Menus.h"
 #include "glim/toolkit.h"
 
 namespace glim::classic {
@@ -25,6 +26,12 @@ inline void stageGolden(toolkit::Store& store) {
   const DockSlot notes = rest.slots[3];
   store.state("dock/pointer", std::optional<float>{}) =
     std::optional<float>{notes.x + notes.size / 2};
+}
+
+// The golden's scene with the File menu open and Save lit.
+inline void stageMenu(toolkit::Store& store) {
+  stageGolden(store);
+  store.state("menus", MenuState{}) = MenuState{.open = 1, .lit = 1};
 }
 
 // The golden's scene with the window's bottom edge gap px above the

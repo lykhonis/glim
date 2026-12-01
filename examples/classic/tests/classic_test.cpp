@@ -457,6 +457,53 @@ void testMenuBar() {
   assert(d.closed);
 }
 
+// The bar and an open menu are frosted: their two backdrop plates form
+// one run with nothing painted between, the menu's plate lies exactly
+// under its sheet, and its shadow is cast before the run.
+void testMenuFrost() {
+  Desk d;
+  d.tapOn("menu/File");
+  auto [tree, box] = d.frame();
+  OpsRecorder rec;
+  host::LayerFeed feed;
+  assert(paintTree(tree, box, d.engine, rec, feed) == FrostOrder::Ok);
+  std::vector<std::size_t> plates;
+  std::size_t shadow = rec.ops.size();
+  for (std::size_t i = 0; i < rec.ops.size(); ++i) {
+    const Op& o = rec.ops[i];
+    if (o.kind == Op::Kind::PushBackdrop) plates.push_back(i);
+    if (o.kind == Op::Kind::PushShadow && shadow == rec.ops.size())
+      shadow = i;
+  }
+  assert(plates.size() == 2 && shadow < plates[0]);
+  for (std::size_t i = plates[0]; i < plates[1]; ++i) {
+    const Op::Kind k = rec.ops[i].kind;
+    assert(
+      k == Op::Kind::PushBackdrop || k == Op::Kind::Pop ||
+      k == Op::Kind::Entry
+    );
+  }
+  // On screen, the menu's plate starts under the File title, where its
+  // sheet's first row is, as wide and as tall as the sheet (two rows
+  // and its rim).
+  const Box frost = rec.ops[plates[1]].box;
+  const Box file = d.boxOf("menu/File");
+  const Box first = d.boxOf("menu/File/New Note");
+  assert(near(frost.x, file.x) && near(frost.y, file.y + file.h));
+  assert(near(frost.x, first.x) && near(frost.w, first.w));
+  assert(near(frost.h, 2 * classic::Look::kMenuRowH + 8));
+  // Translucency lets the frost through: more of it, a lighter sheet.
+  const classic::MenuLook clear =
+    classic::menuLook({.translucency = 1});
+  const classic::MenuLook solid =
+    classic::menuLook({.translucency = 0});
+  assert(
+    clear.barAlpha < classic::menuLook({}).barAlpha &&
+    solid.barAlpha > 0.9f
+  );
+  assert(clear.panelAlpha > clear.barAlpha && solid.panelAlpha <= 1.0f);
+}
+
 // The shelf mirrors the window about its back edge: a window point h px
 // above that line lands h px into the shelf's depth, at the same x
 // along the shelf. A window farther above than the shelf is deep shows
@@ -1166,7 +1213,9 @@ void testMirrorCost() {
     glim::paint::encode(ctx.scene()).stats;
   std::cout << "classic isolates " << stats.isolateCount
             << " instances " << stats.instances << "\n";
-  assert(stats.isolateCount <= 5);
+  // 3 for the shelf's mirrors and 5 for the menu bar's frost (its plate
+  // and blur passes), measured 2026-12-01, plus 2 of headroom.
+  assert(stats.isolateCount <= 10);
 }
 
 }  // namespace
@@ -1180,6 +1229,19 @@ int main(int argc, char** argv) {
              argv[2],
              argv[0],
              "classic"
+           )
+             ? EXIT_SUCCESS
+             : EXIT_FAILURE;
+  }
+  // The File menu open over the desktop, its Save item lit.
+  if (argc > 2 && std::string(argv[1]) == "--golden-menu") {
+    Store store;
+    classic::stageMenu(store);
+    return glim::image::matchCpuGolden(
+             render(store, classic::kScreen),
+             argv[2],
+             argv[0],
+             "classic menu"
            )
              ? EXIT_SUCCESS
              : EXIT_FAILURE;
@@ -1233,6 +1295,7 @@ int main(int argc, char** argv) {
   testWindowButtons();
   testMenus();
   testMenuBar();
+  testMenuFrost();
   testCaret();
   testWindowDrag();
   testLiveSize();

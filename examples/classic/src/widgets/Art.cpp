@@ -32,6 +32,13 @@ std::uint32_t mix(std::uint32_t a, std::uint32_t b, float t) {
   return out;
 }
 
+// An alpha 0..1 as the low byte of a color.
+std::uint32_t alphaByte(float a) {
+  return static_cast<std::uint32_t>(
+    std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f)
+  );
+}
+
 std::uint32_t darker(std::uint32_t c, float t) {
   return mix(c, c & 0xffu, t);
 }
@@ -375,7 +382,8 @@ Box MenuBarPlate::place(Constraints c, const Engine&) const {
 
 void MenuBarPlate::paint(const Box& box, AnySink& sink, const Engine&)
   const {
-  sink.fillGradient(box, 0, 0xf7f7f7e6u, 0xd9d9dbe6u);
+  const std::uint32_t a = alphaByte(alpha);
+  sink.fillGradient(box, 0, 0xf7f7f700u | a, 0xd9d9db00u | a);
   sink.fill({box.x, box.y, box.w, 1}, 0xffffffb0u);
   sink.fill({box.x, box.y + box.h - 1, box.w, 1}, 0x00000066u);
 }
@@ -386,14 +394,24 @@ constexpr float kMenuText = 14.0f;
 constexpr float kMenuTitlePad = 9.0f;
 constexpr float kMenuRowInset = 18.0f;
 
-}  // namespace
-
-Box MenuTitle::place(Constraints c, const Engine& e) const {
+Box menuTitleBox(
+  const std::string& label, Constraints c, const Engine& e
+) {
   return resolveSize(
     textWidth(label, kMenuText, e) + 2 * kMenuTitlePad,
     Look::kMenuBarH,
     c
   );
+}
+
+}  // namespace
+
+Box MenuTitle::place(Constraints c, const Engine& e) const {
+  return menuTitleBox(label, c, e);
+}
+
+Box MenuTitleRoom::place(Constraints c, const Engine& e) const {
+  return menuTitleBox(label, c, e);
 }
 
 void MenuTitle::paint(const Box& box, AnySink& sink, const Engine&)
@@ -418,8 +436,9 @@ Box MenuPanel::place(Constraints c, const Engine&) const {
 void MenuPanel::paint(const Box& box, AnySink& sink, const Engine&)
   const {
   constexpr int kRadius = 5;
-  sink.fillRounded(box, kRadius, 0xf6f6f8f0u);
-  sink.fill({box.x, box.y, box.w, kRadius}, 0xf6f6f8f0u);
+  const std::uint32_t sheet = 0xf6f6f800u | alphaByte(alpha);
+  sink.fillRounded(box, kRadius, sheet);
+  sink.fill({box.x, box.y, box.w, kRadius}, sheet);
   sink.stroke(box, kRadius, 1.0f, 0x00000030u);
 }
 

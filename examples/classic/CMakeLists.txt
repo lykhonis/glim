@@ -11,6 +11,13 @@ if(GLIM_HOST_TESTS)
              COMMAND glim-classic-test --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic.png")
     add_test(NAME glim-classic-mirror-png-golden
              COMMAND glim-classic-test --golden-mirror "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic-mirror.png")
+    add_test(NAME glim-classic-menu-png-golden
+             COMMAND glim-classic-test --golden-menu "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic-menu.png")
+    glim_add_gpu_golden(classic-menu
+        GOLDEN "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic-menu.png"
+        SOURCES tests/gpu_golden.cpp ${_classic_sources}
+        LIBS glim::toolkit-host
+        ARGS menu)
     glim_add_gpu_golden(classic
         GOLDEN "${CMAKE_CURRENT_SOURCE_DIR}/golden/classic.png"
         SOURCES tests/gpu_golden.cpp ${_classic_sources}
@@ -20,7 +27,7 @@ if(GLIM_HOST_TESTS)
         SOURCES tests/gpu_golden.cpp ${_classic_sources}
         LIBS glim::toolkit-host
         ARGS mirror)
-    foreach(_t classic classic-mirror)
+    foreach(_t classic classic-mirror classic-menu)
         if(TARGET glim-${_t}-${GLIM_GPU}-golden)
             target_include_directories(glim-${_t}-${GLIM_GPU}-golden PRIVATE tests)
         endif()

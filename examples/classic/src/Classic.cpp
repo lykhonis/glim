@@ -204,6 +204,7 @@ Block classicTree(
           },
         .run = run,
         .shadow = shadowFor(Elevation::Menu, look),
+        .look = menuLook(look),
       },
     .about =
       {
