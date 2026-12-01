@@ -205,6 +205,7 @@ struct MarkFrame {
   void pushTransform(const Mat4& m) { inner->pushTransform(m); }
   void pushFade(const Fade& f) { inner->pushFade(f); }
   void pushBlur(float sigma) { inner->pushBlur(sigma); }
+  void pushBackdrop(const Box& b, int radius, float blur) { inner->pushBackdrop(b, radius, blur); }
   void pushShadow(
     float sigma, float ox, float oy, std::uint32_t color, float expand, float opacity = 1.f
   ) {
@@ -272,6 +273,13 @@ void paintSelf(const Block& b, const Box& box, S& sink, F& feed, const Engine& e
     },
     b.v
   );
+}
+// Whether paintSelf draws anything: entries alone draw nothing.
+inline bool paintsItself(const Block& b) {
+  if (auto c = b.get<Custom>()) return c->get().paints();
+  bool paints = false;
+  std::visit([&](const auto& el) { paints = has_paint<std::decay_t<decltype(el)>>::value; }, b.v);
+  return paints;
 }
 // Tap-like builtins own their region, even spilled; Customs never claim.
 inline bool claimsHit(const Block& b) {

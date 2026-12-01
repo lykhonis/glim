@@ -2,6 +2,7 @@
 
 // Paint interpretation for toolkit trees: feed provisioning, pixel sink,
 // atlas measuring, one-screen paint.
+#include <glim/assert.h>
 #include <glim/paint/Context.h>
 
 #include <algorithm>
@@ -208,6 +209,15 @@ struct ContextSink {
     p.contentBlur = sigma;
     ctx.pushGroup(p);
   }
+  // A leaf plate with no shapes: paint frosts its bounds, rounded by
+  // clipRadius.
+  void pushBackdrop(const Box& b, int radius, float blur) {
+    ::glim::paint::GroupParams p;
+    p.bounds = toRect(b);
+    p.clipRadius = Radius{static_cast<float>(radius)};
+    p.backdropBlur = blur;
+    ctx.pushGroup(p);
+  }
   void pushTransform(const ::glim::Mat4& m) {
     ::glim::paint::GroupParams p;
     p.transform = m;
@@ -371,7 +381,8 @@ inline void paintScreen(
   ctx.setFillColor(themeColor(bgEngine, kThemeWindowBg));
   ctx.fill(glim::Rect{{0, 0}, ctx.size()});
   ContextSink sink{ctx};
-  paintTree(tree, box, engine, sink, feed);
+  const FrostOrder frost = paintTree(tree, box, engine, sink, feed);
+  GLIM_ASSERT(frost == FrostOrder::Ok, describe(frost));
   paintFocusRing(tree, box, focus, sink, engine, focusVisible);
   if (caretOn) paintCaret(tree, box, focus, sink, engine);
   paintScrollbars(ctx, tree, box, engine);

@@ -224,6 +224,69 @@ void test_tags() {
     assert(taps == 2);
   }
 
+  // backdrop() draws its plate at the node's box before anything the node
+  // paints, its shadow included, and leaves pointer, focus and a11y alone.
+  {
+    int taps = 0;
+    const auto button = [&taps] { return tap(lines("ok"), [&taps] { ++taps; }, pad(10)); };
+    const Block plain = column(pad(20), button());
+    const Block frosted = column(pad(20), shadow(), backdrop({.blur = 16, .radius = 12}), button());
+    const Box pb = place(plain, {0, 720, 0, 480});
+    const Box fb = place(frosted, {0, 720, 0, 480});
+    OpsRecorder rec;
+    TestFeed feed;
+    assert(paintTree(frosted, fb, Engine{}, rec, feed) == FrostOrder::Ok);
+    std::vector<Op::Kind> kinds;
+    for (const auto& o : rec.ops) {
+      if (o.kind == Op::Kind::Entry) continue;
+      kinds.push_back(o.kind);
+      if (o.kind != Op::Kind::PushBackdrop) continue;
+      assert(o.blur == 16.f && o.radius == 12);
+      assert(o.box.x == fb.x && o.box.y == fb.y && o.box.w == fb.w && o.box.h == fb.h);
+    }
+    assert(kinds.size() >= 3);
+    assert(kinds[0] == Op::Kind::PushBackdrop && kinds[1] == Op::Kind::Pop);
+    assert(kinds[2] == Op::Kind::PushShadow);
+    assert(focusables(frosted, fb, Engine{}).size() == focusables(plain, pb, Engine{}).size());
+    assert(a11yNodes(frosted, fb).size() == a11yNodes(plain, pb).size());
+    for (const auto& [tree, box] : {std::pair{plain, pb}, std::pair{frosted, fb}}) {
+      const Box b = focusBox(tree, box, 0);
+      const float x = b.x + b.w / 2, y = b.y + b.h / 2;
+      assert(dispatchPointer(tree, box, x, y, Event::borrow(PointerDown{x, y})));
+    }
+    assert(taps == 2);
+  }
+
+  // Backdrop plates form one frost run before any glass. Wrappers that
+  // only lay out keep the run going; a node that paints ends it, and a
+  // later plate is left out with the reason. So is a plate after glass.
+  {
+    const auto plate = [](float blur) { return column(backdrop({.blur = blur}), pad(20)); };
+    const auto plates = [](const Block& tree) {
+      OpsRecorder rec;
+      TestFeed feed;
+      const FrostOrder order = paintTree(tree, place(tree, {0, 720, 0, 480}), Engine{}, rec, feed);
+      std::vector<float> blurs;
+      for (const auto& o : rec.ops)
+        if (o.kind == Op::Kind::PushBackdrop) blurs.push_back(o.blur);
+      return std::pair{order, blurs};
+    };
+    using Got = std::pair<FrostOrder, std::vector<float>>;
+    assert(
+      plates(row(plate(4), column(plate(8)), lines("after"))) == (Got{FrostOrder::Ok, {4, 8}})
+    );
+    assert(plates(row(plate(4), lines("between"), plate(8))) == (Got{FrostOrder::SecondRun, {4}}));
+    assert(
+      plates(row(column(backdrop({.blur = 4}), lines("own")), plate(8))) ==
+      (Got{FrostOrder::SecondRun, {4}})
+    );
+    assert(plates(row(plate(4), column(shadow(), plate(8)))) == (Got{FrostOrder::SecondRun, {4}}));
+    assert(plates(row(column(glass(), pad(20)), plate(4))) == (Got{FrostOrder::AfterGlass, {}}));
+    assert(
+      plates(row(plate(4), plate(8), column(glass(), pad(20)))) == (Got{FrostOrder::Ok, {4, 8}})
+    );
+  }
+
   // A fade ramps alpha from its edge inward in the node's own space, inside
   // its transform; an inert copy paints but takes no pointer, focus or a11y.
   {

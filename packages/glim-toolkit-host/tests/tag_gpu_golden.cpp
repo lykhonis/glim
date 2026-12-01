@@ -27,6 +27,14 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 42000, .maxChannelDelta = 12}
               : glim::examples::GpuBand{.maxOverDelta = 6000, .maxChannelDelta = 12};
   }
+  // Pinned 2026-12-01 on Metal: inside every plate the renderers agree
+  // within 1 level; the rest is the plates' rounded edges, antialiased
+  // over 1.5 px on the CPU and one fwidth on the GPU (1x 5487 / 132, 2x
+  // 8383 / 131), as in paint's blur-frost.
+  if (scene == "backdrop") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 8700, .maxChannelDelta = 136}
+              : glim::examples::GpuBand{.maxOverDelta = 5700, .maxChannelDelta = 136};
+  }
   return std::nullopt;
 }
 
