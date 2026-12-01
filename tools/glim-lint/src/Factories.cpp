@@ -12,20 +12,8 @@ using Tokens = std::vector<Token>;
 
 constexpr std::array<std::string_view, 4> kMultiFixedAllowed{"tap", "list", "pad", "translate"};
 
-bool is(const Token& t, std::string_view text) { return t.text == text; }
-
 bool isTagType(const Token& t) {
   return t.kind == Kind::Ident && t.text.size() > 3 && t.text.ends_with("Tag");
-}
-
-// Index of the token closing the bracket opened at `open`, or size.
-std::size_t closeOf(const Tokens& t, std::size_t open, std::string_view o, std::string_view c) {
-  int depth = 0;
-  for (std::size_t i = open; i < t.size(); ++i) {
-    if (is(t[i], o)) ++depth;
-    if (is(t[i], c) && --depth == 0) return i;
-  }
-  return t.size();
 }
 
 // Comma-separated parameters at the top bracket level.

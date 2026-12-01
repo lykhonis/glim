@@ -102,4 +102,15 @@ std::vector<Token> tokenize(std::string_view s) {
   return out;
 }
 
+std::size_t closeOf(
+  const std::vector<Token>& t, std::size_t open, std::string_view o, std::string_view c
+) {
+  int depth = 0;
+  for (std::size_t i = open; i < t.size(); ++i) {
+    if (is(t[i], o)) ++depth;
+    if (is(t[i], c) && --depth == 0) return i;
+  }
+  return t.size();
+}
+
 }  // namespace glimlint

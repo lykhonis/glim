@@ -1,20 +1,10 @@
 // @ts-check
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { walk } from "./tree.mjs";
 
 export const manifestPath = "cmake/public-headers.txt";
-
-/** @param {string} dir @param {string} rel @param {string[]} out */
-function walk(dir, rel, out) {
-  for (const name of readdirSync(dir).sort()) {
-    if (name === ".DS_Store") continue;
-    const abs = path.join(dir, name);
-    const next = `${rel}/${name}`;
-    if (statSync(abs).isDirectory()) walk(abs, next, out);
-    else out.push(next);
-  }
-}
 
 /** @param {string} root */
 export function publicHeaders(root) {
