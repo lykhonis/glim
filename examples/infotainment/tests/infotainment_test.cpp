@@ -2,6 +2,7 @@
 
 #include "RecordBudget.h"
 
+#include <glim/image/Golden.h>
 #include <glim/image/Image.h>
 #include <glim/image/Png.h>
 #include <glim/paint/Context.h>
@@ -53,6 +54,23 @@ Engine engineFor(Store& store) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  // Default scene vs the PNG golden: --golden path/to/infotainment.png.
+  if (argc > 2 && std::string(argv[1]) == "--golden") {
+    glim::paint::Context ctx;
+    ctx.setSize({1168, 784});
+    ctx.beginFrame();
+    host::LayerFeed feed;
+    Store app;
+    paintInfotainmentScene(ctx, feed, app, -1, false);
+    ctx.finish();
+    auto img = glim::image::Image::rgba8(1168, 784);
+    glim::paint::rasterScene(ctx.scene(), 1168, 784, img.rgba.data());
+    return glim::image::matchCpuGolden(
+             img, argv[2], argv[0], "infotainment"
+           )
+             ? EXIT_SUCCESS
+             : EXIT_FAILURE;
+  }
   if (argc > 2 && std::string(argv[1]) == "--paint") {
     bool perspective = false;
     for (int i = 1; i < argc; ++i)

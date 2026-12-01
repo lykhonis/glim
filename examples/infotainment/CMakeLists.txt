@@ -9,4 +9,13 @@ if(GLIM_HOST_TESTS)
     target_compile_definitions(glim-infotainment-golden PRIVATE GLIM_GOLDEN=1)
     add_test(NAME glim-infotainment-golden
              COMMAND glim-infotainment-golden)
+    add_test(NAME glim-infotainment-png-golden
+             COMMAND glim-infotainment-golden --golden "${CMAKE_CURRENT_SOURCE_DIR}/golden/infotainment.png")
+    glim_add_gpu_golden(infotainment
+        GOLDEN "${CMAKE_CURRENT_SOURCE_DIR}/golden/infotainment.png"
+        SOURCES tests/gpu_golden.cpp src/main.cpp
+        LIBS glim::toolkit-host glim::image)
+    if(TARGET glim-infotainment-${GLIM_GPU}-golden)
+        target_include_directories(glim-infotainment-${GLIM_GPU}-golden PRIVATE ../common)
+    endif()
 endif()

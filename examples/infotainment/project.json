@@ -37,7 +37,17 @@
       "options": {
         "preset": "macos-metal-debug",
         "target": "glim-infotainment-golden",
-        "ctestRegex": "glim-infotainment-golden"
+        "ctestRegex": "glim-infotainment-"
+      }
+    },
+    "regen-goldens": {
+      "executor": "@glim/native:cmake",
+      "cache": false,
+      "options": {
+        "preset": "macos-metal-debug",
+        "target": "glim-infotainment-golden",
+        "ctestRegex": "^glim-infotainment-png-golden$",
+        "ctestEnv": { "GLIM_GOLDEN_UPDATE": "1" }
       }
     },
     "build-ios-sim": {

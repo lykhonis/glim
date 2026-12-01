@@ -8,6 +8,7 @@ void test_pump();
 void test_chrome();
 void test_state();
 void test_text();
+void test_text_geometry();
 void test_tags();
 void test_tilt();
 void test_slider();
@@ -33,6 +34,7 @@ int main() {
   test_chrome();
   test_state();
   test_text();
+  test_text_geometry();
   test_tags();
   test_tilt();
   test_slider();

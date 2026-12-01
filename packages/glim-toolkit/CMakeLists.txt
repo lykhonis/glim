@@ -36,6 +36,7 @@ if(GLIM_HOST_TESTS)
         tests/test_chrome.cpp
         tests/test_state.cpp
         tests/test_text.cpp
+        tests/test_text_geometry.cpp
         tests/test_tags.cpp
         tests/test_slider.cpp
         tests/test_scoped.cpp
