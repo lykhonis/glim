@@ -8,6 +8,17 @@
 namespace glim::paint {
 namespace {
 
+Rect intersectAabb(Rect a, Rect b) {
+  const float x0 = std::max(a.origin.x, b.origin.x);
+  const float y0 = std::max(a.origin.y, b.origin.y);
+  const float x1 = std::min(a.origin.x + a.size.x, b.origin.x + b.size.x);
+  const float y1 = std::min(a.origin.y + a.size.y, b.origin.y + b.size.y);
+  if (x1 <= x0 || y1 <= y0) {
+    return {};
+  }
+  return {{x0, y0}, {x1 - x0, y1 - y0}};
+}
+
 Rect unionRect(Rect a, Rect b) {
   if (a.size.x <= 0 || a.size.y <= 0) {
     return b;
@@ -437,10 +448,13 @@ bool useHalfIsolate(const Group& g) {
   return g.params.transform.is3D() && !hasBackdrop(g) && !hasGlassWork(g);
 }
 
-int isolatePixelSizeFor(const Group& g, float logical, float pixelRatio) {
+float isolateScale(const Group& g, float pixelRatio) {
   const float pr = pixelRatio > 0.f ? pixelRatio : 1.f;
-  const float scale = useHalfIsolate(g) ? pr * 0.5f : pr;
-  return std::max(1, static_cast<int>(std::ceil(logical * scale)));
+  return useHalfIsolate(g) ? pr * 0.5f : pr;
+}
+
+int isolatePixelSizeFor(const Group& g, float logical, float pixelRatio) {
+  return std::max(1, static_cast<int>(std::ceil(logical * isolateScale(g, pixelRatio))));
 }
 
 bool hasBackdrop(const Group& g) { return snapBackdropSigma(g.params.backdropBlur) > 0.f; }
@@ -478,7 +492,38 @@ Rect shadowContentSurface(const Group& g) {
   return {{b.origin.x - pad, b.origin.y - pad}, {b.size.x + pad * 2.f, b.size.y + pad * 2.f}};
 }
 
-Rect isolateSurface(const Group& g) {
+namespace {
+
+Rect shownBounds(const Group& g);
+
+struct Span {
+  float origin = 0.f;
+  float size = 0.f;
+};
+
+// The texels of `surface` (a grid from its origin) that reach [lo, hi)
+// plus one beyond each end, so filtering at a cut edge still finds the
+// transparent texel it found in the full surface. Same grid, so the
+// kept texels hold the same pixels.
+Span keptTexels(Span surface, float lo, float hi, float texel) {
+  const int count = static_cast<int>(std::ceil(surface.size / texel));
+  const int k0 = std::max(0, static_cast<int>(std::floor((lo - surface.origin) / texel)) - 1);
+  const int k1 = std::min(count, static_cast<int>(std::ceil((hi - surface.origin) / texel)) + 1);
+  if (k1 <= k0) {
+    return {surface.origin, 0.f};
+  }
+  if (k0 == 0 && k1 == count) {
+    return surface;
+  }
+  const float origin = surface.origin + static_cast<float>(k0) * texel;
+  const float end =
+    k1 == count ? surface.origin + surface.size : surface.origin + static_cast<float>(k1) * texel;
+  return {origin, end - origin};
+}
+
+}  // namespace
+
+Rect isolateSurface(const Group& g, float pixelRatio) {
   if (hasGlassWork(g)) {
     return glassSurface(g);
   }
@@ -489,7 +534,21 @@ Rect isolateSurface(const Group& g) {
     return shadowContentSurface(g);
   }
   const bool explicitBounds = g.params.bounds.size.x > 0.f && g.params.bounds.size.y > 0.f;
-  return explicitBounds ? g.params.bounds : contentBounds(g);
+  const Rect full = explicitBounds ? g.params.bounds : contentBounds(g);
+  if (full.size.x <= 0.f || full.size.y <= 0.f) {
+    return full;
+  }
+  // Content cut away by clips, the group's own or deeper, never shows.
+  const Rect shown = intersectAabb(full, shownBounds(g));
+  if (shown.size.x <= 0.f || shown.size.y <= 0.f) {
+    return full;
+  }
+  const float texel = 1.f / isolateScale(g, pixelRatio);
+  const Span x =
+    keptTexels({full.origin.x, full.size.x}, shown.origin.x, shown.origin.x + shown.size.x, texel);
+  const Span y =
+    keptTexels({full.origin.y, full.size.y}, shown.origin.y, shown.origin.y + shown.size.y, texel);
+  return {{x.origin, y.origin}, {x.size, y.size}};
 }
 
 void clearShadowParams(GroupParams& p) {
@@ -580,8 +639,11 @@ bool blendCompatible(Blend parent, Blend child) {
   return parent == Blend::SrcOver || parent == Blend::Plus;
 }
 
-Rect contentBounds(const Group& g) {
-  Rect b = g.params.bounds;
+namespace {
+
+// The union of a group's own shapes, children aside.
+Rect shapesBounds(const Group& g) {
+  Rect b{};
   for (const Shape& s : g.shapes) {
     if (const auto* f = std::get_if<FillRect>(&s)) {
       b = unionRect(b, f->rect);
@@ -621,6 +683,13 @@ Rect contentBounds(const Group& g) {
       b = unionRect(b, hole->rect);
     }
   }
+  return b;
+}
+
+}  // namespace
+
+Rect contentBounds(const Group& g) {
+  Rect b = unionRect(g.params.bounds, shapesBounds(g));
   // Children draw under their own transform, so their bounds do too.
   for (const auto& child : g.children) {
     if (!child) {
@@ -633,6 +702,31 @@ Rect contentBounds(const Group& g) {
   }
   return b;
 }
+
+namespace {
+
+// What of a group can show, in its own space: its shapes and children,
+// cut at every clip on the way down. Stored bounds are left out: merge
+// fills them with the uncut content. A group that paints past its
+// content (blur, shadow, backdrop, glass) counts whole.
+Rect shownBounds(const Group& g) {
+  if (hasGlassWork(g) || hasBackdrop(g) || hasShadow(g) || hasContentBlur(g)) {
+    return isolateSurface(g, 1.f);
+  }
+  Rect b = shapesBounds(g);
+  for (const auto& child : g.children) {
+    if (!child) {
+      continue;
+    }
+    const Rect inner = shownBounds(*child);
+    if (inner.size.x > 0.f && inner.size.y > 0.f) {
+      b = unionRect(b, projectedBounds(child->params.transform, inner));
+    }
+  }
+  return hasClip(g.params) ? intersectAabb(b, g.params.clip) : b;
+}
+
+}  // namespace
 
 namespace {
 
@@ -838,17 +932,6 @@ Group merge(Group g, Stats* stats) {
 }
 
 namespace {
-
-Rect intersectAabb(Rect a, Rect b) {
-  const float x0 = std::max(a.origin.x, b.origin.x);
-  const float y0 = std::max(a.origin.y, b.origin.y);
-  const float x1 = std::min(a.origin.x + a.size.x, b.origin.x + b.size.x);
-  const float y1 = std::min(a.origin.y + a.size.y, b.origin.y + b.size.y);
-  if (x1 <= x0 || y1 <= y0) {
-    return {};
-  }
-  return {{x0, y0}, {x1 - x0, y1 - y0}};
-}
 
 // The fade a seat sits under, in the space of the group that set it.
 struct FadeScope {

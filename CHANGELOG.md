@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Fixed: an isolate was sized to all of its content, even where `clip()` cuts it away. `isolateSurface` now keeps only the texels that its clips (its own or deeper) let show, plus one, on the same texel grid, so the clip goldens are unchanged. The classic shelf mirror's isolate shrinks from 231×146 to about 202×48 px, and the CPU renderer no longer lets the mirrored window spill past the shelf (`classic-mirror.png`; icon reflections in both classic goldens resample by a few levels).
 - Internal: the CPU, packet and GPU renderers pick an isolate's surface through one rule (`isolateSurface`, `glim-paint/src/IsolateSurface.h`) instead of three copies; no output changes.
 - Classic: the wallpaper paints its night-blue wash only when the photo is missing; under the photo it was a hidden full-screen gradient every frame (drag GPU p50 9.2 -> 7.0 ms at 2400×1300, 6.4 -> 4.1 ms at 2560×1440).
 - GPU: a gradient-filled or gradient-stroked rounded rect draws as one analytic gradient instance (the rounded rect's coverage times the gradient, linear or radial, up to 8 stops) instead of hundreds of CPU coverage strips; rotated worlds, rounded clips and strokes around an empty rect keep strips.

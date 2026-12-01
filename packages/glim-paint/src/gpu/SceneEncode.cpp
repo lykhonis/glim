@@ -465,7 +465,7 @@ void Renderer::encodeGroup(
         GLIM_ASSERT(!(backdrop && glassWork), "a Group cannot be both backdrop and glass");
         const bool childShadow = hasShadow(*child);
         const bool childContent = hasContentBlur(*child);
-        const Rect surface = isolateSurface(*child);
+        const Rect surface = isolateSurface(*child, pixelRatio);
         const int iw = isolatePixelSizeFor(*child, surface.size.x, pixelRatio);
         const int ih = isolatePixelSizeFor(*child, surface.size.y, pixelRatio);
         gpu::FrameTarget* ft = targets_.acquire(device_, iw, ih);

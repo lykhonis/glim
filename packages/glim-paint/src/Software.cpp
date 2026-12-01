@@ -143,9 +143,9 @@ void rasterGroup(
     const bool glassWork = hasGlassWork(g);
     const bool shadow = hasShadow(g);
     const bool content = hasContentBlur(g);
-    const Rect surface = isolateSurface(g);
+    const Rect surface = isolateSurface(g, pixelRatio);
     const float pr = pixelRatio > 0.f ? pixelRatio : 1.f;
-    const float effPr = useHalfIsolate(g) ? pr * 0.5f : pr;
+    const float effPr = isolateScale(g, pixelRatio);
     const int iw = isolatePixelSize(surface.size.x, effPr);
     const int ih = isolatePixelSize(surface.size.y, effPr);
     std::vector<Pixel> tmp(static_cast<std::size_t>(iw * ih), Pixel{0, 0, 0, 0});

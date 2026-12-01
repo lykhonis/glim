@@ -153,6 +153,57 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  // An isolate is only as large as what its clip lets show, plus one
+  // texel of margin each side, on the content's texel grid.
+  glim::paint::Context cut;
+  cut.setSize({100, 40});
+  cut.beginFrame();
+  glim::paint::GroupParams faded;
+  faded.opacity = 0.5f;
+  faded.clip = glim::Rect{{10.25f, 0}, {40, 30}};
+  cut.pushGroup(faded);
+  cut.setFillColor(0x00ff00ff);
+  cut.fill(glim::Rect{{0, 0}, {200, 40}});
+  cut.popGroup();
+  // A clip wider than the content leaves the content's size.
+  faded.clip = glim::Rect{{0, 0}, {300, 100}};
+  cut.pushGroup(faded);
+  cut.fill(glim::Rect{{20, 10}, {30, 20}});
+  cut.popGroup();
+  // A clip inside the isolate, as clip() under fade() records it.
+  glim::paint::GroupParams outer;
+  outer.opacity = 0.5f;
+  cut.pushGroup(outer);
+  glim::paint::GroupParams inner;
+  inner.clip = glim::Rect{{10.25f, 0}, {40, 30}};
+  cut.pushGroup(inner);
+  cut.fill(glim::Rect{{0, 0}, {200, 40}});
+  cut.popGroup();
+  cut.popGroup();
+  cut.finish();
+  const glim::paint::FramePacket cutPkt = glim::paint::encode(cut.scene(), 2.f);
+  if (cutPkt.isolates.size() != 3) {
+    std::cerr << "expected 3 clipped isolates\n";
+    return EXIT_FAILURE;
+  }
+  const float texel = 0.5f;
+  for (const glim::paint::Isolate* narrow : {&cutPkt.isolates[0], &cutPkt.isolates[2]}) {
+    if (narrow->destX > 10.25f || narrow->destX < 10.25f - 2 * texel ||
+        narrow->destX + narrow->destW < 50.25f ||
+        narrow->destX + narrow->destW > 50.25f + 2 * texel || narrow->destY != 0.f ||
+        narrow->destH < 30.f || narrow->destH > 30.f + 2 * texel ||
+        narrow->contentW != static_cast<int>(narrow->destW * 2.f) ||
+        narrow->destX / texel != static_cast<float>(static_cast<int>(narrow->destX / texel))) {
+      std::cerr << "a clipped isolate should be sized to its clip on the content's texel grid\n";
+      return EXIT_FAILURE;
+    }
+  }
+  const glim::paint::Isolate& wide = cutPkt.isolates[1];
+  if (wide.contentW != 60 || wide.contentH != 40 || wide.destX != 20.f) {
+    std::cerr << "a clip wider than its content should not grow the isolate\n";
+    return EXIT_FAILURE;
+  }
+
   glim::paint::Context slot;
   slot.setSize({40, 40});
   slot.beginFrame();

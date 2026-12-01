@@ -34,7 +34,7 @@ Isolate encodeIsolate(
   const bool shadow = hasShadow(g);
   const bool content = hasContentBlur(g);
   GLIM_ASSERT(!(hasBackdrop(g) && glassWork), "a Group cannot be both backdrop and glass");
-  const Rect surface = isolateSurface(g);
+  const Rect surface = isolateSurface(g, pixelRatio);
   iso.contentW = isolatePixelSizeFor(g, surface.size.x, pixelRatio);
   iso.contentH = isolatePixelSizeFor(g, surface.size.y, pixelRatio);
   iso.surface = surface.size;
