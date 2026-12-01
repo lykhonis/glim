@@ -167,7 +167,7 @@ int run(
   std::unique_ptr<paint::Renderer> renderer;
 #endif
   const auto start = std::chrono::steady_clock::now();
-  auto lastTick = start;
+  TickInterval loopTicks;
   bool reduceTransparency = false;
   float lastFrameMs = 0.f;
   FramePacer pacer;
@@ -226,8 +226,7 @@ int run(
   FrameClock motion(start);
   const auto tickClock = [&](std::chrono::steady_clock::time_point due) {
     const auto now = std::chrono::steady_clock::now();
-    lastFrameMs = std::chrono::duration<float, std::milli>(now - lastTick).count();
-    lastTick = now;
+    lastFrameMs = loopTicks.tick(now);
     screen.clock.advance(motion.tick(due, now));
     return motion.at();
   };

@@ -1462,6 +1462,12 @@ int main() {
       motion.advance(frames.tick(t0 + (i + 1) * microseconds(16667), t0 + ran[i]));
       assert(std::fabs(fade.at(motion.now) - (i + 1) / 6.f) < 1e-3f);
     }
+    // The loop's own interval: none for the first tick, however long the
+    // startup before it took, so a slow launch is no frame gap.
+    glim::toolkit::host::TickInterval loop;
+    assert(loop.tick(t0 + seconds(3)) == 0.f);
+    assert(std::fabs(loop.tick(t0 + seconds(3) + 17ms) - 17.f) < 1e-3f);
+
     // An unstamped tick follows the wall clock and never steps back.
     assert(frames.tick({}, t0 + 50ms) == 0.f);
     assert(std::fabs(frames.tick({}, t0 + 150ms) - 0.05f) < 1e-4f);
