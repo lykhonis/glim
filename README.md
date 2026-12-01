@@ -40,6 +40,7 @@ Humans get the same loop: these flags are the profiler, the test runner and the 
 | <img src="assets/screenshots/infotainment.webp" width="420" alt="Infotainment: the cockpit gauges and the 3D city map in flight"> | **[Infotainment](examples/infotainment)**: a flying-EV cockpit. Glass gauges, glow and a live 3D city map under frosted cards. `pnpm exec nx run infotainment:run` |
 | <img src="assets/screenshots/smarthome.webp" width="420" alt="Smart home: the villa backdrop moves from day to night and the house lights turn on and off"> | **[Smart home](examples/smarthome)**: a glass dashboard over a villa photo. The theme switch turns day into dusk, and the house lights follow the dimmer. `pnpm exec nx run smarthome:run` |
 | <img src="assets/screenshots/glass.webp" width="420" alt="Glass: lenses over scrolling stripes, with the pills merging and parting"> | **[Glass](examples/glass)**: the lens materials side by side. Clear and frosted glass, merging pills, liquid metal and water. `pnpm exec nx run glass:run` |
+| <img src="assets/screenshots/classic.webp" width="420" alt="Classic: the Dock magnifies under the pointer, an icon bounces, the Notes window slides behind the mirrored shelf, and a menu opens"> | **[Classic](examples/classic)**: a late-2000s desktop. A tilted glass Dock that magnifies, bounces and mirrors the window above it, menus, and a Notes window with real text fields. `pnpm exec nx run classic:run` |
 
 ## A taste of the toolkit
 
