@@ -201,14 +201,20 @@ void CommandEncoder::submit(Queue&) {
   if (device && device->onPresented && impl_->drawable) {
     std::function<void(PresentTiming)> fn = std::exchange(device->onPresented, nullptr);
 #if TARGET_OS_OSX
-    id<MTLCommandBuffer> cb = impl_->commandBuffer;
+    // The GPU end time travels by value: a handler on the drawable that
+    // held its command buffer (which holds the drawable) would tie the
+    // drawable's life to the handler's.
+    auto gpuEnd = std::make_shared<std::atomic<double>>(0.0);
+    [impl_->commandBuffer addCompletedHandler:^(id<MTLCommandBuffer> cb) {
+      gpuEnd->store(cb.GPUEndTime);
+    }];
     [impl_->drawable addPresentedHandler:^(id<MTLDrawable> drawable) {
       const double clockNow = CACurrentMediaTime();
       const auto now = std::chrono::steady_clock::now();
+      const double end = gpuEnd->load();
       // Zero presentedTime: the frame never reached the screen.
       fn({
-        .gpuEnd = cb.GPUEndTime > 0 ? steadyAt(cb.GPUEndTime, clockNow, now)
-                                    : std::chrono::steady_clock::time_point{},
+        .gpuEnd = end > 0 ? steadyAt(end, clockNow, now) : std::chrono::steady_clock::time_point{},
         .presented = drawable.presentedTime > 0 ? steadyAt(drawable.presentedTime, clockNow, now)
                                                 : std::chrono::steady_clock::time_point{},
       });
