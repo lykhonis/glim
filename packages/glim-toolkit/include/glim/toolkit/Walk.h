@@ -204,6 +204,7 @@ struct MarkFrame {
   void pushOpacity(float opacity) { inner->pushOpacity(opacity); }
   void pushTransform(const Mat4& m) { inner->pushTransform(m); }
   void pushFade(const Fade& f) { inner->pushFade(f); }
+  void pushBlur(float sigma) { inner->pushBlur(sigma); }
   void pushShadow(
     float sigma, float ox, float oy, std::uint32_t color, float expand, float opacity = 1.f
   ) {

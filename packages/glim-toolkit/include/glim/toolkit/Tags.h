@@ -16,6 +16,7 @@ struct is_slot_tag : std::false_type {};
 
 #include "glim/toolkit/tags/A11y.h"
 #include "glim/toolkit/tags/Align.h"
+#include "glim/toolkit/tags/Blur.h"
 #include "glim/toolkit/tags/Center.h"
 #include "glim/toolkit/tags/Clip.h"
 #include "glim/toolkit/tags/Expand.h"

@@ -44,6 +44,7 @@ struct Op {
     // radial fill; the codec still reads it from older archives.
     PushOpacity = 21,
     PushFade,
+    PushBlur,
   };
   Kind kind = Kind::Pop;
   Rec::Entry entry;  // valid when kind == Entry
@@ -77,6 +78,7 @@ struct Op {
   float casterOpacity = 1.f;       // PushShadow caster fade; the shadow stays
   float opacity = 1.f;             // PushOpacity group fade
   Fade fade{};                     // PushFade alpha ramp, logical px
+  float blur = 0.f;                // PushBlur sigma, logical px (BlurTag)
   std::vector<float> pts;          // Polyline flat points
   std::string text;                // Text variant
   std::string mark;                // semantic mark for every op
@@ -97,8 +99,8 @@ struct Op {
            casterOpacity == o.casterOpacity && opacity == o.opacity &&
            fade.from.x == o.fade.from.x && fade.from.y == o.fade.from.y &&
            fade.to.x == o.fade.to.x && fade.to.y == o.fade.to.y &&
-           fade.fromAlpha == o.fade.fromAlpha && fade.toAlpha == o.fade.toAlpha && pts == o.pts &&
-           text == o.text && mark == o.mark;
+           fade.fromAlpha == o.fade.fromAlpha && fade.toAlpha == o.fade.toAlpha && blur == o.blur &&
+           pts == o.pts && text == o.text && mark == o.mark;
   }
   bool operator!=(const Op& o) const { return !(*this == o); }
 };
@@ -108,9 +110,9 @@ inline const char* opKindName(Op::Kind k) {
     "Entry",    "Fill",       "FillRounded", "FillGradient", "Stroke",        "Text",
     "Image",    "PushGlass",  "PushClip",    "PushBlend",    "PushTransform", "Pop",
     "Slot",     "Retired",    "FillRadial",  "FillChamfer",  "StrokeChamfer", "Arc",
-    "Polyline", "PushShadow", "Retired",     "PushOpacity",  "PushFade",
+    "Polyline", "PushShadow", "Retired",     "PushOpacity",  "PushFade",      "PushBlur",
   };
-  static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<int>(Op::Kind::PushFade) + 1);
+  static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<int>(Op::Kind::PushBlur) + 1);
   return kNames[static_cast<int>(k)];
 }
 
@@ -252,6 +254,12 @@ struct OpsRecorder {
     Op o;
     o.kind = Op::Kind::PushFade;
     o.fade = f;
+    ops.push_back(o);
+  }
+  void pushBlur(float sigma) {
+    Op o;
+    o.kind = Op::Kind::PushBlur;
+    o.blur = sigma;
     ops.push_back(o);
   }
   void pushTransform(const Mat4& m) {

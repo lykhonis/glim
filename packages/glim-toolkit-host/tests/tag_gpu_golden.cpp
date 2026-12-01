@@ -19,6 +19,14 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 200, .maxChannelDelta = 16}
               : glim::examples::GpuBand{.maxOverDelta = 2600, .maxChannelDelta = 150};
   }
+  // Pinned 2026-12-01 on Metal: the flat cards agree within a few levels
+  // (1x 1 / 3, 2x 1887 / 6); the rest is the tilted card's warp, which
+  // the software renderer resamples softer (1x 5710 / 9, 2x 40678 / 8).
+  // A bridge that drops sigma measures 1x 62811 / 166, 2x 252253 / 170.
+  if (scene == "blur") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 42000, .maxChannelDelta = 12}
+              : glim::examples::GpuBand{.maxOverDelta = 6000, .maxChannelDelta = 12};
+  }
   return std::nullopt;
 }
 

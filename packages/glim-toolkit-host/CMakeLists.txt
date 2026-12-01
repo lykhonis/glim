@@ -51,7 +51,7 @@ if(GLIM_HOST_TESTS)
     add_executable(glim-tag-golden tests/tag_golden_test.cpp)
     target_link_libraries(glim-tag-golden PRIVATE glim::toolkit-host)
     glim_test_defaults(glim-tag-golden)
-    foreach(_scene clip)
+    foreach(_scene clip blur)
         foreach(_ratio 1 2)
             add_test(NAME glim-${_scene}-${_ratio}x-golden
                      COMMAND glim-tag-golden ${_scene} ${_ratio}

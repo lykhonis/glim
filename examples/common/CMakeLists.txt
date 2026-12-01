@@ -61,7 +61,7 @@ endforeach()
 
 # The toolkit tags' goldens (packages/glim-toolkit-host/tests/tag_scenes.h).
 set(_glim_tags "${CMAKE_SOURCE_DIR}/packages/glim-toolkit-host/tests")
-foreach(_scene clip)
+foreach(_scene clip blur)
     foreach(_ratio 1 2)
         glim_add_gpu_golden(toolkit-${_scene}-${_ratio}x
             GOLDEN "${_glim_tags}/golden/${_scene}-${_ratio}x.png"
