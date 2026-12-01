@@ -115,6 +115,38 @@ int main() {
   }
   expect(held > 0 && renderer.stats().targetBytes < held, "idle targets freed");
 
+  // Blur targets only grow: a frame frosting a big plate and a small one
+  // keeps what a frame frosting the big one alone holds, rather than
+  // replacing the blur targets for each plate.
+  glim::paint::Context frost;
+  const auto recordFrost = [&](bool small) {
+    frost.setSize({kW, kH});
+    frost.beginFrame();
+    frost.setFillColor(0x0000ffffu);
+    frost.fill(glim::Rect{{0, 0}, {kW, kH}});
+    glim::paint::GroupParams big;
+    big.backdropBlur = 8.f;
+    big.bounds = glim::Rect{{8, 8}, {100, 100}};
+    frost.pushGroup(big);
+    frost.popGroup();
+    if (small) {
+      glim::paint::GroupParams little = big;
+      little.bounds = glim::Rect{{100, 100}, {20, 20}};
+      frost.pushGroup(little);
+      frost.popGroup();
+    }
+    frost.finish();
+  };
+  recordFrost(true);
+  renderer.drawToTarget(frost.scene(), target.value());
+  const std::uint64_t both = renderer.stats().targetBytes;
+  recordFrost(false);
+  renderer.drawToTarget(frost.scene(), target.value());
+  expect(renderer.stats().targetBytes == both, "a smaller blur keeps the blur targets");
+  recordFrost(true);
+  renderer.drawToTarget(frost.scene(), target.value());
+  expect(renderer.stats().targetBytes == both, "blur targets hold steady across frames");
+
   std::cout << "pool_gpu_test: " << (failures ? "FAIL" : "ok") << '\n';
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

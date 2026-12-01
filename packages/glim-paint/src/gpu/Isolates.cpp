@@ -296,9 +296,13 @@ BlurPasses glassPasses(float sigmaFull) {
   return {div, n, sigmaEff / std::sqrt(static_cast<float>(n))};
 }
 
-// Runs `passes` over the w x h px image in `source`'s window. The first
-// pass steps firstStepV in uv per output row and reads freely; the rest
-// stay inside the blur targets. `source` when no target could be had.
+// Runs `passes` over the w x h px image in `source`'s window into the
+// top-left of the grow-only blur targets. The first pass steps firstStepV
+// in uv per output row and reads freely; the rest stay inside what the
+// passes wrote. They also write one texel past the result's right and
+// bottom, blurred from the source like the rest, so sampling the result's
+// edge never reaches cleared texels, whatever size the targets have grown
+// to. `source` when no target could be had.
 TextureWindow runBlur(
   gpu::CommandEncoder& encoder,
   const Renderer::Pipelines& pipes,
@@ -314,75 +318,74 @@ TextureWindow runBlur(
 ) {
   const int bw = blurredSize(w, passes.scale);
   const int bh = blurredSize(h, passes.scale);
-  if (!targets.ensure(device, targets.glassBlurTmp, {bw, bh}) ||
-      !targets.ensure(device, targets.glassBlur, {bw, bh})) {
+  const int rw = bw + 1;
+  const int rh = bh + 1;
+  if (!targets.grow(device, targets.glassBlurTmp, {rw, rh}) ||
+      !targets.grow(device, targets.glassBlur, {rw, rh})) {
     return source;
   }
   const gpu::FrameTarget& tmp = targets.glassBlurTmp;
   const gpu::FrameTarget& out = targets.glassBlur;
-  const auto windowOf = [&](const gpu::FrameTarget& t) {
+  const auto windowOf = [](const gpu::FrameTarget& t, int cw, int ch) {
     return TextureWindow{
       t.native(),
       0.f,
       0.f,
-      static_cast<float>(bw) / static_cast<float>(t.width()),
-      static_cast<float>(bh) / static_cast<float>(t.height())
+      static_cast<float>(cw) / static_cast<float>(t.width()),
+      static_cast<float>(ch) / static_cast<float>(t.height())
     };
+  };
+  const TextureWindow apron{
+    source.texture,
+    source.u0,
+    source.v0,
+    source.u1 + (source.u1 - source.u0) / static_cast<float>(bw),
+    source.v1 + (source.v1 - source.v0) / static_cast<float>(bh)
   };
   const float tmpStepU = 1.f / static_cast<float>(tmp.width());
   const float outStepV = 1.f / static_cast<float>(out.height());
-  const float tmpLastU = (static_cast<float>(bw) - 0.5f) * tmpStepU;
-  const float outLastV = (static_cast<float>(bh) - 0.5f) * outStepV;
+  const float tmpLastU = (static_cast<float>(rw) - 0.5f) * tmpStepU;
+  const float outLastV = (static_cast<float>(rh) - 0.5f) * outStepV;
   constexpr float kAnywhere = 1e6f;
   const float sigma = passes.sigma;
   blur1dPass(
-    encoder, pipes, sampler, tmp.native(), bw, bh, source, sigma, 0.f, firstStepV, kAnywhere, stats
+    encoder, pipes, sampler, tmp.native(), rw, rh, apron, sigma, 0.f, firstStepV, kAnywhere, stats
   );
-  blur1dPass(
-    encoder,
-    pipes,
-    sampler,
-    out.native(),
-    bw,
-    bh,
-    windowOf(tmp),
-    sigma,
-    tmpStepU,
-    0.f,
-    tmpLastU,
-    stats
-  );
-  for (int i = 1; i < passes.n; ++i) {
-    blur1dPass(
-      encoder,
-      pipes,
-      sampler,
-      tmp.native(),
-      bw,
-      bh,
-      windowOf(out),
-      sigma,
-      0.f,
-      outStepV,
-      outLastV,
-      stats
-    );
+  const auto across = [&]() {
     blur1dPass(
       encoder,
       pipes,
       sampler,
       out.native(),
-      bw,
-      bh,
-      windowOf(tmp),
+      rw,
+      rh,
+      windowOf(tmp, rw, rh),
       sigma,
       tmpStepU,
       0.f,
       tmpLastU,
       stats
     );
+  };
+  across();
+  for (int i = 1; i < passes.n; ++i) {
+    blur1dPass(
+      encoder,
+      pipes,
+      sampler,
+      tmp.native(),
+      rw,
+      rh,
+      windowOf(out, rw, rh),
+      sigma,
+      0.f,
+      outStepV,
+      outLastV,
+      stats
+    );
+    across();
   }
-  return windowOf(out);
+  return windowOf(out, bw, bh);
 }
 
 }  // namespace
@@ -458,6 +461,14 @@ bool Renderer::TargetPool::ensure(
   if (target.native()) retired.push_back(std::move(target));
   target = std::move(created.value());
   return true;
+}
+
+bool Renderer::TargetPool::grow(
+  gpu::Device& device, gpu::FrameTarget& target, gpu::FrameTargetDesc desc
+) {
+  desc.width = std::max(desc.width, target.width());
+  desc.height = std::max(desc.height, target.height());
+  return ensure(device, target, desc);
 }
 
 gpu::FrameTarget* Renderer::TargetPool::acquire(gpu::Device& device, int w, int h) {
