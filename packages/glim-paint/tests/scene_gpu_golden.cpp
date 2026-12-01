@@ -71,6 +71,13 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
     return hi ? glim::examples::GpuBand{.maxOverDelta = 13000, .maxChannelDelta = 160}
               : glim::examples::GpuBand{.maxOverDelta = 0, .maxChannelDelta = 0};
   }
+  // Pure frost, pinned 2026-12-01 on Metal: the GPU's fixed 5x5 tap does
+  // not widen past sigma 12, so the wide tiers differ (1x 45784 / 125, 2x
+  // 200415 / 128). The old white lift measured 56987 / 139 and 230585 / 142.
+  if (scene == "blur-frost") {
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 206500, .maxChannelDelta = 134}
+              : glim::examples::GpuBand{.maxOverDelta = 47200, .maxChannelDelta = 130};
+  }
   return std::nullopt;
 }
 

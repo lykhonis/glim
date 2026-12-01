@@ -139,6 +139,28 @@ int main() {
     return EXIT_FAILURE;
   }
 
+  for (const float sigma : {4.f, 8.f, 16.f, 24.f}) {
+    std::fill(buf.begin(), buf.end(), 0);
+    ctx.beginFrame();
+    ctx.setFillColor(0x406080ff);
+    ctx.fill(glim::Rect::fromSize({static_cast<float>(w), static_cast<float>(h)}));
+    glim::paint::GroupParams pure;
+    pure.backdropBlur = sigma;
+    pure.bounds = glim::Rect{{16.f, 8.f}, {32.f, 24.f}};
+    ctx.pushGroup(pure);
+    ctx.popGroup();
+    ctx.finish();
+    renderer.draw(ctx.scene());
+    const std::size_t px = static_cast<std::size_t>((20 * w + 32) * 4);
+    const std::uint8_t want[3] = {0x40, 0x60, 0x80};
+    for (int c = 0; c < 3; ++c) {
+      if (std::abs(static_cast<int>(buf[px + c]) - want[c]) > 1) {
+        std::cerr << "frost of a flat backdrop must keep its color (sigma " << sigma << ")\n";
+        return EXIT_FAILURE;
+      }
+    }
+  }
+
   std::fill(buf.begin(), buf.end(), 0);
   ctx.beginFrame();
   for (int x = 0; x < w; ++x) {

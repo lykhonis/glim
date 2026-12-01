@@ -201,11 +201,6 @@ fragment fs_main_out fs_main(fs_main_in in [[stage_in]], const device Instances&
         float lum = dot(col, float3(0.2125999927520751953125, 0.715200006961822509765625, 0.072200000286102294921875));
         col = mix(float3(0.180000007152557373046875), float3(0.920000016689300537109375), float3(step(0.449999988079071044921875, lum)));
     }
-    else
-    {
-        float frost = mix(0.0599999986588954925537109375, 0.36000001430511474609375, fast::clamp(sigma / 12.0, 0.0, 1.0));
-        col = mix(col, float3(1.0), float3(frost));
-    }
     out.out_color = float4(col * mask, mask);
     return out;
 }

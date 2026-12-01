@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Changed (paint): backdrop frost (`GroupParams::backdropBlur`) is a pure blur of what lies behind the plate. Paint no longer lifts it toward white, which it did differently on the CPU (`0.07 + 0.12·σ/16`) and the GPU (`mix(0.06, 0.36, σ/12)`); an app that wants milk draws a tinted plate over the frost. `backdropFlat` is unchanged. No product code set `backdropBlur`. Gates: a `cpu_test` case (frost over a flat colour keeps it at every tier; it was lifted before) and the new `blur-frost` CPU and GPU goldens (a plate per tier over stripes). Metal pinned at 45784 / 125 (1x) and 200415 / 128 (2x), since the GPU kernel ignores σ above 12; the GPU lift measured 56987 / 139 and 230585 / 142.
 - Tests: the infotainment GPU golden's band is 660000 channels over delta 2 (was 620000), covering Vulkan on lavapipe (639014) as well as Metal (602089); max delta 154 on both, limit 160 unchanged.
 - CI: the Android toolkit size budget is 6.25 MB (was 6.00). It stood at 5.99 MB, and `onKey`, the OS accessibility prefs and the coming blur tags add about 0.10 MB.
 - README: the examples table shows classic, a looping preview recorded headless with the probe (`--probe`, GPU snapshots every 50 ms): the Dock magnifying and bouncing, the Notes window sliding behind the mirrored shelf, and a menu.

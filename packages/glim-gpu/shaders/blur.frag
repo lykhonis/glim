@@ -106,9 +106,6 @@ void main() {
     if (flatten) {
         const float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(0.18), vec3(0.92), step(0.45, lum));
-    } else {
-        const float frost = mix(0.06, 0.36, clamp(sigma / 12.0, 0.0, 1.0));
-        col = mix(col, vec3(1.0), frost);
     }
     out_color = vec4(col * mask, mask);
 }
