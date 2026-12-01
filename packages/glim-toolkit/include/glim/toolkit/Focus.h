@@ -17,8 +17,18 @@ struct Engine;
 // Host key input: DPAD/arrows + Tab order + activation.
 enum class FocusDir { Next, Prev, Up, Down, Left, Right };
 
-// Key delivery returns the new focus index.
-int deliverKey(const Block& root, const Box& box, int current, Key key, const Engine& e = Engine{});
+// Where a key left focus, and what its handlers did with it.
+struct KeyDelivery {
+  int focus = -1;
+  KeyResult result = KeyResult::Pass;
+};
+
+// Routes a key: the focused element's own handle, then the onKey tags from
+// it up to the root (only the root's with nothing focused), then, if all
+// passed, the built-in focus move. Activate goes to the focused element only.
+KeyDelivery deliverKey(
+  const Block& root, const Box& box, int current, Key key, const Engine& e = Engine{}
+);
 
 // Depth-first focusables; handling Customs with children contribute themselves plus children.
 // Lifetime: pointers borrow from `root`; tree must outlive the vector.

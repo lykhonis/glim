@@ -468,9 +468,8 @@ int run(
     if (e.type() == T::KeyDown) {
       if (auto key = mapKey(e.key())) {
         auto [tree, box] = buildFresh(window.size());
-        if (screen.key(tree, box, *key, active)) {
-          invalidate();
-        }
+        screen.key(tree, box, *key, active);
+        invalidate();
       }
       return;
     }

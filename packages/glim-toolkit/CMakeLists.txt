@@ -30,6 +30,7 @@ if(GLIM_HOST_TESTS)
         tests/test_hit.cpp
         tests/test_focus.cpp
         tests/test_hover.cpp
+        tests/test_keys.cpp
         tests/test_motion.cpp
         tests/test_pump.cpp
         tests/test_chrome.cpp

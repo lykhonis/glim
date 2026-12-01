@@ -68,8 +68,8 @@ void test_text() {
     Box ltb = place(lt, {0, 720, 0, 480});
     auto lf = focusables(lt, ltb);
     assert(lf.size() == 2);
-    assert(deliverKey(lt, ltb, 0, Key::Next) == 1);
-    assert(deliverKey(lt, ltb, 1, Key::Activate) == 1 && *picked == 1);
+    assert(deliverKey(lt, ltb, 0, Key::Next).focus == 1);
+    assert(deliverKey(lt, ltb, 1, Key::Activate).focus == 1 && *picked == 1);
     Block le = list(-1, [](int) { return lines("x"); });
     assert(le.get<List>() && le.get<List>()->get().children.empty());
   }

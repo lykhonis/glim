@@ -22,6 +22,7 @@ void test_text_commands();
 void test_text_field();
 void test_text_actions();
 void test_edit_menu();
+void test_keys();
 
 int main() {
   test_basics();
@@ -46,6 +47,7 @@ int main() {
   test_text_field();
   test_text_actions();
   test_edit_menu();
+  test_keys();
 
   std::cout << "toolkit tests ok\n";
   return 0;

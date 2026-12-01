@@ -62,21 +62,21 @@ void test_tags() {
                      }));
     Box kbox = place(keys, {0, 720, 0, 480});
     int ki = 0;
-    ki = deliverKey(keys, kbox, ki, Key::Right);
+    ki = deliverKey(keys, kbox, ki, Key::Right).focus;
     assert(ki == 1);
-    ki = deliverKey(keys, kbox, ki, Key::Left);
+    ki = deliverKey(keys, kbox, ki, Key::Left).focus;
     assert(ki == 0);
-    ki = deliverKey(keys, kbox, ki, Key::Next);
+    ki = deliverKey(keys, kbox, ki, Key::Next).focus;
     assert(ki == 1);
-    ki = deliverKey(keys, kbox, ki, Key::Prev);
+    ki = deliverKey(keys, kbox, ki, Key::Prev).focus;
     assert(ki == 0);
     int before = *tapped;
-    ki = deliverKey(keys, kbox, ki, Key::Activate);
+    ki = deliverKey(keys, kbox, ki, Key::Activate).focus;
     assert(ki == 0 && *tapped == before + 1);
     Block empty;
     Box ebox = place(empty, {0, 720, 0, 480});
-    assert(deliverKey(empty, ebox, 0, Key::Right) == 0);
-    assert(deliverKey(empty, ebox, 0, Key::Activate) == 0);
+    assert(deliverKey(empty, ebox, 0, Key::Right).focus == 0);
+    assert(deliverKey(empty, ebox, 0, Key::Activate).focus == 0);
   }
 
   {

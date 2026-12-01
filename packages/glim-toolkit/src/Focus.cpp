@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -78,43 +80,95 @@ bool dispatchCaptured(
   return true;
 }
 
-int deliverKey(const Block& root, const Box& box, int current, Key key, const Engine& e) {
-  std::vector<FocusedBox> found;
-  collectFocus(root, box, e, found);
-  if (found.empty()) return 0;
-  int n = static_cast<int>(found.size());
-  // Tab from nothing lands on first item (Shift+Tab on last).
-  if (current < 0) {
-    if (key == Key::Prev) return n - 1;
-    if (key == Key::Next || key == Key::Down || key == Key::Right || key == Key::Up ||
-        key == Key::Left)
-      return 0;
-  }
-  int i = current < 0 ? 0 : (current >= n ? n - 1 : current);
-  detail::AutoHandle h(
-    e.store ? &e.store->get() : nullptr, found[static_cast<std::size_t>(i)].path
+namespace {
+
+struct KeyAt {
+  std::vector<int> path;
+  OnKey fn;
+};
+
+// The onKey handlers from the node at `target` up to the root, nearest
+// first; with no target, the root's alone.
+std::vector<KeyAt> keysOnPath(
+  const Block& root, const Box& box, const Engine& e, const std::vector<int>* target
+) {
+  std::vector<KeyAt> out;
+  bool atRoot = true;
+  walk(
+    root,
+    box,
+    e,
+    [&](const Block& n, const Box&, const Engine&) -> bool {
+      const std::vector<int>& path = detail::AutoCtx::path();
+      const bool root = std::exchange(atRoot, false);
+      if (target ? !detail::onPath(path, *target) : !root) return false;
+      if (auto k = n.tag<KeyTag>(); k && k->get().fn) out.push_back({path, k->get().fn});
+      return target != nullptr;
+    },
+    [](const Block&, const Box&, const Engine&) {}
   );
-  if (key == Key::Activate) {
-    handle(*found[static_cast<std::size_t>(i)].block, Event::borrow(Activate{}));
-    return i;
+  std::reverse(out.begin(), out.end());
+  return out;
+}
+
+KeyResult bubble(const std::vector<KeyAt>& handlers, Key key, const Engine& e) {
+  KeyResult result = KeyResult::Pass;
+  for (const KeyAt& k : handlers) {
+    detail::AutoHandle h(e.store ? &e.store->get() : nullptr, k.path);
+    const KeyResult r = k.fn(KeyPress{key});
+    if (r == KeyResult::Consumed) return r;
+    if (r == KeyResult::Seen) result = r;
   }
-  if (handle(*found[static_cast<std::size_t>(i)].block, Event::borrow(KeyPress{key}))) return i;
+  return result;
+}
+
+std::optional<FocusDir> navigation(Key key) {
   switch (key) {
     case Key::Left:
-      return moveFocus(root, box, i, FocusDir::Left, e);
+      return FocusDir::Left;
     case Key::Right:
-      return moveFocus(root, box, i, FocusDir::Right, e);
+      return FocusDir::Right;
     case Key::Up:
-      return moveFocus(root, box, i, FocusDir::Up, e);
+      return FocusDir::Up;
     case Key::Down:
-      return moveFocus(root, box, i, FocusDir::Down, e);
+      return FocusDir::Down;
     case Key::Next:
-      return moveFocus(root, box, i, FocusDir::Next, e);
+      return FocusDir::Next;
     case Key::Prev:
-      return moveFocus(root, box, i, FocusDir::Prev, e);
+      return FocusDir::Prev;
     default:
-      return i;
+      return std::nullopt;
   }
+}
+
+}  // namespace
+
+KeyDelivery deliverKey(const Block& root, const Box& box, int current, Key key, const Engine& e) {
+  std::vector<FocusedBox> found;
+  collectFocus(root, box, e, found);
+  const int n = static_cast<int>(found.size());
+  const std::optional<FocusDir> dir = navigation(key);
+  if (key != Key::Activate && (current < 0 || n == 0)) {
+    const KeyResult result = bubble(keysOnPath(root, box, e, nullptr), key, e);
+    if (n == 0) return {0, result};
+    if (result != KeyResult::Pass || !dir) return {current, result};
+    // Tab from nothing lands on first item (Shift+Tab on last).
+    return {key == Key::Prev ? n - 1 : 0, result};
+  }
+  if (n == 0) return {0, KeyResult::Pass};
+  const int i = current < 0 ? 0 : (current >= n ? n - 1 : current);
+  const FocusedBox& f = found[static_cast<std::size_t>(i)];
+  {
+    detail::AutoHandle h(e.store ? &e.store->get() : nullptr, f.path);
+    if (key == Key::Activate) {
+      const bool took = handle(*f.block, Event::borrow(Activate{}));
+      return {i, took ? KeyResult::Consumed : KeyResult::Pass};
+    }
+    if (handle(*f.block, Event::borrow(KeyPress{key}))) return {i, KeyResult::Consumed};
+  }
+  const KeyResult result = bubble(keysOnPath(root, box, e, &f.path), key, e);
+  if (result != KeyResult::Pass || !dir) return {i, result};
+  return {moveFocus(root, box, i, *dir, e), result};
 }
 
 namespace {

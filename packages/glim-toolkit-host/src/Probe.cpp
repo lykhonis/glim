@@ -74,7 +74,7 @@ constexpr const char* kHelp = R"(probe commands (one per line, answers end with 
                                 gpu: full-redraw draw/gpu ms, draws, memory
   encode                        encode cost by paint shape kind (count, instances, ms)
   tap X Y | tap i N | wheel X Y DX DY | step DT   input and time
-  key Left|Right|Up|Down|Next|Tab|Prev|Activate|Enter|Space
+  key Left|Right|Up|Down|Next|Tab|Prev|Activate|Enter|Space|Cancel|Escape
   expect TEXT                   assert TEXT appears in tree or a11y dump
   help)";
 
@@ -86,6 +86,7 @@ std::optional<Key> e2eKey(const std::string& s) {
   if (s == "Next" || s == "Tab") return Key::Next;
   if (s == "Prev") return Key::Prev;
   if (s == "Activate" || s == "Enter" || s == "Space") return Key::Activate;
+  if (s == "Cancel" || s == "Escape") return Key::Cancel;
   return std::nullopt;
 }
 

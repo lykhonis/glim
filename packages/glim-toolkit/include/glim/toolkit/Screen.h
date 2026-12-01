@@ -79,6 +79,8 @@ struct Screen {
   );
   // The pointer left the window: every hovered node hears its leave.
   bool pointerLeave(const Engine& engine = Engine{});
+  // Routes a key (see deliverKey); true when a handler acted on it or focus
+  // moved. Cancel closes an open edit menu first and goes no further.
   bool key(const Block& tree, const Box& box, Key key, const Engine& engine = Engine{});
   // A shell's text change for the focused field; false when focus edits no text.
   bool text(

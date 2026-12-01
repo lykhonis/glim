@@ -23,6 +23,7 @@ struct is_slot_tag : std::false_type {};
 #include "glim/toolkit/tags/Fade.h"
 #include "glim/toolkit/tags/Hit.h"
 #include "glim/toolkit/tags/Hover.h"
+#include "glim/toolkit/tags/Key.h"
 #include "glim/toolkit/tags/Orientation.h"
 #include "glim/toolkit/tags/Pad.h"
 #include "glim/toolkit/tags/Role.h"

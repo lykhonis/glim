@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <typeinfo>
@@ -9,7 +10,19 @@ namespace toolkit {
 
 struct Engine;
 
-enum class Key { Left, Right, Up, Down, Next, Prev, Activate };
+// Cancel backs out: it closes what is open and abandons what is under way
+// (Escape on a keyboard).
+enum class Key { Left, Right, Up, Down, Next, Prev, Activate, Cancel };
+
+// What a key handler did with a key, which decides where it goes next.
+enum class KeyResult : std::uint8_t {
+  // Not acted on: ancestors hear it, then the built-in focus move runs.
+  Pass,
+  // Acted on: ancestors still hear it; the built-in focus move does not run.
+  Seen,
+  // Acted on: nothing else hears it.
+  Consumed,
+};
 
 // Pointer events carry Screen's run time (seconds) so a handler can
 // measure speed without a clock of its own; 0 when built by hand. engine is

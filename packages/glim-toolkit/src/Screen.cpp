@@ -176,10 +176,16 @@ bool Screen::wheel(
 }
 
 bool Screen::key(const Block& tree, const Box& box, Key key, const Engine& engine) {
-  focus = deliverKey(tree, box, focus, key, engine);
+  if (key == Key::Cancel && menuAt) {
+    menuAt.reset();
+    return true;
+  }
+  const KeyDelivery d = deliverKey(tree, box, focus, key, engine);
+  const bool moved = d.focus != focus;
+  focus = d.focus;
   focusVisible = true;
   caretSince = clock.now;
-  return true;
+  return moved || d.result != KeyResult::Pass;
 }
 
 bool Screen::text(
