@@ -281,11 +281,35 @@ void hashShape(FpContext& ctx, const Shape& s, bool normalize) {
     hashRect(ctx, r->rect, normalize);
     hashRadius(ctx, r->radius);
     hashMatter(ctx, r->matter, normalize);
+  } else if (const auto* c = std::get_if<FillChamfer>(&s)) {
+    hashRect(ctx, c->rect, normalize);
+    ctx.h.f32(c->cut);
+    hashMatter(ctx, c->matter, normalize);
   } else if (const auto* st = std::get_if<Stroke>(&s)) {
     hashRect(ctx, st->rect, normalize);
     hashRadius(ctx, st->radius);
     ctx.h.f32(st->width);
     hashMatter(ctx, st->matter, normalize);
+  } else if (const auto* sc = std::get_if<StrokeChamfer>(&s)) {
+    hashRect(ctx, sc->rect, normalize);
+    ctx.h.f32(sc->cut);
+    ctx.h.f32(sc->width);
+    hashMatter(ctx, sc->matter, normalize);
+  } else if (const auto* a = std::get_if<Arc>(&s)) {
+    hashPoint(ctx, a->center, normalize);
+    ctx.h.f32(a->radius);
+    ctx.h.f32(a->thickness);
+    ctx.h.f32(a->startDeg);
+    ctx.h.f32(a->sweepDeg);
+    hashMatter(ctx, a->matter, normalize);
+  } else if (const auto* pl = std::get_if<Polyline>(&s)) {
+    ctx.h.u64(static_cast<std::uint64_t>(pl->points.size()));
+    for (const Vec2& p : pl->points) {
+      hashPoint(ctx, p, normalize);
+    }
+    ctx.h.f32(pl->width);
+    ctx.h.f32(pl->dotPitch);
+    hashMatter(ctx, pl->matter, normalize);
   } else if (const auto* b = std::get_if<Blit>(&s)) {
     hashRect(ctx, b->rect, normalize);
     hashMatter(ctx, b->matter, normalize);
@@ -335,6 +359,7 @@ void hashGroup(FpContext& ctx, const Group& g, int windowLevel) {
     ctx.h.f32(gl.refDistance);
     ctx.h.f32(gl.dispersion);
     ctx.h.boolean(gl.flatten);
+    ctx.h.u32(static_cast<std::uint32_t>(gl.edge));
     ctx.h.f32(gl.transmit);
     ctx.h.f32(gl.rippleAmp);
     // Time only through what it drives: resting swells hash the same phase.
@@ -357,6 +382,13 @@ void hashGroup(FpContext& ctx, const Group& g, int windowLevel) {
     ctx.h.f32(p.shadow->expandPx);
   }
   ctx.h.f32(snapContentSigma(p.contentBlur));
+  ctx.h.boolean(p.fade.has_value());
+  if (p.fade.has_value()) {
+    hashPoint(ctx, p.fade->from, windowContent);
+    hashPoint(ctx, p.fade->to, windowContent);
+    ctx.h.f32(p.fade->fromAlpha);
+    ctx.h.f32(p.fade->toAlpha);
+  }
   ctx.h.u32(p.semantic);
   const int childLevel = windowLevel >= 2 ? 2 : windowLevel + 1;
   visitGroup(

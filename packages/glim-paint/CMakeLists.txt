@@ -184,6 +184,11 @@ if(GLIM_HOST_TESTS)
     glim_test_defaults(glim-reuse-test)
     add_test(NAME glim-reuse-test COMMAND glim-reuse-test)
 
+    add_executable(glim-hash-fields-test tests/hash_fields_test.cpp)
+    target_link_libraries(glim-hash-fields-test PRIVATE glim::paint)
+    glim_test_defaults(glim-hash-fields-test)
+    add_test(NAME glim-hash-fields-test COMMAND glim-hash-fields-test)
+
     add_executable(glim-gradient-test tests/gradient_test.cpp)
     target_link_libraries(glim-gradient-test PRIVATE glim::paint-cpu)
     glim_test_defaults(glim-gradient-test)
