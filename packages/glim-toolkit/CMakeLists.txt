@@ -12,6 +12,7 @@ add_library(glim-toolkit STATIC
     src/TextEdit.cpp
     src/text/Segment.cpp
     src/Slider.cpp
+    src/Adjustable.cpp
     src/TextField.cpp
     src/EditMenu.cpp
 )
@@ -38,6 +39,7 @@ if(GLIM_HOST_TESTS)
         tests/test_text.cpp
         tests/test_text_geometry.cpp
         tests/test_tags.cpp
+        tests/test_adjustable.cpp
         tests/test_slider.cpp
         tests/test_scoped.cpp
         tests/test_theme.cpp

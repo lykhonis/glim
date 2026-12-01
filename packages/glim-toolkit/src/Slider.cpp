@@ -4,29 +4,21 @@
 #include <cmath>
 
 #include "glim/toolkit/Custom.h"
+#include "glim/toolkit/elements/Adjustable.h"
 #include "glim/toolkit/Theme.h"
 
 namespace glim {
 namespace toolkit {
 
-namespace {
-
-float snap(float v, float lo, float hi, float step) {
-  if (step > 0.0f) v = lo + std::round((v - lo) / step) * step;
-  return std::clamp(v, std::min(lo, hi), std::max(lo, hi));
-}
-
-}  // namespace
-
 float Slider::at(const Box& box, float x) const {
   const float track = std::max(1.0f, box.w - kKnob);
   const float t = std::clamp((x - box.x - kKnob / 2) / track, 0.0f, 1.0f);
-  return snap(lo + t * (hi - lo), lo, hi, step);
+  return detail::snapValue(lo + t * (hi - lo), lo, hi, step);
 }
 
 float Slider::stepped(float v, int steps) const {
   const float by = step > 0.0f ? step : (hi - lo) / 10.0f;
-  return snap(v + static_cast<float>(steps) * by, lo, hi, step);
+  return detail::snapValue(v + static_cast<float>(steps) * by, lo, hi, step);
 }
 
 void Slider::paint(const Box& box, AnySink& sink, const Engine& e) const {

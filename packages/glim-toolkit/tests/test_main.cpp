@@ -12,6 +12,7 @@ void test_text_geometry();
 void test_tags();
 void test_tilt();
 void test_slider();
+void test_adjustable();
 void test_scoped();
 void test_theme();
 void test_hit();
@@ -38,6 +39,7 @@ int main() {
   test_tags();
   test_tilt();
   test_slider();
+  test_adjustable();
   test_scoped();
   test_theme();
   test_hit();

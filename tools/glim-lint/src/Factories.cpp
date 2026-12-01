@@ -10,7 +10,10 @@ namespace {
 
 using Tokens = std::vector<Token>;
 
-constexpr std::array<std::string_view, 4> kMultiFixedAllowed{"tap", "list", "pad", "translate"};
+// Content plus its action or props: tap, drag, adjustable.
+constexpr std::array<std::string_view, 6> kMultiFixedAllowed{
+  "tap", "drag", "adjustable", "list", "pad", "translate"
+};
 
 bool isTagType(const Token& t) {
   return t.kind == Kind::Ident && t.text.size() > 3 && t.text.ends_with("Tag");

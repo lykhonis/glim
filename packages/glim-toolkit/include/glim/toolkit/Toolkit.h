@@ -34,6 +34,8 @@
 #include "glim/toolkit/Theme.h"
 #include "glim/toolkit/Tokens.h"
 #include "glim/toolkit/Walk.h"
+#include "glim/toolkit/elements/Adjustable.h"
+#include "glim/toolkit/elements/Drag.h"
 #include "glim/toolkit/elements/Layer.h"
 #include "glim/toolkit/elements/Slider.h"
 #include "glim/toolkit/elements/TextField.h"

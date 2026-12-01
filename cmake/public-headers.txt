@@ -89,7 +89,9 @@ packages/glim-toolkit/include/glim/toolkit/Theme.h
 packages/glim-toolkit/include/glim/toolkit/Tokens.h
 packages/glim-toolkit/include/glim/toolkit/Toolkit.h
 packages/glim-toolkit/include/glim/toolkit/Walk.h
+packages/glim-toolkit/include/glim/toolkit/elements/Adjustable.h
 packages/glim-toolkit/include/glim/toolkit/elements/Column.h
+packages/glim-toolkit/include/glim/toolkit/elements/Drag.h
 packages/glim-toolkit/include/glim/toolkit/elements/Empty.h
 packages/glim-toolkit/include/glim/toolkit/elements/Layer.h
 packages/glim-toolkit/include/glim/toolkit/elements/Lines.h
