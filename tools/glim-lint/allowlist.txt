@@ -7,15 +7,8 @@ paint-body examples/infotainment/src/widgets/Map3D.h
 paint-body examples/infotainment/src/widgets/SpeedGauge.h
 paint-body examples/smarthome/src/widgets/Backdrop.h
 paint-body examples/smarthome/src/widgets/TickRuler.h
-platform-macro examples/classic/src/main.cpp
-platform-macro examples/glass/src/main.cpp
-platform-macro examples/infotainment/src/main.cpp
 platform-macro examples/smarthome/src/main.cpp
-platform-macro examples/text/src/main.cpp
-platform-macro examples/video/src/main.cpp
-platform-macro examples/webview/src/main.cpp
 platform-macro packages/glim-toolkit-host/src/Crash.cpp
-platform-macro packages/glim-toolkit-host/src/Probe.cpp
 platform-macro packages/glim-toolkit-host/src/Startup.cpp
 platform-macro packages/glim-toolkit-host/tests/host_test.cpp
 sink-push examples/infotainment/src/widgets/Pinned.h

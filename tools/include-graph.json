@@ -21,7 +21,8 @@
     },
     "glim-gpu": {
       "lib": [
-        "glim/gpu/"
+        "glim/gpu/",
+        "glim/math.h"
       ],
       "tests": []
     },
@@ -108,7 +109,9 @@
         "glim/math.h",
         "glim/shell/"
       ],
-      "tests": []
+      "tests": [
+        "glim/shell/"
+      ]
     },
     "glim-shell-android": {
       "lib": [
@@ -220,7 +223,9 @@
   "srcReach": [
     "examples/web -> examples/glass",
     "examples/web -> examples/video",
+    "packages/glim-shell-android -> packages/glim-shell",
     "packages/glim-shell-ios -> packages/glim-shell",
-    "packages/glim-shell-macos -> packages/glim-shell"
+    "packages/glim-shell-macos -> packages/glim-shell",
+    "packages/glim-shell-wayland -> packages/glim-shell"
   ]
 }
