@@ -1,5 +1,6 @@
 #include "Classic.h"
 
+#include <cmath>
 #include <optional>
 #include <sstream>
 #include <utility>
@@ -23,6 +24,42 @@ namespace {
 
 State<bool> running(Scope app, const DockApp& a) {
   return app.state("dock/running/" + a.name, a.runningAtStart);
+}
+
+// How far the bell has grown, 0 at rest to 1 under the pointer: it
+// eases in as the pointer enters the Dock and out as it leaves.
+float dockReach(Scope app, bool over) {
+  const float goal = over ? 1.0f : 0.0f;
+  State<float> last = app.state("dock/reach/goal", goal);
+  Anim<float> reach(
+    app, "dock/reach", goal, {.dur = 0.18f, .ease = easeOut}
+  );
+  if (*last != goal) {
+    last = goal;
+    reach = goal;
+  }
+  return *reach;
+}
+
+// A launched icon bounces: phase runs 0 to 1 over the hop, and the
+// height is two arches of it, the second lower.
+float dockHop(Scope app, const DockApp& a) {
+  Anim<float> phase(
+    app, "dock/hop/" + a.name, 1.0f, {.dur = 0.9f, .ease = easeLinear}
+  );
+  const float t = *phase;
+  if (t >= 1.0f) return 0.0f;
+  constexpr float kPi = 3.14159265f;
+  constexpr float kHeight = 26.0f;
+  return kHeight * (1.0f - t) * std::fabs(std::sin(t * 2.0f * kPi));
+}
+
+void launchHop(Scope app, const DockApp& a) {
+  Anim<float> phase(
+    app, "dock/hop/" + a.name, 1.0f, {.dur = 0.9f, .ease = easeLinear}
+  );
+  phase.snap(0.0f);
+  phase = 1.0f;
 }
 
 constexpr const char* kScreenKey = "screen";
@@ -114,9 +151,14 @@ Block classicTree(
 
   const std::vector<DockApp>& apps = dockApps();
   std::vector<DockIconView> icons;
-  for (const DockApp& a : apps) icons.push_back({a, *running(app, a)});
+  for (const DockApp& a : apps)
+    icons.push_back({a, *running(app, a), dockHop(app, a)});
   State<std::optional<float>> pointer =
     app.state("dock/pointer", std::optional<float>{});
+  // Where the pointer last was over the Dock: the bell eases out there.
+  State<float> lastX = app.state("dock/lastX", screen.x / 2);
+  if (*pointer && *lastX != **pointer) lastX = **pointer;
+  const float reach = dockReach(app, pointer->has_value());
 
   const WindowBounds bounds{
     .screen = screen,
@@ -128,8 +170,14 @@ Block classicTree(
     app.state("notes/at", std::optional<Vec2>{});
   const Vec2 at =
     clampWindow(placed->value_or(windowHome(bounds)), bounds);
-  const DockLayout layout =
-    dockLayout(apps.size(), screen.x / 2, *pointer, {});
+  DockMetrics metrics;
+  metrics.peak = metrics.base + (metrics.peak - metrics.base) * reach;
+  const DockLayout layout = dockLayout(
+    apps.size(),
+    screen.x / 2,
+    reach > 0.0f ? std::optional<float>(*lastX) : std::nullopt,
+    metrics
+  );
   const Shelf shelf;
 
   return desktop({
@@ -165,8 +213,11 @@ Block classicTree(
         .layout = layout,
         .icons = std::move(icons),
         .pointer = pointer,
-        .launch = [app](std::size_t i
-                  ) { running(app, dockApps()[i]) = true; },
+        .launch =
+          [app](std::size_t i) {
+            running(app, dockApps()[i]) = true;
+            launchHop(app, dockApps()[i]);
+          },
         .mirror = shelfReflection(
           {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
         ),

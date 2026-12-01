@@ -30,6 +30,8 @@ struct NotesView {
 struct DockIconView {
   DockApp app;
   bool running = false;
+  // How far the icon hops above its place, px.
+  float lift = 0.0f;
 };
 
 struct DockView {

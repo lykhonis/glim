@@ -190,6 +190,23 @@ struct Desk {
   std::optional<float> pointer() {
     return *store.state("dock/pointer", std::optional<float>{});
   }
+  // Runs live values to their ends, as frames would.
+  void settle() {
+    frame();
+    for (int i = 0; i < 120 && store.valuesLive(); ++i) {
+      clock += 1.0f / 60.0f;
+      store.stepValues(clock);
+    }
+  }
+  // Runs frames for a while, as the host's clock would.
+  void advance(float seconds) {
+    frame();
+    for (const float end = clock + seconds; clock < end;) {
+      clock += 1.0f / 60.0f;
+      store.stepValues(clock);
+    }
+  }
+  float clock = 0.0f;
 };
 
 glim::image::Image render(Store& store, Vec2 size) {
@@ -684,6 +701,7 @@ void testDockInput() {
   // moves the bulge; releasing there opens Photos.
   d.drag(centerOf(1), centerOf(1), 0);
   assert(d.pointer() && near(*d.pointer(), centerOf(1).x));
+  d.settle();
   const Box web = d.boxOf("Web");
   assert(web.w > rest.slots[1].size + 20);
   d.drag(centerOf(1), centerOf(4), 6);
@@ -691,6 +709,7 @@ void testDockInput() {
   assert(photos.w > d.boxOf("Web").w);
   d.release({centerOf(4).x, centerOf(4).y});
   assert(!d.pointer());
+  d.settle();
   assert(has(d.a11y(), "Photos * value=running"));
   assert(!has(d.a11y(), "Web * value=running"));
   assert(near(d.boxOf("Web").w, rest.slots[1].size));
@@ -711,6 +730,46 @@ void testDockInput() {
   assert(has(d.a11y(), "Music * value=running"));
 }
 
+// The bell grows in as the pointer enters the Dock and shrinks back
+// as it leaves; a launched icon bounces and comes back to its place.
+void testDockEasing() {
+  Desk d;
+  const classic::DockLayout rest = classic::dockLayout(
+    classic::dockApps().size(), classic::kScreen.x / 2, std::nullopt, {}
+  );
+  const float baseline = classic::dockBaseline(classic::kScreen);
+  const Vec2 web{
+    rest.slots[1].x + rest.slots[1].size / 2,
+    baseline - rest.slots[1].size / 2,
+  };
+  const float restW = rest.slots[1].size;
+  assert(d.hover(web));
+  d.advance(0.05f);
+  const float entering = d.boxOf("Web").w;
+  d.settle();
+  const float full = d.boxOf("Web").w;
+  assert(full > restW + 20);
+  assert(entering > restW + 1 && entering < full - 1);
+  assert(d.hover({web.x, 200}));
+  d.advance(0.05f);
+  const float leaving = d.boxOf("Web").w;
+  assert(leaving > restW + 1 && leaving < full - 1);
+  d.settle();
+  assert(near(d.boxOf("Web").w, restW));
+
+  const float restY = d.boxOf("Clock").y;
+  {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      if (n.id == "Clock") d.screen.focus = n.focusIndex;
+  }
+  d.key(Key::Activate);
+  d.advance(0.2f);
+  assert(d.boxOf("Clock").y < restY - 10);
+  d.settle();
+  assert(near(d.boxOf("Clock").y, restY));
+}
+
 // The Dock magnifies under a hovering pointer as under a pressed one,
 // settles when it moves off the Dock or out of the window, and a press
 // after hovering still scrubs and launches.
@@ -728,11 +787,13 @@ void testDockHover() {
   };
   assert(d.hover(centerOf(1)));
   assert(d.pointer() && near(*d.pointer(), centerOf(1).x));
+  d.settle();
   assert(d.boxOf("Web").w > rest.slots[1].size + 20);
   assert(d.hover(centerOf(4)));
   assert(d.boxOf("Photos").w > d.boxOf("Web").w);
   assert(d.hover({centerOf(4).x, 200}));
   assert(!d.pointer());
+  d.settle();
   assert(near(d.boxOf("Photos").w, rest.slots[4].size));
   assert(d.hover(centerOf(2)) && d.pointer());
   assert(d.screen.pointerLeave(d.engine));
@@ -940,6 +1001,7 @@ int main(int argc, char** argv) {
   testText();
   testDockInput();
   testDockHover();
+  testDockEasing();
   testWindowButtons();
   testMenus();
   testMenuBar();

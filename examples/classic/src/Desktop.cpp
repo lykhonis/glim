@@ -98,7 +98,7 @@ Block icon(const DockView& v, std::size_t i, float tallest) {
   const DockSlot& s = v.layout.slots[i];
   const DockIconView& d = v.icons[i];
   return column(
-    translate(s.x, tallest - s.size),
+    translate(s.x, tallest - s.size - d.lift),
     tap(
       art(DockIcon{.art = d.app.art, .size = s.size}),
       [launch = v.launch, i] { launch(i); },
