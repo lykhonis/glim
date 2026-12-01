@@ -61,8 +61,9 @@ TransformTag shelfLaid(const DockView& v) {
 // shelf. Flipped about its top edge, its bottom-left lands on the
 // image's corner; it hangs under the plane's area, so it lifts by the
 // depth.
-Block windowMirror(const DockView& v, const ShelfReflection& r) {
+Block windowMirror(const DockView& v, const ShelfImage& image) {
   const float depth = Shelf{}.depth;
+  const ShelfReflection& r = image.at;
   return anchored(
     {
       .children =
@@ -70,11 +71,11 @@ Block windowMirror(const DockView& v, const ShelfReflection& r) {
           art(Veil{.size = {v.layout.width, depth}}),
           column(
             transform({
-              .translate = {r.at.x, r.at.y + v.windowSize.y - depth},
+              .translate = {r.at.x, r.at.y + image.size.y - depth},
               .scale = {1, -1},
               .anchor = {0, 0},
             }),
-            v.window
+            image.window
           ),
         },
     },
@@ -350,9 +351,12 @@ Block dock(const DockView& v) {
   for (std::size_t i = 0; i < v.icons.size(); ++i)
     if (v.icons[i].running)
       lights.children.push_back(runningLight(v, i));
+  Stack mirrors;
+  for (const ShelfImage& image : v.mirrors)
+    mirrors.children.push_back(windowMirror(v, image));
   return stack(
     dockShelf(v),
-    v.mirror ? windowMirror(v, *v.mirror) : Block(stack()),
+    std::move(mirrors),
     std::move(lights),
     column(
       translate(0, top),
@@ -390,20 +394,26 @@ Block dock(const DockView& v) {
 }
 
 Block desktop(const DesktopView& v) {
-  Block window = notesWindow(v.notes);
+  Stack windows;
   DockView d = v.dock;
-  d.window = window;
-  d.windowSize = kNotesSize;
+  for (const WindowSlot& w : v.windows) {
+    Block window = notesWindow(v.notes);
+    if (w.mirror)
+      d.mirrors.push_back(
+        {.window = window, .size = kNotesSize, .at = *w.mirror}
+      );
+    windows.children.push_back(column(
+      shadow({.sigma = 18, .offsetY = 12, .color = 0x00000080u}),
+      translate(w.at.x, w.at.y),
+      std::move(window)
+    ));
+  }
   return themed(
     inkOnLight(Look::kInk),
     focusRing(Look::kFocusRing),
     stack(
       art(Wallpaper{.photo = v.wallpaper}),
-      column(
-        shadow({.sigma = 18, .offsetY = 12, .color = 0x00000080u}),
-        translate(v.windowAt.x, v.windowAt.y),
-        std::move(window)
-      ),
+      std::move(windows),
       dock(d),
       v.about.open ? aboutPanel(v.about, v.screen) : Block(stack()),
       menuBar(v.menuBar, v.screen),

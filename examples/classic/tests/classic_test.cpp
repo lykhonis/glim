@@ -677,8 +677,6 @@ void testMirrorView() {
     .screen = size,
     .layout =
       dockLayout(dockApps().size(), size.x / 2, std::nullopt, {}),
-    .window = lines("Notes"),
-    .windowSize = kNotesSize,
   };
   const auto cuts = [&] {
     const Block tree = dock(v);
@@ -699,7 +697,11 @@ void testMirrorView() {
     return planes;
   };
   assert(cuts() == 0);
-  v.mirror = ShelfReflection{{120, 30}, s.depth - 30};
+  v.mirrors = {
+    {lines("Notes"),
+     kNotesSize,
+     ShelfReflection{{120, 30}, s.depth - 30}}
+  };
   assert(cuts() == 1);
 }
 
@@ -733,9 +735,6 @@ void testMirrorBehind() {
     .screen = kScreen,
     .layout =
       dockLayout(dockApps().size(), kScreen.x / 2, std::nullopt, {}),
-    .window =
-      art(WindowFrame{.width = kNotesSize.x, .height = kNotesSize.y}),
-    .windowSize = kNotesSize,
   };
   const float sunk = s.depth + 40;
   const glim::Rect window{
@@ -743,8 +742,13 @@ void testMirrorBehind() {
     kNotesSize
   };
   const glim::image::Image bare = raster(dock(v), kScreen);
-  v.mirror = shelfReflection(window, v.layout, s, f);
-  assert(v.mirror);
+  const auto r = shelfReflection(window, v.layout, s, f);
+  assert(r);
+  v.mirrors = {
+    {art(WindowFrame{.width = kNotesSize.x, .height = kNotesSize.y}),
+     kNotesSize,
+     *r}
+  };
   const int mirrored =
     shelfFaceDiffers(bare, raster(dock(v), kScreen), 2);
   std::cout << "mirror behind the shelf " << mirrored << " px\n";

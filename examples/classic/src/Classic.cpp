@@ -167,6 +167,7 @@ Block classicTree(
   };
   State<Desk> desk = app.state("desk", startDesk(kNotesSize));
   const Vec2 at = windowAt(*findWindow(*desk, WindowId::Notes), frame);
+  const Shelf shelf;
   DockMetrics metrics;
   metrics.peak = metrics.base + (metrics.peak - metrics.base) * reach;
   const DockLayout layout = dockLayout(
@@ -175,7 +176,6 @@ Block classicTree(
     reach > 0.0f ? std::optional<float>(*lastX) : std::nullopt,
     metrics
   );
-  const Shelf shelf;
 
   return desktop({
     .screen = screen,
@@ -203,7 +203,13 @@ Block classicTree(
         .run = run,
       },
     .about = {.open = *about, .close = [about] { about = false; }},
-    .windowAt = at,
+    .windows = {{
+      .id = WindowId::Notes,
+      .at = at,
+      .mirror = shelfReflection(
+        {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
+      ),
+    }},
     .windowButtons = chrome.buttonsVisible,
     .dock =
       {
@@ -216,9 +222,6 @@ Block classicTree(
             running(app, dockApps()[i]) = true;
             launchHop(app, dockApps()[i]);
           },
-        .mirror = shelfReflection(
-          {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
-        ),
       },
   });
 }

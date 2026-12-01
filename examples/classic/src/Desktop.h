@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "Desk.h"
 #include "Dock.h"
 #include "Menus.h"
 #include "widgets/Photo.h"
@@ -33,16 +34,21 @@ struct DockIconView {
   float lift = 0.0f;
 };
 
+// A window the shelf mirrors, and where its image lands.
+struct ShelfImage {
+  toolkit::Block window;
+  Vec2 size;
+  ShelfReflection at;
+};
+
 struct DockView {
   Vec2 screen;
   DockLayout layout;
   std::vector<DockIconView> icons;
   toolkit::State<std::optional<float>> pointer;
   std::function<void(std::size_t)> launch;
-  // What the shelf mirrors, and where its image lands, if on the shelf.
-  toolkit::Block window;
-  Vec2 windowSize;
-  std::optional<ShelfReflection> mirror;
+  // Back to front.
+  std::vector<ShelfImage> mirrors;
 };
 
 struct MenuBarView {
@@ -58,13 +64,21 @@ struct AboutView {
   toolkit::Action close;
 };
 
+// An open window: which, where, and where its image lands on the shelf.
+struct WindowSlot {
+  WindowId id = WindowId::Notes;
+  Vec2 at;
+  std::optional<ShelfReflection> mirror;
+};
+
 struct DesktopView {
   Vec2 screen;
   Photo wallpaper;
   NotesView notes;
   MenuBarView menuBar;
   AboutView about;
-  Vec2 windowAt;
+  // Back to front.
+  std::vector<WindowSlot> windows;
   // Shows or hides the native window's own buttons; empty offscreen.
   std::function<void(bool visible)> windowButtons;
   DockView dock;

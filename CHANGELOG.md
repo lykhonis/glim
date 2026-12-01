@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Internal (classic): the desktop draws a back-to-front list of windows (`WindowSlot`), and the shelf mirrors a list (`ShelfImage`), one image per window near it. Still one window; same pixels and dumps.
 - Internal (classic): a pure `Desk` domain (`src/Desk.h`) keeps the windows back to front, where each was put, and which is open: `openWindow`, `closeWindow`, `raiseWindow`, `moveWindow`, `frontWindow`, `windowAt`. It absorbs `Window.h`'s placement rules; one `desk` cell replaces `notes/at`. Same pixels and dumps.
 - Fixed (host): a screen reader's increment and decrement reach the node they name (`performA11y` routes `Adjust` by its focus index). They were hit-tested at the centre of its frame, so a node covering that point took them.
 - Internal (classic): the window's title bar and the Dock are `drag` pads; `GrabPad`, `PointerPad` and the `notes/grab` cell are gone, and a `Blank` art element gives a pad its room. Same pixels; the dumps name both pads `Drag`.

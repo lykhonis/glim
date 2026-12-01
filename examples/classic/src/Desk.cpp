@@ -20,10 +20,14 @@ Vec2 dragWindow(Vec2 at, Vec2 travel, const WindowBounds& b) {
 }
 
 bool operator==(const DeskWindow& a, const DeskWindow& b) {
-  const auto same = [](Vec2 p, Vec2 q) { return p.x == q.x && p.y == q.y; };
-  const bool placedSame = a.placed.has_value() == b.placed.has_value() &&
-                          (!a.placed || same(*a.placed, *b.placed));
-  return a.id == b.id && same(a.size, b.size) && placedSame && a.open == b.open;
+  const auto same = [](Vec2 p, Vec2 q) {
+    return p.x == q.x && p.y == q.y;
+  };
+  const bool placedSame =
+    a.placed.has_value() == b.placed.has_value() &&
+    (!a.placed || same(*a.placed, *b.placed));
+  return a.id == b.id && same(a.size, b.size) && placedSame &&
+         a.open == b.open;
 }
 
 Desk startDesk(Vec2 notesSize) {
@@ -31,7 +35,12 @@ Desk startDesk(Vec2 notesSize) {
 }
 
 WindowBounds boundsOf(const DeskWindow& w, const DeskFrame& f) {
-  return {.screen = f.screen, .size = w.size, .top = f.top, .grip = f.grip};
+  return {
+    .screen = f.screen,
+    .size = w.size,
+    .top = f.top,
+    .grip = f.grip,
+  };
 }
 
 Vec2 windowAt(const DeskWindow& w, const DeskFrame& f) {
@@ -40,14 +49,17 @@ Vec2 windowAt(const DeskWindow& w, const DeskFrame& f) {
 }
 
 const DeskWindow* findWindow(const Desk& d, WindowId id) {
-  const auto it = std::find_if(d.windows.begin(), d.windows.end(), [id](const DeskWindow& w) {
-    return w.id == id;
-  });
+  const auto it = std::find_if(
+    d.windows.begin(),
+    d.windows.end(),
+    [id](const DeskWindow& w) { return w.id == id; }
+  );
   return it == d.windows.end() ? nullptr : &*it;
 }
 
 Desk openWindow(Desk d, WindowId id, Vec2 size) {
-  if (!findWindow(d, id)) d.windows.push_back({.id = id, .size = size, .open = false});
+  if (!findWindow(d, id))
+    d.windows.push_back({.id = id, .size = size, .open = false});
   for (DeskWindow& w : d.windows)
     if (w.id == id) w.open = true;
   return raiseWindow(std::move(d), id);
@@ -60,15 +72,18 @@ Desk closeWindow(Desk d, WindowId id) {
 }
 
 Desk raiseWindow(Desk d, WindowId id) {
-  std::stable_partition(d.windows.begin(), d.windows.end(), [id](const DeskWindow& w) {
-    return w.id != id;
-  });
+  std::stable_partition(
+    d.windows.begin(),
+    d.windows.end(),
+    [id](const DeskWindow& w) { return w.id != id; }
+  );
   return d;
 }
 
 Desk moveWindow(Desk d, WindowId id, Vec2 travel, const DeskFrame& f) {
   for (DeskWindow& w : d.windows)
-    if (w.id == id) w.placed = dragWindow(windowAt(w, f), travel, boundsOf(w, f));
+    if (w.id == id)
+      w.placed = dragWindow(windowAt(w, f), travel, boundsOf(w, f));
   return d;
 }
 
