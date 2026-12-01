@@ -1,6 +1,7 @@
 #include <glim/paint/Renderer.h>
 
 #include "../Strip.h"
+#include "DrawList.h"
 #include "Isolates.h"
 
 #include <algorithm>
@@ -137,112 +138,157 @@ void Renderer::Batch::clearAll() {
   glyphTex = nullptr;
 }
 
-void Renderer::Batch::flushSolid(
-  gpu::Pass& pass, const Pipelines& pipes, Stats& stats, Blend blend
+namespace {
+
+template <class Instance>
+void drawChunks(
+  gpu::Pass& pass, Stats& stats, const Instance* data, std::size_t count, bool fragmentBytes
 ) {
-  if (solid.empty()) {
-    return;
-  }
-  const gpu::Pipeline& pipe =
-    (blend == Blend::Plus && pipes.solidPlus.native()) ? pipes.solidPlus : pipes.solid;
-  pass.setPipeline(pipe);
   // 4 KB chunks stay on the setBytes fast path; raise only with device validation.
-  constexpr std::size_t kMax = 4096 / sizeof(SolidInstance);
+  constexpr std::size_t kMax = 4096 / sizeof(Instance);
   std::size_t i = 0;
-  while (i < solid.size()) {
-    const std::size_t n = std::min(kMax, solid.size() - i);
-    pass.setBytes(0, solid.data() + i, sizeof(SolidInstance) * n);
+  while (i < count) {
+    const std::size_t n = std::min(kMax, count - i);
+    const std::uint64_t bytes = sizeof(Instance) * n;
+    pass.setBytes(0, data + i, bytes);
+    if (fragmentBytes) {
+      pass.setFragmentBytes(0, data + i, bytes);
+    }
     pass.draw(6, static_cast<std::uint32_t>(n), 0, 0);
     stats.draws += 1;
     stats.instances += static_cast<unsigned>(n);
     i += n;
   }
+}
+
+const gpu::Pipeline& pick(const gpu::Pipeline& base, const gpu::Pipeline& plus, Blend blend) {
+  return (blend == Blend::Plus && plus.native()) ? plus : base;
+}
+
+}  // namespace
+
+void drawRun(
+  gpu::Pass& pass,
+  const Renderer::Pipelines& pipes,
+  void* sampler,
+  Stats& stats,
+  RunKind kind,
+  Blend blend,
+  void* texture,
+  const void* instances,
+  std::size_t count
+) {
+  if (count == 0) {
+    return;
+  }
+  switch (kind) {
+    case RunKind::Solid:
+      pass.setPipeline(pick(pipes.solid, pipes.solidPlus, blend));
+      drawChunks(pass, stats, static_cast<const Renderer::SolidInstance*>(instances), count, false);
+      return;
+    case RunKind::Rounded: {
+      const gpu::Pipeline& pipe = pick(pipes.rounded, pipes.roundedPlus, blend);
+      if (!pipe.native()) {
+        return;
+      }
+      pass.setPipeline(pipe);
+      drawChunks(
+        pass, stats, static_cast<const Renderer::RoundedInstance*>(instances), count, true
+      );
+      return;
+    }
+    case RunKind::Gradient: {
+      const gpu::Pipeline& pipe = pick(pipes.gradient, pipes.gradientPlus, blend);
+      if (!pipe.native()) {
+        return;
+      }
+      pass.setPipeline(pipe);
+      drawChunks(
+        pass, stats, static_cast<const Renderer::GradientInstance*>(instances), count, true
+      );
+      return;
+    }
+    case RunKind::Blit:
+    case RunKind::Glyph:
+      if (!texture) {
+        return;
+      }
+      pass.setPipeline(
+        kind == RunKind::Blit ? pick(pipes.blit, pipes.blitPlus, blend)
+                              : pick(pipes.glyph, pipes.glyphPlus, blend)
+      );
+      pass.setFragmentTexture(0, texture);
+      pass.setFragmentSampler(0, sampler);
+      drawChunks(pass, stats, static_cast<const Renderer::BlitInstance*>(instances), count, false);
+      return;
+  }
+}
+
+void DrawList::take(RunKind kind, Blend blend, Renderer::Batch& batch) {
+  const auto move = [&](auto& from, auto& arena, void* texture) {
+    if (from.empty()) {
+      return;
+    }
+    cmds.push_back(Run{
+      .kind = kind,
+      .blend = blend,
+      .texture = texture,
+      .first = static_cast<std::uint32_t>(arena.size()),
+      .count = static_cast<std::uint32_t>(from.size()),
+    });
+    arena.insert(arena.end(), from.begin(), from.end());
+    from.clear();
+  };
+  switch (kind) {
+    case RunKind::Solid:
+      move(batch.solid, solid, nullptr);
+      return;
+    case RunKind::Rounded:
+      move(batch.rounded, rounded, nullptr);
+      return;
+    case RunKind::Gradient:
+      move(batch.gradient, gradient, nullptr);
+      return;
+    case RunKind::Blit:
+      move(batch.blit, blit, batch.blitTex);
+      batch.blitTex = nullptr;
+      return;
+    case RunKind::Glyph:
+      move(batch.glyph, blit, batch.glyphTex);
+      batch.glyphTex = nullptr;
+      return;
+  }
+}
+
+void Renderer::Batch::flushSolid(
+  gpu::Pass& pass, const Pipelines& pipes, Stats& stats, Blend blend
+) {
+  drawRun(pass, pipes, nullptr, stats, RunKind::Solid, blend, nullptr, solid.data(), solid.size());
   solid.clear();
 }
 
 void Renderer::Batch::flushRounded(
   gpu::Pass& pass, const Pipelines& pipes, Stats& stats, Blend blend
 ) {
-  if (rounded.empty()) {
-    return;
-  }
-  const gpu::Pipeline* pipe = &pipes.rounded;
-  if (blend == Blend::Plus && pipes.roundedPlus.native()) {
-    pipe = &pipes.roundedPlus;
-  }
-  if (!pipe->native()) {
-    rounded.clear();
-    return;
-  }
-  pass.setPipeline(*pipe);
-  constexpr std::size_t kMax = 4096 / sizeof(RoundedInstance);
-  std::size_t i = 0;
-  while (i < rounded.size()) {
-    const std::size_t n = std::min(kMax, rounded.size() - i);
-    const std::uint64_t bytes = sizeof(RoundedInstance) * n;
-    pass.setBytes(0, rounded.data() + i, bytes);
-    pass.setFragmentBytes(0, rounded.data() + i, bytes);
-    pass.draw(6, static_cast<std::uint32_t>(n), 0, 0);
-    stats.draws += 1;
-    stats.instances += static_cast<unsigned>(n);
-    i += n;
-  }
+  drawRun(
+    pass, pipes, nullptr, stats, RunKind::Rounded, blend, nullptr, rounded.data(), rounded.size()
+  );
   rounded.clear();
 }
 
 void Renderer::Batch::flushGradient(
   gpu::Pass& pass, const Pipelines& pipes, Stats& stats, Blend blend
 ) {
-  if (gradient.empty()) {
-    return;
-  }
-  const gpu::Pipeline* pipe = &pipes.gradient;
-  if (blend == Blend::Plus && pipes.gradientPlus.native()) {
-    pipe = &pipes.gradientPlus;
-  }
-  if (!pipe->native()) {
-    gradient.clear();
-    return;
-  }
-  pass.setPipeline(*pipe);
-  constexpr std::size_t kMax = 4096 / sizeof(GradientInstance);
-  std::size_t i = 0;
-  while (i < gradient.size()) {
-    const std::size_t n = std::min(kMax, gradient.size() - i);
-    const std::uint64_t bytes = sizeof(GradientInstance) * n;
-    pass.setBytes(0, gradient.data() + i, bytes);
-    pass.setFragmentBytes(0, gradient.data() + i, bytes);
-    pass.draw(6, static_cast<std::uint32_t>(n), 0, 0);
-    stats.draws += 1;
-    stats.instances += static_cast<unsigned>(n);
-    i += n;
-  }
+  drawRun(
+    pass, pipes, nullptr, stats, RunKind::Gradient, blend, nullptr, gradient.data(), gradient.size()
+  );
   gradient.clear();
 }
 
 void Renderer::Batch::flushBlit(
   gpu::Pass& pass, const Pipelines& pipes, void* sampler, Stats& stats, Blend blend
 ) {
-  if (blit.empty() || !blitTex) {
-    blit.clear();
-    blitTex = nullptr;
-    return;
-  }
-  const gpu::Pipeline& pipe =
-    (blend == Blend::Plus && pipes.blitPlus.native()) ? pipes.blitPlus : pipes.blit;
-  pass.setPipeline(pipe);
-  pass.setFragmentTexture(0, blitTex);
-  pass.setFragmentSampler(0, sampler);
-  constexpr std::size_t kMax = 4096 / sizeof(BlitInstance);
-  std::size_t i = 0;
-  while (i < blit.size()) {
-    const std::size_t n = std::min(kMax, blit.size() - i);
-    pass.setBytes(0, blit.data() + i, sizeof(BlitInstance) * n);
-    pass.draw(6, static_cast<std::uint32_t>(n), 0, 0);
-    stats.draws += 1;
-    stats.instances += static_cast<unsigned>(n);
-    i += n;
-  }
+  drawRun(pass, pipes, sampler, stats, RunKind::Blit, blend, blitTex, blit.data(), blit.size());
   blit.clear();
   blitTex = nullptr;
 }
@@ -250,26 +296,7 @@ void Renderer::Batch::flushBlit(
 void Renderer::Batch::flushGlyph(
   gpu::Pass& pass, const Pipelines& pipes, void* sampler, Stats& stats, Blend blend
 ) {
-  if (glyph.empty() || !glyphTex) {
-    glyph.clear();
-    glyphTex = nullptr;
-    return;
-  }
-  const gpu::Pipeline& pipe =
-    (blend == Blend::Plus && pipes.glyphPlus.native()) ? pipes.glyphPlus : pipes.glyph;
-  pass.setPipeline(pipe);
-  pass.setFragmentTexture(0, glyphTex);
-  pass.setFragmentSampler(0, sampler);
-  constexpr std::size_t kMax = 4096 / sizeof(BlitInstance);
-  std::size_t i = 0;
-  while (i < glyph.size()) {
-    const std::size_t n = std::min(kMax, glyph.size() - i);
-    pass.setBytes(0, glyph.data() + i, sizeof(BlitInstance) * n);
-    pass.draw(6, static_cast<std::uint32_t>(n), 0, 0);
-    stats.draws += 1;
-    stats.instances += static_cast<unsigned>(n);
-    i += n;
-  }
+  drawRun(pass, pipes, sampler, stats, RunKind::Glyph, blend, glyphTex, glyph.data(), glyph.size());
   glyph.clear();
   glyphTex = nullptr;
 }

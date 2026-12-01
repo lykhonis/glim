@@ -28,6 +28,7 @@
 namespace glim::paint {
 
 struct SceneHashCache;
+struct DrawList;
 
 class Renderer {
  public:
@@ -194,18 +195,19 @@ class Renderer {
     gpu::LoadOp load
   );
 #else
-  void encodeGroup(
-    gpu::CommandEncoder& encoder,
+  // Encodes a merged Group into one pass's DrawList, with no GPU calls;
+  // isolates nest their content's list.
+  DrawList buildDrawList(
     const Group& group,
     const Mat4& projection,
     int viewportW,
     int viewportH,
     void* nativeColor,
-    gpu::LoadOp load,
     float pixelRatio,
     Vec2 logicalSize,
     const Mat4& extra = Mat4::identity()
   );
+  void submitList(gpu::CommandEncoder& encoder, const DrawList& list, gpu::LoadOp load);
   // What decides whether a frame repeats the last one drawn.
   struct FrameKey {
     std::uint64_t hash = 0;
