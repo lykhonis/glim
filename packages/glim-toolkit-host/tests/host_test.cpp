@@ -1041,6 +1041,33 @@ int main() {
     assert(lit(true) != lit(false));
   }
 
+  // The layer feed uploads once per image store, and again for a new one:
+  // its id never names another context's image.
+  {
+    namespace host = glim::toolkit::host;
+    host::LayerFeed feed;
+    const std::uint8_t one[4] = {};
+    const auto pass = [&](glim::paint::Context& ctx) {
+      ctx.setSize({64, 64});
+      ctx.beginFrame();
+      host::paintScreen(ctx, glim::toolkit::Block{}, {0, 0, 64, 64}, host::measureEngine(), feed);
+      ctx.finish();
+    };
+    {
+      glim::paint::Context ctx;
+      for (int i = 0; i < 3; ++i) pass(ctx);
+      // Three passes, one upload: the next image takes the second id.
+      assert(feed.id == 1 && ctx.addImage(1, 1, one) == 2);
+    }
+    for (int i = 0; i < 2; ++i) {
+      glim::paint::Context ctx;
+      ctx.addImage(1, 1, one);
+      pass(ctx);
+      const auto board = ctx.images().get(feed.id);
+      assert(board && board->get().width == 64);
+    }
+  }
+
   // pushGlass material maps to the matching paint lens preset.
   {
     using glim::toolkit::GlassMaterial;

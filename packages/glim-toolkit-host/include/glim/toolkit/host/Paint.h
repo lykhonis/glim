@@ -21,12 +21,15 @@ namespace glim {
 namespace toolkit {
 namespace host {
 
+// The checkerboard behind a Layer with no image. Its id belongs to the
+// image store it was added to, so a new store gets its own upload.
 struct LayerFeed {
   std::uint32_t id = 0;
   bool foreign = false;
+  std::uint64_t store = 0;
 
   std::uint32_t ensure(::glim::paint::Context& ctx) {
-    if (id != 0) return id;
+    if (id != 0 && store == ctx.images().serial()) return id;
     constexpr int k = 64;
     static std::uint8_t px[k * k * 4];
     static bool baked = false;
@@ -43,6 +46,7 @@ struct LayerFeed {
       baked = true;
     }
     id = ctx.addImage(k, k, px);
+    store = ctx.images().serial();
     foreign = false;
     return id;
   }

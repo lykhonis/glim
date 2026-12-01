@@ -1,11 +1,17 @@
 #include <glim/paint/Scene.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 
 namespace glim::paint {
 
-ImageStore::ImageStore() : data_(std::make_shared<Data>()) {}
+ImageStore::ImageStore() : data_(std::make_shared<Data>()) {
+  static std::atomic<std::uint64_t> next{1};
+  data_->serial = next.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::uint64_t ImageStore::serial() const { return data_ ? data_->serial : 0; }
 
 std::uint32_t ImageStore::add(int width, int height, const std::uint8_t* rgba) {
   if (!data_ || !rgba || width <= 0 || height <= 0) {

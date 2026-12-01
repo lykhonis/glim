@@ -52,10 +52,14 @@ struct ImageStore {
   );
   void release(std::uint32_t id);
   std::optional<std::reference_wrapper<const StoredImage>> get(std::uint32_t id) const;
+  // Unique per store in the process, shared by its copies: an image id
+  // means the same image only within one serial.
+  std::uint64_t serial() const;
 
  private:
   struct Data {
     std::vector<StoredImage> slots{StoredImage{}};
+    std::uint64_t serial = 0;
   };
   std::shared_ptr<Data> data_;
 };
