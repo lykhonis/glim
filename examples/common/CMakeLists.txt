@@ -26,15 +26,15 @@ function(glim_add_gpu_golden example)
     add_test(NAME ${_t} COMMAND ${_t} "${ARG_GOLDEN}" ${ARG_ARGS})
 endfunction()
 
-# Paint's rotated-world goldens (packages/glim-paint/tests): the harness
-# above is defined after glim-paint, so they register here.
-set(_glim_rotated "${CMAKE_SOURCE_DIR}/packages/glim-paint/tests")
+# Paint's golden scenes (packages/glim-paint/tests/golden_scenes.h): the
+# harness above is defined after glim-paint, so they register here.
+set(_glim_paint_tests "${CMAKE_SOURCE_DIR}/packages/glim-paint/tests")
 foreach(_scene shapes gradients)
     foreach(_ratio 1 2)
         glim_add_gpu_golden(paint-rotated-${_scene}-${_ratio}x
-            GOLDEN "${_glim_rotated}/golden/rotated-${_scene}-${_ratio}x.png"
-            SOURCES "${_glim_rotated}/rotated_gpu_golden.cpp"
-            ARGS ${_scene} ${_ratio})
+            GOLDEN "${_glim_paint_tests}/golden/rotated-${_scene}-${_ratio}x.png"
+            SOURCES "${_glim_paint_tests}/scene_gpu_golden.cpp"
+            ARGS rotated-${_scene} ${_ratio})
     endforeach()
 endforeach()
 

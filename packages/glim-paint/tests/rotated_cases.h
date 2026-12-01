@@ -16,20 +16,12 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
-#include <string_view>
 
 namespace rotated_cases {
 
 constexpr glim::Vec2 kLogical{240, 160};
 
 enum class Scene { Shapes, Gradients };
-
-inline std::optional<Scene> sceneNamed(std::string_view name) {
-  if (name == "shapes") return Scene::Shapes;
-  if (name == "gradients") return Scene::Gradients;
-  return std::nullopt;
-}
 
 inline std::uint32_t checkerImage(glim::paint::Context& ctx) {
   constexpr int kSide = 8;
