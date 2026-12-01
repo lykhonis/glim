@@ -6,6 +6,8 @@ struct Instance {
     colors: array<vec4<f32>, 8>,
     off0_: vec4<f32>,
     off1_: vec4<f32>,
+    radii: vec4<f32>,
+    shape: vec4<f32>,
 }
 
 struct Instances {
@@ -43,38 +45,53 @@ fn main_1() {
     var p: vec2<f32>;
     var indexable: array<vec2<f32>, 6>;
     var inst: Instance;
+    var pad: f32;
+    var local: f32;
     var pos: vec2<f32>;
 
-    let _e29 = gl_VertexIndex_1;
+    let _e34 = gl_VertexIndex_1;
     indexable = array<vec2<f32>, 6>(vec2<f32>(0f, 0f), vec2<f32>(1f, 0f), vec2<f32>(0f, 1f), vec2<f32>(0f, 1f), vec2<f32>(1f, 0f), vec2<f32>(1f, 1f));
-    let _e31 = indexable[_e29];
-    p = _e31;
-    let _e32 = gl_InstanceIndex_1;
-    let _e35 = unnamed.instances[_e32];
-    inst.rect = _e35.rect;
-    inst.grad = _e35.grad;
-    inst.misc = _e35.misc;
-    inst.colors[0i] = _e35.colors[0];
-    inst.colors[1i] = _e35.colors[1];
-    inst.colors[2i] = _e35.colors[2];
-    inst.colors[3i] = _e35.colors[3];
-    inst.colors[4i] = _e35.colors[4];
-    inst.colors[5i] = _e35.colors[5];
-    inst.colors[6i] = _e35.colors[6];
-    inst.colors[7i] = _e35.colors[7];
-    inst.off0_ = _e35.off0_;
-    inst.off1_ = _e35.off1_;
-    let _e65 = inst.rect;
-    let _e67 = p;
-    let _e69 = inst.rect;
-    pos = (_e65.xy + (_e67 * _e69.zw));
-    let _e74 = unnamed_2.projection;
-    let _e75 = pos;
-    unnamed_1.gl_Position = (_e74 * vec4<f32>(_e75.x, _e75.y, 0f, 1f));
-    let _e81 = pos;
-    v_pos = _e81;
-    let _e82 = gl_InstanceIndex_1;
-    v_iid = bitcast<u32>(_e82);
+    let _e36 = indexable[_e34];
+    p = _e36;
+    let _e37 = gl_InstanceIndex_1;
+    let _e40 = unnamed.instances[_e37];
+    inst.rect = _e40.rect;
+    inst.grad = _e40.grad;
+    inst.misc = _e40.misc;
+    inst.colors[0i] = _e40.colors[0];
+    inst.colors[1i] = _e40.colors[1];
+    inst.colors[2i] = _e40.colors[2];
+    inst.colors[3i] = _e40.colors[3];
+    inst.colors[4i] = _e40.colors[4];
+    inst.colors[5i] = _e40.colors[5];
+    inst.colors[6i] = _e40.colors[6];
+    inst.colors[7i] = _e40.colors[7];
+    inst.off0_ = _e40.off0_;
+    inst.off1_ = _e40.off1_;
+    inst.radii = _e40.radii;
+    inst.shape = _e40.shape;
+    let _e75 = inst.shape[1u];
+    if (_e75 > 0.5f) {
+        let _e79 = inst.shape[0u];
+        local = ((_e79 * 0.5f) + 1f);
+    } else {
+        local = 0f;
+    }
+    let _e82 = local;
+    pad = _e82;
+    let _e84 = inst.rect;
+    let _e86 = pad;
+    let _e89 = p;
+    let _e91 = inst.rect;
+    let _e93 = pad;
+    pos = ((_e84.xy - vec2(_e86)) + (_e89 * (_e91.zw + vec2((2f * _e93)))));
+    let _e100 = unnamed_2.projection;
+    let _e101 = pos;
+    unnamed_1.gl_Position = (_e100 * vec4<f32>(_e101.x, _e101.y, 0f, 1f));
+    let _e107 = pos;
+    v_pos = _e107;
+    let _e108 = gl_InstanceIndex_1;
+    v_iid = bitcast<u32>(_e108);
     return;
 }
 

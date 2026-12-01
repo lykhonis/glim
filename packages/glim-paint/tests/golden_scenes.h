@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 
+#include "gradient_cases.h"
 #include "rotated_cases.h"
 
 namespace golden_scenes {
@@ -26,6 +27,21 @@ inline std::optional<Scene> named(std::string_view name) {
   if (name == "rotated-gradients") {
     return Scene{rotated_cases::kLogical, [](glim::paint::Context& ctx) {
                    rotated_cases::record(ctx, rotated_cases::Scene::Gradients);
+                 }};
+  }
+  if (name == "gradient-angles") {
+    return Scene{gradient_cases::kLogical, [](glim::paint::Context& ctx) {
+                   gradient_cases::record(ctx, gradient_cases::Scene::Angles);
+                 }};
+  }
+  if (name == "gradient-isolated") {
+    return Scene{gradient_cases::kLogical, [](glim::paint::Context& ctx) {
+                   gradient_cases::record(ctx, gradient_cases::Scene::Isolated);
+                 }};
+  }
+  if (name == "gradient-clipped") {
+    return Scene{gradient_cases::kLogical, [](glim::paint::Context& ctx) {
+                   gradient_cases::record(ctx, gradient_cases::Scene::Clipped);
                  }};
   }
   return std::nullopt;

@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+
+#include "rounded_coverage.glsl"
 
 struct Instance {
     vec4 rect;
@@ -7,6 +10,8 @@ struct Instance {
     vec4 colors[8];
     vec4 off0;
     vec4 off1;
+    vec4 radii;
+    vec4 shape;
 };
 
 layout(std430, set = 0, binding = 0) readonly buffer Instances {
@@ -22,7 +27,11 @@ layout(location = 0) out vec4 out_color;
 
 void main() {
     const int n = int(inst.misc.w + 0.5);
-    if (n <= 0) {
+    float cov = inst.misc.z;
+    if (inst.shape.y > 0.5) {
+        cov *= roundedShapeCoverage(v_pos, inst.rect, inst.radii, inst.shape.x);
+    }
+    if (n <= 0 || cov <= 0.0) {
         out_color = vec4(0.0);
         return;
     }
@@ -45,5 +54,5 @@ void main() {
         const float f = o1 > o0 ? clamp((t - o0) / (o1 - o0), 0.0, 1.0) : (t >= o1 ? 1.0 : 0.0);
         c = mix(c, inst.colors[i], f);
     }
-    out_color = c * inst.misc.z;
+    out_color = c * cov;
 }

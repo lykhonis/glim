@@ -53,6 +53,8 @@ struct Instance
     spvUnsafeArray<float4, 8> colors;
     float4 off0;
     float4 off1;
+    float4 radii;
+    float4 shape;
 };
 
 struct Instance_1
@@ -63,6 +65,8 @@ struct Instance_1
     float4 colors[8];
     float4 off0;
     float4 off1;
+    float4 radii;
+    float4 shape;
 };
 
 struct Instances
@@ -84,7 +88,7 @@ struct vs_main_out
     float4 gl_Position [[position]];
 };
 
-vertex vs_main_out vs_main(const device Instances& _39 [[buffer(0)]], const device Uniforms& _101 [[buffer(1)]], uint gl_VertexIndex [[vertex_id]], uint gl_InstanceIndex [[instance_id]])
+vertex vs_main_out vs_main(const device Instances& _39 [[buffer(0)]], const device Uniforms& _130 [[buffer(1)]], uint gl_VertexIndex [[vertex_id]], uint gl_InstanceIndex [[instance_id]])
 {
     vs_main_out out = {};
     float2 p = _19[int(gl_VertexIndex)];
@@ -102,8 +106,20 @@ vertex vs_main_out vs_main(const device Instances& _39 [[buffer(0)]], const devi
     inst.colors[7] = _39.instances[int(gl_InstanceIndex)].colors[7];
     inst.off0 = _39.instances[int(gl_InstanceIndex)].off0;
     inst.off1 = _39.instances[int(gl_InstanceIndex)].off1;
-    float2 pos = inst.rect.xy + (p * inst.rect.zw);
-    out.gl_Position = _101.projection * float4(pos, 0.0, 1.0);
+    inst.radii = _39.instances[int(gl_InstanceIndex)].radii;
+    inst.shape = _39.instances[int(gl_InstanceIndex)].shape;
+    float _95;
+    if (inst.shape.y > 0.5)
+    {
+        _95 = (inst.shape.x * 0.5) + 1.0;
+    }
+    else
+    {
+        _95 = 0.0;
+    }
+    float pad = _95;
+    float2 pos = (inst.rect.xy - float2(pad)) + (p * (inst.rect.zw + float2(2.0 * pad)));
+    out.gl_Position = _130.projection * float4(pos, 0.0, 1.0);
     out.v_pos = pos;
     out.v_iid = uint(int(gl_InstanceIndex));
     return out;

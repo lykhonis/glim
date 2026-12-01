@@ -104,6 +104,11 @@ PlateInstance makePlate(
   int n
 );
 Renderer::GradientInstance gradientInstance(const GradientQuad& q);
+// A gradient rounded rect, filled (strokeWidth 0) or stroked, as one
+// analytic instance; nullopt when it paints nothing.
+std::optional<Renderer::GradientInstance> roundedGradientInstance(
+  const Rect& rect, Radius radius, float strokeWidth, const Matter& matter
+);
 // Composites an isolate's frame target in an open pass: through warp when
 // the group is perspective-transformed or faded (and the backend has the
 // pipeline), else as the rect blit.

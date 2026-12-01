@@ -6,6 +6,8 @@ struct Instance {
     colors: array<vec4<f32>, 8>,
     off0_: vec4<f32>,
     off1_: vec4<f32>,
+    radii: vec4<f32>,
+    shape: vec4<f32>,
 }
 
 struct Instances {
@@ -15,12 +17,172 @@ struct Instances {
 @group(0) @binding(0) 
 var<storage> unnamed: Instances;
 var<private> v_iid_1: u32;
-var<private> out_color: vec4<f32>;
 var<private> v_pos_1: vec2<f32>;
+var<private> out_color: vec4<f32>;
+
+fn roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b(p: ptr<function, vec2<f32>>, rect: ptr<function, vec4<f32>>, radii: ptr<function, vec4<f32>>) -> f32 {
+    var center: vec2<f32>;
+    var b: vec2<f32>;
+    var q: vec2<f32>;
+    var r: f32;
+    var d: vec2<f32>;
+    var outside: f32;
+    var phi_55_: bool;
+    var phi_69_: bool;
+    var phi_83_: bool;
+
+    let _e34 = (*rect);
+    let _e36 = (*rect);
+    center = (_e34.xy + (_e36.zw * 0.5f));
+    let _e40 = (*rect);
+    b = (_e40.zw * 0.5f);
+    let _e43 = (*p);
+    let _e44 = center;
+    q = (_e43 - _e44);
+    r = 0f;
+    let _e47 = q[0u];
+    let _e48 = (_e47 < 0f);
+    phi_55_ = _e48;
+    if _e48 {
+        let _e50 = q[1u];
+        phi_55_ = (_e50 < 0f);
+    }
+    let _e53 = phi_55_;
+    if _e53 {
+        let _e55 = (*radii)[0u];
+        r = _e55;
+    } else {
+        let _e57 = q[0u];
+        let _e58 = (_e57 >= 0f);
+        phi_69_ = _e58;
+        if _e58 {
+            let _e60 = q[1u];
+            phi_69_ = (_e60 < 0f);
+        }
+        let _e63 = phi_69_;
+        if _e63 {
+            let _e65 = (*radii)[1u];
+            r = _e65;
+        } else {
+            let _e67 = q[0u];
+            let _e68 = (_e67 < 0f);
+            phi_83_ = _e68;
+            if _e68 {
+                let _e70 = q[1u];
+                phi_83_ = (_e70 >= 0f);
+            }
+            let _e73 = phi_83_;
+            if _e73 {
+                let _e75 = (*radii)[2u];
+                r = _e75;
+            } else {
+                let _e77 = (*radii)[3u];
+                r = _e77;
+            }
+        }
+    }
+    let _e78 = q;
+    let _e80 = b;
+    let _e82 = r;
+    d = ((abs(_e78) - _e80) + vec2(_e82));
+    let _e85 = d;
+    let _e89 = d[0u];
+    let _e91 = d[1u];
+    let _e95 = r;
+    outside = ((length(max(_e85, vec2<f32>(0f, 0f))) + min(max(_e89, _e91), 0f)) - _e95);
+    let _e97 = outside;
+    return clamp((0.5f - _e97), 0f, 1f);
+}
+
+fn roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b(p_1: ptr<function, vec2<f32>>, rect_1: ptr<function, vec4<f32>>, radii_1: ptr<function, vec4<f32>>, strokeWidth: ptr<function, f32>) -> f32 {
+    var param: vec2<f32>;
+    var param_1: vec4<f32>;
+    var param_2: vec4<f32>;
+    var halfw: f32;
+    var outer: vec4<f32>;
+    var outerCov: f32;
+    var param_3: vec2<f32>;
+    var param_4: vec4<f32>;
+    var param_5: vec4<f32>;
+    var innerSize: vec2<f32>;
+    var inner: vec4<f32>;
+    var irad: vec4<f32>;
+    var param_6: vec2<f32>;
+    var param_7: vec4<f32>;
+    var param_8: vec4<f32>;
+    var phi_178_: bool;
+
+    let _e44 = (*strokeWidth);
+    if (_e44 <= 0f) {
+        let _e46 = (*p_1);
+        param = _e46;
+        let _e47 = (*rect_1);
+        param_1 = _e47;
+        let _e48 = (*radii_1);
+        param_2 = _e48;
+        let _e49 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param), (&param_1), (&param_2));
+        return _e49;
+    }
+    let _e50 = (*strokeWidth);
+    halfw = (_e50 * 0.5f);
+    let _e52 = (*rect_1);
+    let _e54 = halfw;
+    let _e56 = (_e52.xy - vec2(_e54));
+    let _e57 = (*rect_1);
+    let _e59 = (*strokeWidth);
+    let _e61 = (_e57.zw + vec2(_e59));
+    outer = vec4<f32>(_e56.x, _e56.y, _e61.x, _e61.y);
+    let _e67 = (*radii_1);
+    let _e68 = halfw;
+    let _e71 = (*p_1);
+    param_3 = _e71;
+    let _e72 = outer;
+    param_4 = _e72;
+    param_5 = (_e67 + vec4(_e68));
+    let _e73 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_3), (&param_4), (&param_5));
+    outerCov = _e73;
+    let _e74 = (*rect_1);
+    let _e76 = (*strokeWidth);
+    innerSize = (_e74.zw - vec2(_e76));
+    let _e80 = innerSize[0u];
+    let _e81 = (_e80 <= 0f);
+    phi_178_ = _e81;
+    if !(_e81) {
+        let _e84 = innerSize[1u];
+        phi_178_ = (_e84 <= 0f);
+    }
+    let _e87 = phi_178_;
+    if _e87 {
+        let _e88 = outerCov;
+        return _e88;
+    }
+    let _e89 = (*rect_1);
+    let _e91 = halfw;
+    let _e93 = (_e89.xy + vec2(_e91));
+    let _e94 = innerSize;
+    inner = vec4<f32>(_e93.x, _e93.y, _e94.x, _e94.y);
+    let _e100 = (*radii_1);
+    let _e101 = halfw;
+    irad = max((_e100 - vec4(_e101)), vec4<f32>(0f, 0f, 0f, 0f));
+    let _e105 = outerCov;
+    let _e106 = (*p_1);
+    param_6 = _e106;
+    let _e107 = inner;
+    param_7 = _e107;
+    let _e108 = irad;
+    param_8 = _e108;
+    let _e109 = roundedRectCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b((&param_6), (&param_7), (&param_8));
+    return max(0f, (_e105 - _e109));
+}
 
 fn main_1() {
     var n: i32;
-    var d: vec2<f32>;
+    var cov: f32;
+    var param_9: vec2<f32>;
+    var param_10: vec4<f32>;
+    var param_11: vec4<f32>;
+    var param_12: f32;
+    var d_1: vec2<f32>;
     var denom: f32;
     var t: f32;
     var local: f32;
@@ -34,130 +196,151 @@ fn main_1() {
     var f: f32;
     var local_4: f32;
 
-    let _e36 = v_iid_1;
-    let _e41 = unnamed.instances[_e36].misc[3u];
-    n = i32((_e41 + 0.5f));
-    let _e44 = n;
-    if (_e44 <= 0i) {
+    let _e44 = v_iid_1;
+    let _e49 = unnamed.instances[_e44].misc[3u];
+    n = i32((_e49 + 0.5f));
+    let _e52 = v_iid_1;
+    let _e57 = unnamed.instances[_e52].misc[2u];
+    cov = _e57;
+    let _e58 = v_iid_1;
+    let _e63 = unnamed.instances[_e58].shape[1u];
+    if (_e63 > 0.5f) {
+        let _e65 = v_iid_1;
+        let _e66 = v_iid_1;
+        let _e67 = v_iid_1;
+        let _e68 = v_pos_1;
+        param_9 = _e68;
+        let _e72 = unnamed.instances[_e65].rect;
+        param_10 = _e72;
+        let _e76 = unnamed.instances[_e66].radii;
+        param_11 = _e76;
+        let _e81 = unnamed.instances[_e67].shape[0u];
+        param_12 = _e81;
+        let _e82 = roundedShapeCoverage_u0028_vf2_u003b_vf4_u003b_vf4_u003b_f1_u003b((&param_9), (&param_10), (&param_11), (&param_12));
+        let _e83 = cov;
+        cov = (_e83 * _e82);
+    }
+    let _e85 = n;
+    let _e87 = cov;
+    if ((_e85 <= 0i) || (_e87 <= 0f)) {
         out_color = vec4<f32>(0f, 0f, 0f, 0f);
         return;
     }
-    let _e46 = v_iid_1;
-    let _e51 = unnamed.instances[_e46].misc[0u];
-    if (_e51 < 0.5f) {
-        let _e53 = v_iid_1;
-        let _e57 = unnamed.instances[_e53].grad;
-        let _e59 = v_iid_1;
-        let _e63 = unnamed.instances[_e59].grad;
-        d = (_e57.zw - _e63.xy);
-        let _e66 = d;
-        let _e67 = d;
-        denom = dot(_e66, _e67);
-        let _e69 = denom;
-        if (_e69 > 0.00000001f) {
-            let _e71 = v_pos_1;
-            let _e72 = v_iid_1;
-            let _e76 = unnamed.instances[_e72].grad;
-            let _e79 = d;
-            let _e81 = denom;
-            local = (dot((_e71 - _e76.xy), _e79) / _e81);
+    let _e90 = v_iid_1;
+    let _e95 = unnamed.instances[_e90].misc[0u];
+    if (_e95 < 0.5f) {
+        let _e97 = v_iid_1;
+        let _e101 = unnamed.instances[_e97].grad;
+        let _e103 = v_iid_1;
+        let _e107 = unnamed.instances[_e103].grad;
+        d_1 = (_e101.zw - _e107.xy);
+        let _e110 = d_1;
+        let _e111 = d_1;
+        denom = dot(_e110, _e111);
+        let _e113 = denom;
+        if (_e113 > 0.00000001f) {
+            let _e115 = v_pos_1;
+            let _e116 = v_iid_1;
+            let _e120 = unnamed.instances[_e116].grad;
+            let _e123 = d_1;
+            let _e125 = denom;
+            local = (dot((_e115 - _e120.xy), _e123) / _e125);
         } else {
             local = 0f;
         }
-        let _e83 = local;
-        t = _e83;
+        let _e127 = local;
+        t = _e127;
     } else {
-        let _e84 = v_iid_1;
-        let _e89 = unnamed.instances[_e84].misc[1u];
-        if (_e89 > 0.000001f) {
-            let _e91 = v_pos_1;
-            let _e92 = v_iid_1;
-            let _e96 = unnamed.instances[_e92].grad;
-            let _e100 = v_iid_1;
-            let _e105 = unnamed.instances[_e100].misc[1u];
-            local_1 = (length((_e91 - _e96.xy)) / _e105);
+        let _e128 = v_iid_1;
+        let _e133 = unnamed.instances[_e128].misc[1u];
+        if (_e133 > 0.000001f) {
+            let _e135 = v_pos_1;
+            let _e136 = v_iid_1;
+            let _e140 = unnamed.instances[_e136].grad;
+            let _e144 = v_iid_1;
+            let _e149 = unnamed.instances[_e144].misc[1u];
+            local_1 = (length((_e135 - _e140.xy)) / _e149);
         } else {
             local_1 = 0f;
         }
-        let _e107 = local_1;
-        t = _e107;
+        let _e151 = local_1;
+        t = _e151;
     }
-    let _e108 = t;
-    t = clamp(_e108, 0f, 1f);
-    let _e110 = v_iid_1;
-    let _e115 = unnamed.instances[_e110].colors[0i];
-    c = _e115;
+    let _e152 = t;
+    t = clamp(_e152, 0f, 1f);
+    let _e154 = v_iid_1;
+    let _e159 = unnamed.instances[_e154].colors[0i];
+    c = _e159;
     i = 1i;
     loop {
-        let _e116 = i;
-        if (_e116 < 8i) {
-            let _e118 = i;
-            let _e119 = n;
-            if (_e118 >= _e119) {
+        let _e160 = i;
+        if (_e160 < 8i) {
+            let _e162 = i;
+            let _e163 = n;
+            if (_e162 >= _e163) {
                 break;
             }
-            let _e121 = i;
-            if (_e121 <= 4i) {
-                let _e123 = v_iid_1;
-                let _e124 = i;
-                let _e130 = unnamed.instances[_e123].off0_[(_e124 - 1i)];
-                local_2 = _e130;
+            let _e165 = i;
+            if (_e165 <= 4i) {
+                let _e167 = v_iid_1;
+                let _e168 = i;
+                let _e174 = unnamed.instances[_e167].off0_[(_e168 - 1i)];
+                local_2 = _e174;
             } else {
-                let _e131 = v_iid_1;
-                let _e132 = i;
-                let _e138 = unnamed.instances[_e131].off1_[(_e132 - 5i)];
-                local_2 = _e138;
+                let _e175 = v_iid_1;
+                let _e176 = i;
+                let _e182 = unnamed.instances[_e175].off1_[(_e176 - 5i)];
+                local_2 = _e182;
             }
-            let _e139 = local_2;
-            o0_ = _e139;
-            let _e140 = i;
-            if (_e140 < 4i) {
-                let _e142 = v_iid_1;
-                let _e143 = i;
-                let _e148 = unnamed.instances[_e142].off0_[_e143];
-                local_3 = _e148;
+            let _e183 = local_2;
+            o0_ = _e183;
+            let _e184 = i;
+            if (_e184 < 4i) {
+                let _e186 = v_iid_1;
+                let _e187 = i;
+                let _e192 = unnamed.instances[_e186].off0_[_e187];
+                local_3 = _e192;
             } else {
-                let _e149 = v_iid_1;
-                let _e150 = i;
-                let _e156 = unnamed.instances[_e149].off1_[(_e150 - 4i)];
-                local_3 = _e156;
+                let _e193 = v_iid_1;
+                let _e194 = i;
+                let _e200 = unnamed.instances[_e193].off1_[(_e194 - 4i)];
+                local_3 = _e200;
             }
-            let _e157 = local_3;
-            o1_ = _e157;
-            let _e158 = o1_;
-            let _e159 = o0_;
-            if (_e158 > _e159) {
-                let _e161 = t;
-                let _e162 = o0_;
-                let _e164 = o1_;
-                let _e165 = o0_;
-                local_4 = clamp(((_e161 - _e162) / (_e164 - _e165)), 0f, 1f);
+            let _e201 = local_3;
+            o1_ = _e201;
+            let _e202 = o1_;
+            let _e203 = o0_;
+            if (_e202 > _e203) {
+                let _e205 = t;
+                let _e206 = o0_;
+                let _e208 = o1_;
+                let _e209 = o0_;
+                local_4 = clamp(((_e205 - _e206) / (_e208 - _e209)), 0f, 1f);
             } else {
-                let _e169 = t;
-                let _e170 = o1_;
-                local_4 = select(0f, 1f, (_e169 >= _e170));
+                let _e213 = t;
+                let _e214 = o1_;
+                local_4 = select(0f, 1f, (_e213 >= _e214));
             }
-            let _e173 = local_4;
-            f = _e173;
-            let _e174 = c;
-            let _e175 = v_iid_1;
-            let _e176 = i;
-            let _e181 = unnamed.instances[_e175].colors[_e176];
-            let _e182 = f;
-            c = mix(_e174, _e181, vec4(_e182));
+            let _e217 = local_4;
+            f = _e217;
+            let _e218 = c;
+            let _e219 = v_iid_1;
+            let _e220 = i;
+            let _e225 = unnamed.instances[_e219].colors[_e220];
+            let _e226 = f;
+            c = mix(_e218, _e225, vec4(_e226));
             continue;
         } else {
             break;
         }
         continuing {
-            let _e185 = i;
-            i = (_e185 + 1i);
+            let _e229 = i;
+            i = (_e229 + 1i);
         }
     }
-    let _e187 = c;
-    let _e188 = v_iid_1;
-    let _e193 = unnamed.instances[_e188].misc[2u];
-    out_color = (_e187 * _e193);
+    let _e231 = c;
+    let _e232 = cov;
+    out_color = (_e231 * _e232);
     return;
 }
 

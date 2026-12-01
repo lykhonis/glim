@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- GPU: a gradient-filled or gradient-stroked rounded rect draws as one analytic gradient instance (the rounded rect's coverage times the gradient, linear or radial, up to 8 stops) instead of hundreds of CPU coverage strips; rotated worlds, rounded clips and strokes around an empty rect keep strips.
 - GPU clip scissor: a clip edge on a device pixel no longer leaks one row or column of instance-drawn shapes (rounded rects, images, text) past it; float error from the projection round trip is snapped away.
 - Paint tests: golden scenes are registered by name in one table (`tests/golden_scenes.h`) and run by one software and one GPU test program; the rotated-world goldens are unchanged.
 - Paint GPU internals, no pixel change: the rounded-rect coverage shader lives in one GLSL include (`rounded_coverage.glsl`), and the scene and packet encoders build gradient instances through one function.

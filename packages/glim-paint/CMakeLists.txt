@@ -182,6 +182,11 @@ if(GLIM_HOST_TESTS)
         target_link_libraries(glim-clip-gpu-test PRIVATE glim::paint-gpu ${_glim_headless_gpu})
         glim_test_defaults(glim-clip-gpu-test)
         add_test(NAME glim-clip-gpu-test COMMAND glim-clip-gpu-test)
+
+        add_executable(glim-gradient-gpu-test tests/gradient_gpu_test.cpp)
+        target_link_libraries(glim-gradient-gpu-test PRIVATE glim::paint-gpu ${_glim_headless_gpu})
+        glim_test_defaults(glim-gradient-gpu-test)
+        add_test(NAME glim-gradient-gpu-test COMMAND glim-gradient-gpu-test)
     endif()
 
     add_executable(glim-perf-test tests/perf_test.cpp)
@@ -217,6 +222,13 @@ if(GLIM_HOST_TESTS)
             add_test(NAME glim-rotated-${_scene}-${_ratio}x-golden
                      COMMAND glim-scene-golden rotated-${_scene} ${_ratio}
                              "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/rotated-${_scene}-${_ratio}x.png")
+        endforeach()
+    endforeach()
+    foreach(_scene angles isolated clipped)
+        foreach(_ratio 1 2)
+            add_test(NAME glim-gradient-${_scene}-${_ratio}x-golden
+                     COMMAND glim-scene-golden gradient-${_scene} ${_ratio}
+                             "${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/gradient-${_scene}-${_ratio}x.png")
         endforeach()
     endforeach()
 

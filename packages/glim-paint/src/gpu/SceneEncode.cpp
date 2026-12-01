@@ -9,6 +9,7 @@
 
 #include "../GroupOrder.h"
 #include "../Strip.h"
+#include "../StripRows.h"
 #include "Isolates.h"
 
 namespace glim::paint {
@@ -16,6 +17,25 @@ namespace glim::paint {
 namespace {
 
 constexpr unsigned kWarmupSubmitFrames = 30;
+
+// The rounded-rect instance needs a rect with area: a stroke around an
+// empty rect (a line) keeps strips.
+bool instanceCovers(const Rect& rect) { return rect.size.x > 0.f && rect.size.y > 0.f; }
+
+// The scissor cuts an instance to a sharp clip; a rounded clip's corners
+// need strips. Like span quads, it rounds a fractional clip edge to whole
+// pixels where the CPU blends the partial one.
+bool scissorClips(const ClipState& clip) { return !clip.active || sharp(clip.radius); }
+
+// Whether a rounded rect's antialiased bounds reach into the clip rect.
+bool overlaps(const Rect& rect, float strokeWidth, const Rect& clipRect) {
+  const float pad = strokeWidth * 0.5f + 1.f;
+  const Rect bounds{
+    {rect.origin.x - pad, rect.origin.y - pad}, {rect.size.x + 2.f * pad, rect.size.y + 2.f * pad}
+  };
+  const Rect hit = intersectRect(bounds, clipRect);
+  return hit.size.x > 0.f && hit.size.y > 0.f;
+}
 
 }  // namespace
 
@@ -121,15 +141,18 @@ void Renderer::encodeGroup(
     inst.color[3] = q.a;
     batch_.solid.push_back(inst);
   };
-  auto addGradient = [this, &pass, &activeBlend](const GradientQuad& q) {
-    if (q.w <= 0.f || q.h <= 0.f || q.coverage <= 1e-4f || q.stopCount == 0) {
-      return;
-    }
+  auto pushGradient = [this, &pass, &activeBlend](const GradientInstance& inst) {
     batch_.flushSolid(pass, pipes_, stats_, activeBlend);
     batch_.flushRounded(pass, pipes_, stats_, activeBlend);
     batch_.flushBlit(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
     batch_.flushGlyph(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
-    batch_.gradient.push_back(gradientInstance(q));
+    batch_.gradient.push_back(inst);
+  };
+  auto addGradient = [&pushGradient](const GradientQuad& q) {
+    if (q.w <= 0.f || q.h <= 0.f || q.coverage <= 1e-4f || q.stopCount == 0) {
+      return;
+    }
+    pushGradient(gradientInstance(q));
   };
   auto addBlit = [this, &pass, &activeBlend](const BlitQuad& q) {
     void* tex = textures_.get(q.imageId);
@@ -224,8 +247,43 @@ void Renderer::encodeGroup(
     ensureBlend(g.params.blend);
     flushActive(activeBlend);
     scissorFor(clip);
+    const auto addRoundedGradient = [&clip, &pushGradient, &addGradient](
+                                      const Shape& xf,
+                                      const Rect& rect,
+                                      const Radius& radius,
+                                      float strokeWidth,
+                                      const Matter& matter
+                                    ) {
+      if (!instanceCovers(rect) || !scissorClips(clip)) {
+        std::vector<Quad> unused;
+        std::vector<BlitQuad> unusedBlits;
+        std::vector<GradientQuad> grads;
+        appendShape(unused, unusedBlits, grads, xf, clip);
+        for (const GradientQuad& g : grads) {
+          addGradient(g);
+        }
+        return;
+      }
+      if (clip.active && !overlaps(rect, strokeWidth, clip.rect)) {
+        return;
+      }
+      if (const std::optional<GradientInstance> inst =
+            roundedGradientInstance(rect, radius, strokeWidth, matter)) {
+        pushGradient(*inst);
+      }
+    };
     const auto addRounded =
-      [this, &pass, &clip, &addQuad, &addGradient, &activeBlend](const Shape& xf) {
+      [this, &pass, &clip, &addQuad, &addRoundedGradient, &activeBlend](const Shape& xf) {
+        if (const auto* r = std::get_if<FillRounded>(&xf); r && r->matter.isGradient()) {
+          addRoundedGradient(xf, r->rect, r->radius, 0.f, r->matter);
+          return;
+        }
+        if (const auto* st = std::get_if<Stroke>(&xf); st && st->matter.isGradient()) {
+          if (st->width > kEps) {
+            addRoundedGradient(xf, st->rect, st->radius, st->width, st->matter);
+          }
+          return;
+        }
         batch_.flushBlit(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
         batch_.flushGlyph(pass, pipes_, device_.nativeSampler(), stats_, activeBlend);
         batch_.flushGradient(pass, pipes_, stats_, activeBlend);
@@ -246,16 +304,6 @@ void Renderer::encodeGroup(
             strokeWidth = st->width;
           }
           if (!rect || !radius || !matter) {
-            return;
-          }
-          if (matter->isGradient()) {
-            std::vector<Quad> unused;
-            std::vector<BlitQuad> unusedBlits;
-            std::vector<GradientQuad> grads;
-            appendShape(unused, unusedBlits, grads, xf, clip);
-            for (const GradientQuad& g : grads) {
-              addGradient(g);
-            }
             return;
           }
           inst.rect[0] = rect->origin.x;

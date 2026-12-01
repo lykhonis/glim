@@ -1,5 +1,6 @@
 #include <glim/paint/Renderer.h>
 
+#include "../Strip.h"
 #include "Isolates.h"
 
 #include <algorithm>
@@ -104,6 +105,25 @@ Renderer::GradientInstance gradientInstance(const GradientQuad& q) {
     inst.colors[i * 4 + 3] = q.a[i];
     inst.offsets[i] = q.offsets[i];
   }
+  return inst;
+}
+
+std::optional<Renderer::GradientInstance> roundedGradientInstance(
+  const Rect& rect, Radius radius, float strokeWidth, const Matter& matter
+) {
+  const std::optional<GradientQuad> q =
+    gradientQuad(rect.origin.x, rect.origin.y, rect.size.x, rect.size.y, 1.f, matter);
+  if (!q) {
+    return std::nullopt;
+  }
+  Renderer::GradientInstance inst = gradientInstance(*q);
+  const Radius r = clampRadius(rect, radius);
+  inst.radii[0] = r.lt;
+  inst.radii[1] = r.rt;
+  inst.radii[2] = r.lb;
+  inst.radii[3] = r.rb;
+  inst.shape[0] = strokeWidth;
+  inst.shape[1] = 1.f;
   return inst;
 }
 

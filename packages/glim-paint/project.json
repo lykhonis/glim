@@ -26,7 +26,7 @@
       "options": {
         "preset": "macos-metal-debug",
         "target": "glim-scene-golden",
-        "ctestRegex": "^glim-rotated-.*-golden$",
+        "ctestRegex": "^glim-(rotated|gradient)-.*-golden$",
         "ctestEnv": { "GLIM_GOLDEN_UPDATE": "1" }
       }
     },

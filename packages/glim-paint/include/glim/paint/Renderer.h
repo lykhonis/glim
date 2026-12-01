@@ -81,6 +81,10 @@ class Renderer {
     float misc[4];
     float colors[32];
     float offsets[8];
+    // A span leaves these zero. A shape sets shape[1] = 1: rect is a
+    // rounded rect with radii (lt, rt, lb, rb), stroked when shape[0] > 0.
+    float radii[4];
+    float shape[4];
   };
   struct Pipelines {
     bool ensure(gpu::Device& device);
