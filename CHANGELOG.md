@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Tests: the infotainment GPU golden's band is 660000 channels over delta 2 (was 620000), covering Vulkan on lavapipe (639014) as well as Metal (602089); max delta 154 on both, limit 160 unchanged.
 - CI: the Android toolkit size budget is 6.25 MB (was 6.00). It stood at 5.99 MB, and `onKey`, the OS accessibility prefs and the coming blur tags add about 0.10 MB.
 - README: the examples table shows classic, a looping preview recorded headless with the probe (`--probe`, GPU snapshots every 50 ms): the Dock magnifying and bouncing, the Notes window sliding behind the mirrored shelf, and a menu.
 - `TestApp::pointer(PointerPhase, x, y)` steps the pointer headless: an unpressed move hovers, a move between `Down` and `Up` drags. The probe takes it as `move X Y`, `down X Y` and `up X Y`, so a probe script can hover and drag, not only tap. `tap` delivers through the same steps.
