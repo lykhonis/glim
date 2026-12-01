@@ -387,7 +387,7 @@ int run(
 
   window.setTextInputCallback([&](const shell::TextInputChange& change) {
     auto [tree, box] = buildFresh(window.size());
-    if (screen.text(tree, box, toolkitText(change), active)) invalidate();
+    if (applyTextInput(screen, tree, box, change, active)) invalidate();
   });
   window.setEventCallback([&](const shell::Event& e) {
     using T = shell::EventType;

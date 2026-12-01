@@ -49,7 +49,9 @@ std::string& clip() {
   static std::string text;
   return text;
 }
-glim::shell::ClipboardText readClip() {
+glim::shell::ClipboardText readClip(glim::shell::ClipboardSource source
+) {
+  if (source != glim::shell::ClipboardSource::Clipboard) return {};
   return {
     clip().empty() ? glim::shell::ClipboardStatus::Empty
                    : glim::shell::ClipboardStatus::Ok,

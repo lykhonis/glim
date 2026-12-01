@@ -4,7 +4,7 @@
 // Unsupported and can say so.
 namespace glim::shell {
 
-ClipboardText readClipboard() { return {}; }
+ClipboardText readClipboard(ClipboardSource) { return {}; }
 
 ClipboardStatus writeClipboard(std::string_view) { return ClipboardStatus::Unsupported; }
 

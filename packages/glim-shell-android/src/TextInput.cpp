@@ -1,5 +1,4 @@
 #include <android/input.h>
-#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/TextKeys.h>
@@ -88,7 +87,7 @@ void deleteSurrounding(JNIEnv*, jclass, jint before, jint after) {
 
 // Hardware keys reach native code through the input queue, and keys an
 // IME passes on through its InputConnection; both map here.
-std::optional<TextKeyCommand> keyCommand(int32_t keyCode, int32_t metaState) {
+std::optional<TextInputChange> keyCommand(int32_t keyCode, int32_t metaState) {
   const std::optional<TextKey> key = detail::textKey(keyCode);
   if (!key) return std::nullopt;
   return textKeyCommand(
@@ -102,36 +101,25 @@ std::optional<TextKeyCommand> keyCommand(int32_t keyCode, int32_t metaState) {
   );
 }
 
-void postKey(const TextKeyCommand& command) {
-  post([command](const TextInputState& s) { return textKeyEdits(s, command); });
+void postChange(TextInputChange change) {
+  post([change = std::move(change)](const TextInputState&) {
+    return std::vector<TextInputChange>{change};
+  });
 }
 
 jboolean key(JNIEnv*, jclass, jint keyCode, jint metaState) {
-  const std::optional<TextKeyCommand> command = keyCommand(keyCode, metaState);
-  if (command) postKey(*command);
+  const std::optional<TextInputChange> command = keyCommand(keyCode, metaState);
+  if (command) postChange(*command);
   return command ? JNI_TRUE : JNI_FALSE;
 }
 
-void selectAll(JNIEnv*, jclass) {
-  post([](const TextInputState&) {
-    return std::vector<TextInputChange>{{.op = TextInputOp::SelectAll}};
-  });
-}
+void selectAll(JNIEnv*, jclass) { postChange({.op = TextInputOp::SelectAll}); }
 
-void cut(JNIEnv*, jclass) {
-  post([](const TextInputState& s) { return cutSelection(s); });
-}
+void cut(JNIEnv*, jclass) { postChange({.op = TextInputOp::Cut}); }
 
-void copy(JNIEnv*, jclass) {
-  post([](const TextInputState& s) {
-    copySelection(s);
-    return std::vector<TextInputChange>{};
-  });
-}
+void copy(JNIEnv*, jclass) { postChange({.op = TextInputOp::Copy}); }
 
-void paste(JNIEnv*, jclass) {
-  post([](const TextInputState&) { return pasteClipboard(); });
-}
+void paste(JNIEnv*, jclass) { postChange({.op = TextInputOp::Paste}); }
 
 // App classes are not visible to FindClass off the UI thread; the
 // activity's class loader finds them.
@@ -177,8 +165,8 @@ void publishToJava(JNIEnv* env, jobject activity, const TextInputState& s) {
 
 bool detail::editKey(int32_t action, int32_t keyCode, int32_t metaState) {
   if (!ime().state.active) return false;
-  const std::optional<TextKeyCommand> command = keyCommand(keyCode, metaState);
-  if (command && action == AKEY_EVENT_ACTION_DOWN) postKey(*command);
+  const std::optional<TextInputChange> command = keyCommand(keyCode, metaState);
+  if (command && action == AKEY_EVENT_ACTION_DOWN) postChange(*command);
   return command.has_value();
 }
 

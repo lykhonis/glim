@@ -55,8 +55,9 @@ int main() {
     State<TextEdit> value = rootScope(e).state("name", TextEdit{});
     Screen screen;
     glim::shell::TextInputState published;
+    bool secure = false;
     const auto build = [&] {
-      return column(pad(20), textField({.value = value, .width = 240}));
+      return column(pad(20), textField({.value = value, .width = 240, .rules = {.secure = secure}}));
     };
     const auto publish = [&] {
       Block tree = build();
@@ -67,7 +68,7 @@ int main() {
     window.setTextInputCallback([&](const glim::shell::TextInputChange& change) {
       Block tree = build();
       const Box box = e.place(tree, {0, 480, 0, 320});
-      screen.text(tree, box, host::toolkitText(change), e);
+      host::applyTextInput(screen, tree, box, change, e);
       publish();
     });
     NSView<NSTextInputClient>* view = (__bridge NSView<NSTextInputClient>*)window.nativeView();
@@ -180,7 +181,8 @@ int main() {
     // A secure field neither copies nor cuts, with a live selection behind it.
     expect(shortcut(@"a", 0) && value->selection.length > 0, "select all before the secure check");
     [board clearContents];
-    window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
+    secure = true;
+    publish();
     NSMenuItem* copyItem = menuItem(@"c", NSEventModifierFlagCommand);
     expect(![(id)view validateMenuItem:copyItem], "secure copy is disabled");
     [view tryToPerform:@selector(copy:) with:nil];
@@ -199,6 +201,7 @@ int main() {
     }
     expect(view.window.keyWindow, "the window is key");
     expect(IsSecureEventInputEnabled(), "a focused secure field holds secure input");
+    secure = false;
     publish();
     expect(!IsSecureEventInputEnabled(), "a plain field releases secure input");
     window.setTextInput({.active = false, .secure = true});

@@ -4,7 +4,8 @@
 
 namespace glim::shell {
 
-ClipboardText readClipboard() {
+ClipboardText readClipboard(ClipboardSource source) {
+  if (source != ClipboardSource::Clipboard) return {};
   NSString* text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
   if (!text) return {ClipboardStatus::Empty, {}};
   return {ClipboardStatus::Ok, text.UTF8String};

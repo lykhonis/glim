@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glim/math.h>
+#include <glim/shell/Clipboard.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -31,6 +32,11 @@ enum class TextInputOp : std::uint8_t {
   Redo,
   // The platform set the selection (UIKit, Android, the browser).
   Select,
+  // The platform's clipboard edits. The toolkit decides what each takes
+  // and gives; the shell only asks.
+  Cut,
+  Copy,
+  Paste,
 };
 
 // How far a move or delete reaches.
@@ -38,13 +44,14 @@ enum class TextInputUnit : std::uint8_t { Character, Word, Line, Document };
 
 // What the platform's text input client asks of the focused field. Mark
 // carries its selection relative to the marked text; extend grows the
-// selection instead of moving the caret.
+// selection instead of moving the caret; source is where Paste reads.
 struct TextInputChange {
   TextInputOp op = TextInputOp::Insert;
   std::string text;
   TextInputRange selection;
   TextInputUnit unit = TextInputUnit::Character;
   bool extend = false;
+  ClipboardSource source = ClipboardSource::Clipboard;
 };
 
 // Where a boundary in the text paints: a byte offset and its window x.
@@ -55,8 +62,8 @@ struct TextInputStop {
 
 // The focused field as the platform's text input client sees it. Inactive
 // when focus edits no text; caret is window-logical, the candidate anchor.
-// A secure field shows only its mask and never copies. Only a multi-line
-// field takes Up and Down; a single-line one leaves them to focus.
+// A secure field shows only its mask. Only a multi-line field takes Up and
+// Down; a single-line one leaves them to focus.
 struct TextInputState {
   bool active = false;
   bool secure = false;
@@ -71,6 +78,9 @@ struct TextInputState {
   // Every cluster boundary, first to last, on the caret's line; platforms
   // place selection handles and map points to positions with them.
   std::vector<TextInputStop> stops;
+  // What copy would take, as the toolkit decides: none for a secure field
+  // or an empty selection.
+  std::optional<std::string> copyable;
 };
 
 inline bool stopsEqual(const std::vector<TextInputStop>& a, const std::vector<TextInputStop>& b) {
@@ -94,7 +104,7 @@ inline bool sameTextInput(const TextInputState& a, const TextInputState& b) {
   };
   return a.active == b.active && a.secure == b.secure && a.multiline == b.multiline &&
          a.text == b.text && range(a.selection, b.selection) && marked && rect(a.caret, b.caret) &&
-         rect(a.field, b.field) && stopsEqual(a.stops, b.stops);
+         rect(a.field, b.field) && stopsEqual(a.stops, b.stops) && a.copyable == b.copyable;
 }
 
 using TextInputCallback = std::function<void(const TextInputChange&)>;

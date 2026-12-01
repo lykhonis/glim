@@ -14,7 +14,7 @@
 namespace glim::toolkit::host {
 
 struct ClipboardAccess {
-  shell::ClipboardText (*read)() = shell::readClipboard;
+  shell::ClipboardText (*read)(shell::ClipboardSource) = shell::readClipboard;
   shell::ClipboardStatus (*write)(std::string_view) = shell::writeClipboard;
 };
 
@@ -26,14 +26,16 @@ std::vector<TextAction> editMenuActions(
   const Engine& engine,
   const ClipboardAccess& clipboard = {}
 );
-// Carries out a pick on the focused field; true when the field changed.
+// Carries out a pick on the focused field, pasting from source; true when
+// the field changed.
 bool runEditAction(
   Screen& screen,
   const Block& tree,
   const Box& box,
   TextAction action,
   const Engine& engine,
-  const ClipboardAccess& clipboard = {}
+  const ClipboardAccess& clipboard = {},
+  shell::ClipboardSource source = shell::ClipboardSource::Clipboard
 );
 // The tree with the edit menu over it while screen.menuAt is set.
 Block withEditMenu(

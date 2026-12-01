@@ -4,7 +4,7 @@ namespace glim::toolkit::host {
 
 namespace {
 
-TextOp toolkitOp(shell::TextInputOp op) {
+std::variant<TextOp, TextAction> toolkitOp(shell::TextInputOp op) {
   switch (op) {
     case shell::TextInputOp::Insert:
       return TextOp::Insert;
@@ -30,6 +30,12 @@ TextOp toolkitOp(shell::TextInputOp op) {
       return TextOp::Redo;
     case shell::TextInputOp::Select:
       return TextOp::Select;
+    case shell::TextInputOp::Cut:
+      return TextAction::Cut;
+    case shell::TextInputOp::Copy:
+      return TextAction::Copy;
+    case shell::TextInputOp::Paste:
+      return TextAction::Paste;
   }
   return TextOp::Insert;
 }
@@ -63,6 +69,7 @@ shell::TextInputState shellTextInput(const std::optional<TextFocus>& focus) {
   s.secure = rules.secure;
   s.text = shownText(e.text, rules);
   s.selection = shown(e.selection);
+  s.copyable = copyText(e, rules);
   if (e.marked) s.marked = shown(*e.marked);
   const Box& c = focus->caret;
   s.caret = {{c.x, c.y}, {c.w, c.h}};
@@ -74,14 +81,31 @@ shell::TextInputState shellTextInput(const std::optional<TextFocus>& focus) {
   return s;
 }
 
-TextChange toolkitText(const shell::TextInputChange& change) {
-  return {
-    .op = toolkitOp(change.op),
+TextInputEdit toolkitText(const shell::TextInputChange& change) {
+  const std::variant<TextOp, TextAction> op = toolkitOp(change.op);
+  if (const TextAction* action = std::get_if<TextAction>(&op)) return *action;
+  return TextChange{
+    .op = std::get<TextOp>(op),
     .text = change.text,
     .selection = {change.selection.start, change.selection.length},
     .unit = toolkitUnit(change.unit),
     .extend = change.extend,
   };
+}
+
+bool applyTextInput(
+  Screen& screen,
+  const Block& tree,
+  const Box& box,
+  const shell::TextInputChange& change,
+  const Engine& engine,
+  const ClipboardAccess& clipboard
+) {
+  const TextInputEdit edit = toolkitText(change);
+  if (const TextAction* action = std::get_if<TextAction>(&edit)) {
+    return runEditAction(screen, tree, box, *action, engine, clipboard, change.source);
+  }
+  return screen.text(tree, box, std::get<TextChange>(edit), engine);
 }
 
 }  // namespace glim::toolkit::host

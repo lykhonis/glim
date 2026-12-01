@@ -12,7 +12,8 @@ namespace {
 std::vector<TextAction> focusActions(
   const TextFocus& focus, const ClipboardAccess& clipboard, bool history
 ) {
-  const bool canPaste = clipboard.read().status == shell::ClipboardStatus::Ok;
+  const bool canPaste =
+    clipboard.read(shell::ClipboardSource::Clipboard).status == shell::ClipboardStatus::Ok;
   return textActions(focus.edit, focus.rules, canPaste, history);
 }
 
@@ -36,13 +37,14 @@ bool runEditAction(
   const Box& box,
   TextAction action,
   const Engine& engine,
-  const ClipboardAccess& clipboard
+  const ClipboardAccess& clipboard,
+  shell::ClipboardSource source
 ) {
   const std::optional<TextFocus> focus = screen.textFocus(tree, box, engine);
   if (!focus) return false;
   std::string pasted;
   if (action == TextAction::Paste) {
-    shell::ClipboardText read = clipboard.read();
+    shell::ClipboardText read = clipboard.read(source);
     if (read.status != shell::ClipboardStatus::Ok) return false;
     pasted = std::move(read.text);
   }

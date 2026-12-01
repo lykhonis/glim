@@ -19,7 +19,7 @@
 // The stop nearest a window-logical x within UTF-16 positions [lo, hi];
 // lo when none is.
 - (NSInteger)nearest:(CGFloat)x from:(NSInteger)lo to:(NSInteger)hi;
-// Edit commands shared by every Apple client. Secure fields never copy.
+// Edit commands shared by every Apple client, asked of the toolkit.
 @property(nonatomic, readonly) BOOL canCopy;
 @property(nonatomic, readonly) BOOL canPaste;
 - (void)copySelection;

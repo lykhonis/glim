@@ -6,7 +6,8 @@
 
 namespace glim::shell {
 
-ClipboardText readClipboard() {
+ClipboardText readClipboard(ClipboardSource source) {
+  if (source != ClipboardSource::Clipboard) return {};
   ClipboardText out;
   detail::withJni([&](JNIEnv* env, jobject activity) {
     jclass cls = env->GetObjectClass(activity);

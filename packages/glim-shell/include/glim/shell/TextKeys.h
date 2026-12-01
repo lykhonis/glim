@@ -2,10 +2,7 @@
 
 #include <cstdint>
 #include <optional>
-#include <variant>
-#include <vector>
 
-#include "glim/shell/ClipboardEdits.h"
 #include "glim/shell/TextInput.h"
 
 namespace glim::shell {
@@ -37,21 +34,17 @@ struct TextKeyChord {
   bool alt = false;
 };
 
-enum class TextClipboard : std::uint8_t { Cut, Copy, Paste };
-
-using TextKeyCommand = std::variant<TextInputChange, TextClipboard>;
-
 // The PC key bindings (Windows, GNOME, KDE, Android hardware keyboards) as
-// changes or clipboard edits; nullopt when the chord types or is not an
+// changes, clipboard edits included; nullopt when the chord types or is not an
 // edit. Up and Down go to a multi-line field's start and end (fields do not
 // move by line yet) and stay focus moves in a single-line field, so a
 // D-pad sending the same codes is never trapped.
-inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord, bool multiline) {
+inline std::optional<TextInputChange> textKeyCommand(const TextKeyChord& chord, bool multiline) {
   using K = TextKey;
   using O = TextInputOp;
   using U = TextInputUnit;
   if (chord.alt) return std::nullopt;
-  const auto change = [](O op, U unit, bool extend) -> std::optional<TextKeyCommand> {
+  const auto change = [](O op, U unit, bool extend) -> std::optional<TextInputChange> {
     return TextInputChange{.op = op, .unit = unit, .extend = extend};
   };
   const U step = chord.ctrl ? U::Word : U::Character;
@@ -74,11 +67,11 @@ inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord, b
     case K::Backspace:
       return change(O::DeleteBackward, step, false);
     case K::Delete:
-      if (chord.shift && !chord.ctrl) return TextClipboard::Cut;
+      if (chord.shift && !chord.ctrl) return change(O::Cut, U::Character, false);
       return change(O::DeleteForward, step, false);
     case K::Insert:
-      if (chord.ctrl) return TextClipboard::Copy;
-      if (chord.shift) return TextClipboard::Paste;
+      if (chord.ctrl) return change(O::Copy, U::Character, false);
+      if (chord.shift) return change(O::Paste, U::Character, false);
       return std::nullopt;
     default:
       break;
@@ -92,32 +85,14 @@ inline std::optional<TextKeyCommand> textKeyCommand(const TextKeyChord& chord, b
     case K::Y:
       return change(O::Redo, U::Character, false);
     case K::X:
-      return TextClipboard::Cut;
+      return change(O::Cut, U::Character, false);
     case K::C:
-      return TextClipboard::Copy;
+      return change(O::Copy, U::Character, false);
     case K::V:
-      return TextClipboard::Paste;
+      return change(O::Paste, U::Character, false);
     default:
       return std::nullopt;
   }
-}
-
-// What a command does to the focused field; the clipboard edits run
-// against the system clipboard, so on the main thread.
-inline std::vector<TextInputChange> textKeyEdits(
-  const TextInputState& state, const TextKeyCommand& command
-) {
-  if (const auto* change = std::get_if<TextInputChange>(&command)) return {*change};
-  switch (std::get<TextClipboard>(command)) {
-    case TextClipboard::Cut:
-      return cutSelection(state);
-    case TextClipboard::Copy:
-      copySelection(state);
-      return {};
-    case TextClipboard::Paste:
-      return pasteClipboard();
-  }
-  return {};
 }
 
 }  // namespace glim::shell

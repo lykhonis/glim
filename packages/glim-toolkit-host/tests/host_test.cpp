@@ -1,6 +1,5 @@
 #include <glim/paint/Software.h>
 #include <glim/shell/Clipboard.h>
-#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/TextCommands.h>
 #include <glim/shell/TextKeys.h>
@@ -153,13 +152,13 @@ int main() {
     glim::shell::TextInputState moved = s;
     moved.field.origin.y += 1;
     assert(!glim::shell::sameTextInput(s, moved));
+    const auto toolkitChange = [](const glim::shell::TextInputChange& change) {
+      return std::get<glim::toolkit::TextChange>(glim::toolkit::host::toolkitText(change));
+    };
     const glim::toolkit::TextChange c =
-      glim::toolkit::host::toolkitText({.op = TextInputOp::Mark, .text = "ni", .selection = {2, 0}}
-      );
+      toolkitChange({.op = TextInputOp::Mark, .text = "ni", .selection = {2, 0}});
     assert(c.op == TextOp::Mark && c.text == "ni" && c.selection.start == 2);
-    assert(
-      glim::toolkit::host::toolkitText({.op = TextInputOp::MoveRight}).op == TextOp::MoveRight
-    );
+    assert(toolkitChange({.op = TextInputOp::MoveRight}).op == TextOp::MoveRight);
     for (const auto& [shellOp, op] :
          {std::pair{TextInputOp::Insert, TextOp::Insert},
           std::pair{TextInputOp::Unmark, TextOp::Unmark},
@@ -171,16 +170,26 @@ int main() {
           std::pair{TextInputOp::Undo, TextOp::Undo},
           std::pair{TextInputOp::Redo, TextOp::Redo},
           std::pair{TextInputOp::Select, TextOp::Select}}) {
-      assert(glim::toolkit::host::toolkitText({.op = shellOp}).op == op);
+      assert(toolkitChange({.op = shellOp}).op == op);
     }
-    const glim::toolkit::TextChange word = glim::toolkit::host::toolkitText(
+    // The clipboard ops become the toolkit's actions, which own their rules.
+    for (const auto& [shellOp, action] :
+         {std::pair{TextInputOp::Cut, glim::toolkit::TextAction::Cut},
+          std::pair{TextInputOp::Copy, glim::toolkit::TextAction::Copy},
+          std::pair{TextInputOp::Paste, glim::toolkit::TextAction::Paste}}) {
+      assert(
+        std::get<glim::toolkit::TextAction>(glim::toolkit::host::toolkitText({.op = shellOp})) ==
+        action
+      );
+    }
+    const glim::toolkit::TextChange word = toolkitChange(
       {.op = TextInputOp::MoveLeft, .unit = glim::shell::TextInputUnit::Word, .extend = true}
     );
     assert(word.unit == glim::toolkit::TextUnit::Word && word.extend);
     assert(
-      glim::toolkit::host::toolkitText({.unit = glim::shell::TextInputUnit::Line}).unit ==
+      toolkitChange({.unit = glim::shell::TextInputUnit::Line}).unit ==
         glim::toolkit::TextUnit::Line &&
-      glim::toolkit::host::toolkitText({.unit = glim::shell::TextInputUnit::Document}).unit ==
+      toolkitChange({.unit = glim::shell::TextInputUnit::Document}).unit ==
         glim::toolkit::TextUnit::Document
     );
 
@@ -258,10 +267,8 @@ int main() {
     // PC key chords (Wayland, Android hardware keys, custom hosts) map onto
     // the same changes, or onto the clipboard; every entry is checked.
     {
-      using glim::shell::TextClipboard;
       using glim::shell::TextKey;
       using glim::shell::TextKeyChord;
-      using glim::shell::TextKeyCommand;
       using O = TextInputOp;
       using U = TextInputUnit;
       struct Change {
@@ -298,10 +305,9 @@ int main() {
         {{.key = TextKey::Z, .shift = true, .ctrl = true}, O::Redo, U::Character, false},
       };
       const auto changesTo = [](const Change& c, bool multiline) {
-        const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord, multiline);
-        assert(got && std::holds_alternative<glim::shell::TextInputChange>(*got));
-        const auto& change = std::get<glim::shell::TextInputChange>(*got);
-        assert(change.op == c.op && change.unit == c.unit && change.extend == c.extend);
+        const std::optional<glim::shell::TextInputChange> got =
+          glim::shell::textKeyCommand(c.chord, multiline);
+        assert(got && got->op == c.op && got->unit == c.unit && got->extend == c.extend);
       };
       for (const Change& c : changes) {
         changesTo(c, false);
@@ -323,21 +329,21 @@ int main() {
       }
       struct Clip {
         TextKeyChord chord;
-        TextClipboard op;
+        O op;
       };
       const Clip clips[] = {
-        {{.key = TextKey::X, .ctrl = true}, TextClipboard::Cut},
-        {{.key = TextKey::C, .ctrl = true}, TextClipboard::Copy},
-        {{.key = TextKey::V, .ctrl = true}, TextClipboard::Paste},
-        {{.key = TextKey::Delete, .shift = true}, TextClipboard::Cut},
-        {{.key = TextKey::Insert, .ctrl = true}, TextClipboard::Copy},
-        {{.key = TextKey::Insert, .shift = true}, TextClipboard::Paste},
+        {{.key = TextKey::X, .ctrl = true}, O::Cut},
+        {{.key = TextKey::C, .ctrl = true}, O::Copy},
+        {{.key = TextKey::V, .ctrl = true}, O::Paste},
+        {{.key = TextKey::Delete, .shift = true}, O::Cut},
+        {{.key = TextKey::Insert, .ctrl = true}, O::Copy},
+        {{.key = TextKey::Insert, .shift = true}, O::Paste},
       };
       for (const Clip& c : clips) {
         for (const bool multiline : {false, true}) {
-          const std::optional<TextKeyCommand> got = glim::shell::textKeyCommand(c.chord, multiline);
-          assert(got && std::holds_alternative<TextClipboard>(*got));
-          assert(std::get<TextClipboard>(*got) == c.op);
+          const std::optional<glim::shell::TextInputChange> got =
+            glim::shell::textKeyCommand(c.chord, multiline);
+          assert(got && got->op == c.op && got->source == glim::shell::ClipboardSource::Clipboard);
         }
       }
       // Plain letters type through the IME; AltGr chords type characters.
@@ -351,17 +357,6 @@ int main() {
       for (const TextKeyChord& c : pass) {
         assert(!glim::shell::textKeyCommand(c, false) && !glim::shell::textKeyCommand(c, true));
       }
-      // A command becomes the field's changes; clipboard edits follow
-      // ClipboardEdits, so a secure field cuts nothing.
-      const glim::shell::TextInputState secure{
-        .active = true, .secure = true, .text = "ab", .selection = {0, 2}
-      };
-      const auto moved = glim::shell::textKeyEdits(
-        secure, glim::shell::TextInputChange{.op = O::MoveLeft, .unit = U::Word}
-      );
-      assert(moved.size() == 1 && moved[0].op == O::MoveLeft && moved[0].unit == U::Word);
-      assert(glim::shell::textKeyEdits(secure, TextClipboard::Cut).empty());
-      assert(glim::shell::textKeyEdits(secure, TextClipboard::Copy).empty());
     }
 
     // UTF-16 units, as UIKit, Android and the browser count, map to UTF-8
@@ -387,7 +382,9 @@ int main() {
       using glim::toolkit::TextEdit;
       const auto run = [](TextEdit e, const std::vector<sh::TextInputChange>& cs) {
         for (const auto& c : cs)
-          e = glim::toolkit::applyText(e, glim::toolkit::host::toolkitText(c));
+          e = glim::toolkit::applyText(
+            e, std::get<glim::toolkit::TextChange>(glim::toolkit::host::toolkitText(c))
+          );
         return e;
       };
       const auto state = [](const TextEdit& e) {
@@ -456,37 +453,12 @@ int main() {
       moved = cs;
       moved.multiline = true;
       assert(!sh::sameTextInput(cs, moved));
+      moved = cs;
+      moved.copyable = "a";
+      assert(!sh::sameTextInput(cs, moved));
       // No preedit and nothing to commit: the composition ends.
       e = run(composing, sh::imeUpdate(cs, {}));
       assert(e.text == "ab" && !e.marked && e.selection.start == 1);
-    }
-
-    // The platform's copy takes the selection, never a secure field's;
-    // paste inserts the clipboard's text only when it has some.
-    {
-      namespace sh = glim::shell;
-      const sh::TextInputState part{.active = true, .text = "a你b", .selection = {1, 3}};
-      assert(sh::selectionToCopy(part) == "你");
-      sh::TextInputState s = part;
-      s.secure = true;
-      assert(!sh::selectionToCopy(s));
-      s = part;
-      s.selection.length = 0;
-      assert(!sh::selectionToCopy(s));
-      s = part;
-      s.active = false;
-      assert(!sh::selectionToCopy(s));
-      const auto pasted = sh::pasteText({.status = sh::ClipboardStatus::Ok, .text = "xy"});
-      assert(pasted.size() == 1 && pasted[0].op == sh::TextInputOp::Insert);
-      assert(pasted[0].text == "xy");
-      assert(sh::pasteText({.status = sh::ClipboardStatus::Empty}).empty());
-      assert(sh::pasteText({.status = sh::ClipboardStatus::Unsupported, .text = "x"}).empty());
-      // Cut deletes only what the clipboard took.
-      const auto refuse = [](std::string_view) { return sh::ClipboardStatus::Unsupported; };
-      const auto accept = [](std::string_view) { return sh::ClipboardStatus::Ok; };
-      assert(sh::cutSelection(part, refuse).empty());
-      const auto cut = sh::cutSelection(part, accept);
-      assert(cut.size() == 1 && cut[0].op == sh::TextInputOp::DeleteBackward);
     }
 
     // The clipboard round-trips text where the shell has one, and says
@@ -956,7 +928,7 @@ int main() {
     static std::string board;
     static bool full;
     const host::ClipboardAccess clip{
-      [] {
+      [](glim::shell::ClipboardSource) {
         return glim::shell::ClipboardText{
           full ? glim::shell::ClipboardStatus::Ok : glim::shell::ClipboardStatus::Empty, board
         };

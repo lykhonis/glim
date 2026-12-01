@@ -127,7 +127,8 @@ void clipboardDisconnect() {
 
 }  // namespace detail
 
-ClipboardText readClipboard() {
+ClipboardText readClipboard(ClipboardSource source) {
+  if (source == ClipboardSource::Primary) return detail::readPrimarySelection();
   if (!ensureDevice()) return {};
   // Our own selection: reading it through the compositor would wait on us.
   if (gBoard.source) {

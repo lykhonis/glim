@@ -70,8 +70,8 @@ int main() {
   }
 
   // Keys: the embedder sends chords; the PC bindings turn them into edits.
-  // Ctrl+Shift+Left selects a word; Ctrl+X on a host without a clipboard
-  // keeps the text; a plain letter is not a command.
+  // Ctrl+Shift+Left selects a word; Ctrl+X asks the host to cut, which
+  // owns the clipboard's rules; a plain letter is not a command.
   using glim::shell::TextKey;
   if (!window.injectKey({.key = TextKey::Left, .shift = true, .ctrl = true}) || edits.size() != 3 ||
       edits[2].op != glim::shell::TextInputOp::MoveLeft ||
@@ -80,28 +80,29 @@ int main() {
     return EXIT_FAILURE;
   }
   window.setTextInput({.active = true, .text = "ab", .selection = {0, 2}});
-  if (!window.injectKey({.key = TextKey::X, .ctrl = true}) || edits.size() != 3 ||
-      window.injectKey({.key = TextKey::A}) || edits.size() != 3) {
+  if (!window.injectKey({.key = TextKey::X, .ctrl = true}) || edits.size() != 4 ||
+      edits[3].op != glim::shell::TextInputOp::Cut || window.injectKey({.key = TextKey::A}) ||
+      edits.size() != 4) {
     std::cerr << "custom key cut or letter mismatch\n";
     return EXIT_FAILURE;
   }
   // Up and Down stay focus moves in a single-line field.
-  if (window.injectKey({.key = TextKey::Up}) || edits.size() != 3) {
+  if (window.injectKey({.key = TextKey::Up}) || edits.size() != 4) {
     std::cerr << "custom single-line field took Up\n";
     return EXIT_FAILURE;
   }
   window.setTextInput({.active = true, .multiline = true, .text = "ab", .selection = {2, 0}});
-  if (!window.injectKey({.key = TextKey::Up}) || edits.size() != 4 ||
-      edits[3].op != glim::shell::TextInputOp::MoveLeft) {
+  if (!window.injectKey({.key = TextKey::Up}) || edits.size() != 5 ||
+      edits[4].op != glim::shell::TextInputOp::MoveLeft) {
     std::cerr << "custom multi-line field left Up\n";
     return EXIT_FAILURE;
   }
   window.setTextInput({});
-  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 4) {
+  if (window.injectText({.op = glim::shell::TextInputOp::DeleteBackward}) || edits.size() != 5) {
     std::cerr << "custom text after blur\n";
     return EXIT_FAILURE;
   }
-  if (window.injectKey({.key = TextKey::Left}) || edits.size() != 4) {
+  if (window.injectKey({.key = TextKey::Left}) || edits.size() != 5) {
     std::cerr << "custom key after blur\n";
     return EXIT_FAILURE;
   }

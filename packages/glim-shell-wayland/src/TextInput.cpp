@@ -1,4 +1,3 @@
-#include <glim/shell/ClipboardEdits.h>
 #include <glim/shell/ImeEdits.h>
 #include <glim/shell/RunLoop.h>
 #include <glim/shell/TextKeys.h>
@@ -44,6 +43,10 @@ void apply(const std::vector<TextInputChange>& changes) {
   for (const TextInputChange& c : changes) gIme.callback(c);
 }
 
+void apply(const TextInputChange& change) {
+  if (gIme.callback) gIme.callback(change);
+}
+
 bool contains(const Rect& r, Vec2 p) {
   return p.x >= r.origin.x && p.y >= r.origin.y && p.x < r.origin.x + r.size.x &&
          p.y < r.origin.y + r.size.y;
@@ -55,14 +58,16 @@ void settlePrimaryPaste() {
   const std::optional<Vec2> at = std::exchange(gIme.primaryPaste, std::nullopt);
   if (!at || !gIme.state.active || !contains(gIme.state.field, *at)) return;
   RunLoop().scheduleTask([](RunLoop::TaskContext&) {
-    if (gIme.state.active) apply(pasteText(detail::readPrimarySelection()));
+    if (gIme.state.active)
+      apply(TextInputChange{.op = TextInputOp::Paste, .source = ClipboardSource::Primary});
   });
 }
 
 // A new selection in the field becomes the seat's primary selection.
 void offerPrimary(const TextInputState& before, const TextInputState& after) {
-  const std::optional<std::string> text = selectionToCopy(after);
-  if (text && text != selectionToCopy(before)) detail::writePrimarySelection(*text);
+  if (after.copyable && after.copyable != before.copyable) {
+    detail::writePrimarySelection(*after.copyable);
+  }
 }
 
 #ifdef GLIM_HAS_TEXT_INPUT_V3
@@ -171,9 +176,9 @@ void textInputDisconnect() {
 
 bool textKeyDown(const TextKeyChord& chord) {
   if (!gIme.state.active) return false;
-  const std::optional<TextKeyCommand> command = textKeyCommand(chord, gIme.state.multiline);
+  const std::optional<TextInputChange> command = textKeyCommand(chord, gIme.state.multiline);
   if (!command) return false;
-  apply(textKeyEdits(gIme.state, *command));
+  apply(*command);
   return true;
 }
 

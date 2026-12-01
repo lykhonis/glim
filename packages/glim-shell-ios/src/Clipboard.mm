@@ -6,11 +6,12 @@ namespace glim::shell {
 
 // tvOS has no pasteboard.
 #if TARGET_OS_TV
-ClipboardText readClipboard() { return {}; }
+ClipboardText readClipboard(ClipboardSource) { return {}; }
 
 ClipboardStatus writeClipboard(std::string_view) { return ClipboardStatus::Unsupported; }
 #else
-ClipboardText readClipboard() {
+ClipboardText readClipboard(ClipboardSource source) {
+  if (source != ClipboardSource::Clipboard) return {};
   NSString* text = UIPasteboard.generalPasteboard.string;
   if (!text) return {ClipboardStatus::Empty, {}};
   return {ClipboardStatus::Ok, text.UTF8String};
