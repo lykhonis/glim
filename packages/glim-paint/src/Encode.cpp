@@ -59,8 +59,11 @@ Isolate encodeIsolate(
   iso.backdropFlat = g.params.backdropFlat;
   if (hasBackdrop(g)) {
     BackdropPill pills[kMaxBackdropPills];
-    const int n = collectBackdropPills(g, pills);
-    iso.backdropPills.assign(pills, pills + n);
+    const PillCount n = collectBackdropPills(g, pills);
+    iso.backdropPills.assign(pills, pills + n.kept);
+    if (stats) {
+      stats->droppedBackdropPills += static_cast<unsigned>(n.dropped);
+    }
     for (BackdropPill& pill : iso.backdropPills) {
       pill.rect.origin.x -= surface.origin.x;
       pill.rect.origin.y -= surface.origin.y;
@@ -91,8 +94,8 @@ Isolate encodeIsolate(
     iso.glassContainer = isGlassContainer(g);
     iso.lens = lensOf(g);
     LensPill pills[kMaxLensPills];
-    const int n = collectLensPills(g, pills);
-    iso.lensPills.assign(pills, pills + n);
+    const PillCount n = collectLensPills(g, pills);
+    iso.lensPills.assign(pills, pills + n.kept);
     for (LensPill& pill : iso.lensPills) {
       pill.rect.origin.x -= surface.origin.x;
       pill.rect.origin.y -= surface.origin.y;
@@ -106,6 +109,7 @@ Isolate encodeIsolate(
     if (stats) {
       ++stats->glassPassCount;
       stats->glassPillCount += static_cast<unsigned>(iso.lensPills.size());
+      stats->droppedLensPills += static_cast<unsigned>(n.dropped);
     }
   }
 

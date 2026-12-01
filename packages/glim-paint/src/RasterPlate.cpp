@@ -56,7 +56,7 @@ PlateSpec specFromGroup(const Group& g, Rect surface, float pr) {
   spec.sigma = snapBackdropSigma(g.params.backdropBlur) * pr * 0.5f;
   spec.flat = g.params.backdropFlat;
   BackdropPill pills[kMaxBackdropPills];
-  spec.n = collectBackdropPills(g, pills);
+  spec.n = collectBackdropPills(g, pills).kept;
   for (int i = 0; i < spec.n; ++i) {
     spec.pills[i] = plateSpacePill(pills[i].rect, pills[i].radius, surface.origin, pr, pr);
   }

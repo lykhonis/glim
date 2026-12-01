@@ -17,8 +17,9 @@ float sizeScaleFor(const Rect& aabb) {
   return 1.f + 0.6f * t;
 }
 
-void emitPill(std::span<LensPill> out, int& n, Rect rect, float radius) {
-  if (n < 0 || static_cast<std::size_t>(n) >= out.size()) {
+void emitPill(std::span<LensPill> out, PillCount& n, Rect rect, float radius) {
+  if (n.kept < 0 || static_cast<std::size_t>(n.kept) >= out.size()) {
+    ++n.dropped;
     return;
   }
   const float minSide = std::min(rect.size.x, rect.size.y);
@@ -27,11 +28,11 @@ void emitPill(std::span<LensPill> out, int& n, Rect rect, float radius) {
   p.radius = radius;
   p.superellipseN = 4.f;
   p.kind = radius >= minSide * 0.5f - 1e-3f ? LensPillKind::Capsule : LensPillKind::Rounded;
-  out[static_cast<std::size_t>(n)] = p;
-  ++n;
+  out[static_cast<std::size_t>(n.kept)] = p;
+  ++n.kept;
 }
 
-void collectFills(const Group& g, std::span<LensPill> out, int& n) {
+void collectFills(const Group& g, std::span<LensPill> out, PillCount& n) {
   for (const Shape& s : g.shapes) {
     if (const auto* r = std::get_if<FillRounded>(&s)) {
       emitPill(out, n, r->rect, plateRadius(r->radius));
@@ -157,8 +158,8 @@ Rect glassSurface(const Group& g) {
   return aabb;
 }
 
-int collectLensPills(const Group& g, std::span<LensPill> out) {
-  int n = 0;
+PillCount collectLensPills(const Group& g, std::span<LensPill> out) {
+  PillCount n;
   if (hasGlass(g)) {
     collectFills(g, out, n);
   }
@@ -167,9 +168,9 @@ int collectLensPills(const Group& g, std::span<LensPill> out) {
       if (!child || !hasGlass(*child)) {
         continue;
       }
-      const int before = n;
+      const PillCount before = n;
       collectFills(*child, out, n);
-      if (n == before) {
+      if (n.kept == before.kept && n.dropped == before.dropped) {
         const bool childBounds =
           child->params.bounds.size.x > 0.f && child->params.bounds.size.y > 0.f;
         Rect b = childBounds ? child->params.bounds : contentBounds(*child);
@@ -177,7 +178,7 @@ int collectLensPills(const Group& g, std::span<LensPill> out) {
       }
     }
   }
-  if (hasGlass(g) && n == 0) {
+  if (hasGlass(g) && n.kept == 0) {
     const bool ownBounds = g.params.bounds.size.x > 0.f && g.params.bounds.size.y > 0.f;
     Rect b = ownBounds ? g.params.bounds : contentBounds(g);
     emitPill(out, n, b, plateRadius(g.params.clipRadius));

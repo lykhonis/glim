@@ -380,8 +380,9 @@ DrawList Renderer::buildDrawList(
           }
           if (glassWork) {
             LensPill pills[kMaxLensPills];
-            const int n = collectLensPills(*child, pills);
-            stats_.glassPillCount += static_cast<unsigned>(n);
+            const PillCount n = collectLensPills(*child, pills);
+            stats_.glassPillCount += static_cast<unsigned>(n.kept);
+            stats_.droppedLensPills += static_cast<unsigned>(n.dropped);
             stripGlassForIsolate(*content);
           }
           if (!hasClip(content->params) && surface.size.x > 0.f && surface.size.y > 0.f) {
@@ -407,7 +408,7 @@ DrawList Renderer::buildDrawList(
           if (glassWork) {
             iso.lens = lensOf(*child);
             LensPill gpills[kMaxLensPills];
-            const int gn = collectLensPills(*child, gpills);
+            const int gn = collectLensPills(*child, gpills).kept;
             for (int i = 0; i < gn; ++i) {
               gpills[i].rect.origin.x -= surface.origin.x;
               gpills[i].rect.origin.y -= surface.origin.y;
@@ -421,7 +422,9 @@ DrawList Renderer::buildDrawList(
             iso.dv1 = v1;
           } else if (backdrop) {
             BackdropPill pills[kMaxBackdropPills];
-            const int n = collectBackdropPills(*child, pills);
+            const PillCount collected = collectBackdropPills(*child, pills);
+            stats_.droppedBackdropPills += static_cast<unsigned>(collected.dropped);
+            const int n = collected.kept;
             for (int i = 0; i < n; ++i) {
               pills[i].rect.origin.x -= surface.origin.x;
               pills[i].rect.origin.y -= surface.origin.y;

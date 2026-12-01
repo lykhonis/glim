@@ -424,6 +424,12 @@ inline float plateRadius(const Radius& r) noexcept {
 
 constexpr int kMaxBackdropPills = 4;
 
+// Pills a collector kept, and how many it dropped past its cap.
+struct PillCount {
+  int kept = 0;
+  int dropped = 0;
+};
+
 struct BackdropPill {
   Rect rect{};
   float radius = 0.f;
@@ -485,6 +491,10 @@ struct Stats {
   unsigned dirtyTiles = 0;
   unsigned shadowPassCount = 0;
   unsigned contentBlurCount = 0;
+  // Pills past a plate's cap (kMaxLensPills, kMaxBackdropPills): drawn as
+  // plain content, without the plate's lens or frost.
+  unsigned droppedLensPills = 0;
+  unsigned droppedBackdropPills = 0;
   // Encode cost by Shape alternative (index = Shape::index()); isolates excluded.
   unsigned shapeCount[kShapeKinds]{};
   unsigned shapeInstances[kShapeKinds]{};
@@ -502,7 +512,7 @@ int isolatePixelSize(float logical, float pixelRatio);
 bool useHalfIsolate(const Group&);
 int isolatePixelSizeFor(const Group&, float logical, float pixelRatio);
 Rect backdropSurface(const Group&);
-int collectBackdropPills(const Group&, BackdropPill* out);
+PillCount collectBackdropPills(const Group&, BackdropPill* out);
 void dropBackdropPills(Group&);
 void clearBackdropParams(GroupParams&);
 bool hasBackdrop(const Group&);
@@ -535,7 +545,7 @@ bool lensRipples(const Lens& mat);
 // the surface rests between surges, so resting frames reuse their raster.
 // 0 for plates whose swell does not move.
 float lensSwellPhase(const Lens& mat);
-int collectLensPills(const Group&, std::span<LensPill> out);
+PillCount collectLensPills(const Group&, std::span<LensPill> out);
 void dropLensPills(Group&);
 void clearLensParams(GroupParams&);
 void stripGlassForIsolate(Group&);

@@ -365,26 +365,27 @@ Rect backdropSurface(const Group& g) {
   return hasExplicitBounds(g) ? g.params.bounds : contentBounds(g);
 }
 
-int collectBackdropPills(const Group& g, BackdropPill* out) {
+PillCount collectBackdropPills(const Group& g, BackdropPill* out) {
   if (!out) {
-    return 0;
+    return {};
   }
-  int n = 0;
+  PillCount n;
   for (const Shape& s : g.shapes) {
     if (const auto* r = std::get_if<FillRounded>(&s)) {
-      if (n >= kMaxBackdropPills) {
-        break;
+      if (n.kept >= kMaxBackdropPills) {
+        ++n.dropped;
+        continue;
       }
-      out[n].rect = r->rect;
-      out[n].radius = plateRadius(r->radius);
-      ++n;
+      out[n.kept].rect = r->rect;
+      out[n.kept].radius = plateRadius(r->radius);
+      ++n.kept;
     }
   }
-  if (n == 0) {
+  if (n.kept == 0) {
     Rect b = hasExplicitBounds(g) ? g.params.bounds : contentBounds(g);
     out[0].rect = b;
     out[0].radius = plateRadius(g.params.clipRadius);
-    n = 1;
+    n.kept = 1;
   }
   return n;
 }

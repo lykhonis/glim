@@ -221,7 +221,7 @@ int main() {
     glim::paint::LensPill pills[glim::paint::kMaxLensPills];
     glim::paint::Group merged = glim::paint::merge(ctx.scene().root, nullptr);
     expect(merged.children.size() == 1, "container stays a child");
-    const int n = glim::paint::collectLensPills(*merged.children[0], pills);
+    const int n = glim::paint::collectLensPills(*merged.children[0], pills).kept;
     expect(n == 2, "collectLensPills bound-only fallback");
   }
 

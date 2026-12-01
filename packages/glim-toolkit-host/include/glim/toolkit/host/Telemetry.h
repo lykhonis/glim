@@ -50,6 +50,8 @@ inline void traceStats(const paint::Stats& s) {
   trace::counter("texture_bytes", static_cast<double>(s.textureBytes));
   trace::counter("imported_bytes", static_cast<double>(s.importedBytes));
   trace::counter("target_bytes", static_cast<double>(s.targetBytes));
+  trace::counter("dropped_lens_pills", s.droppedLensPills);
+  trace::counter("dropped_backdrop_pills", s.droppedBackdropPills);
 }
 
 class TelemetryHub {

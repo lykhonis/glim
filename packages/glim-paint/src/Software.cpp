@@ -153,7 +153,7 @@ void rasterGroup(
     if (glassWork) {
       const Lens& mat = lensOf(g);
       LensPill pills[kMaxLensPills];
-      const int n = collectLensPills(g, pills);
+      const int n = collectLensPills(g, pills).kept;
       if (n > 0) {
         const PlateSpec field = glassPillsToField(pills, n, mat.mergeKPx, pr, surface, tlsRaster);
         sampleGlassPlate(tmp, iw, ih, dest, w, h, xf, mat, field, tlsRaster);

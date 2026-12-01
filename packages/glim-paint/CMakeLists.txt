@@ -112,6 +112,11 @@ if(GLIM_HOST_TESTS)
     glim_test_defaults(glim-encode-test)
     add_test(NAME glim-encode-test COMMAND glim-encode-test)
 
+    add_executable(glim-caps-test tests/caps_test.cpp)
+    target_link_libraries(glim-caps-test PRIVATE glim::paint)
+    glim_test_defaults(glim-caps-test)
+    add_test(NAME glim-caps-test COMMAND glim-caps-test)
+
     add_executable(glim-cpu-test tests/cpu_test.cpp)
     target_link_libraries(glim-cpu-test PRIVATE glim::paint-cpu)
     glim_test_defaults(glim-cpu-test)
@@ -184,6 +189,11 @@ if(GLIM_HOST_TESTS)
         target_link_libraries(glim-gradient-gpu-test PRIVATE glim::paint-gpu ${_glim_headless_gpu})
         glim_test_defaults(glim-gradient-gpu-test)
         add_test(NAME glim-gradient-gpu-test COMMAND glim-gradient-gpu-test)
+
+        add_executable(glim-caps-gpu-test tests/caps_gpu_test.cpp)
+        target_link_libraries(glim-caps-gpu-test PRIVATE glim::paint-gpu ${_glim_headless_gpu})
+        glim_test_defaults(glim-caps-gpu-test)
+        add_test(NAME glim-caps-gpu-test COMMAND glim-caps-gpu-test)
     endif()
 
     add_executable(glim-perf-test tests/perf_test.cpp)
