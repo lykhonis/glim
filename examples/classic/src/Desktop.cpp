@@ -6,8 +6,6 @@
 #include "widgets/Anchored.h"
 #include "widgets/Art.h"
 #include "widgets/Look.h"
-#include "widgets/GrabPad.h"
-#include "widgets/PointerPad.h"
 
 namespace glim::classic {
 
@@ -304,12 +302,18 @@ Block notesWindow(const NotesView& v) {
     column(translate(20, kNotesSize.y - 34), lines(v.status)),
     column(
       translate(kGripLeft, 0),
-      grabPad({
-        .width = kNotesSize.x - kGripLeft,
-        .height = Look::kTitleBarH,
-        .grab = v.grab,
-        .travel = v.drag,
-      })
+      // Moves the window by the travel from the press, which keeps the
+      // grab point under the pointer.
+      drag(
+        art(Blank{
+          .width = kNotesSize.x - kGripLeft,
+          .height = Look::kTitleBarH,
+        }),
+        [travel = v.drag](const Drag& d) {
+          if (d.phase == Drag::Phase::Move && travel)
+            travel({d.at.x - d.down.x, d.at.y - d.down.y});
+        }
+      )
     ),
     column(
       translate(
@@ -352,22 +356,34 @@ Block dock(const DockView& v) {
     std::move(lights),
     column(
       translate(0, top),
-      pointerPad(
-        {
-          .width = v.screen.x,
-          .height = baseline - top,
-          .pointer = v.pointer,
-          .release =
-            [layout = v.layout, launch = v.launch](float x) {
-              if (const auto i = slotAt(layout, x)) launch(*i);
-            },
+      // Follows a press across the icons while it stays on the Dock,
+      // and opens the icon a release on the Dock lands on. The pad
+      // spans the screen from its left edge, so its own x is the
+      // screen's.
+      drag(
+        stack(
+          art(Blank{.width = v.screen.x, .height = baseline - top}),
+          iconRow(v, top)
+        ),
+        [pointer = v.pointer,
+         layout = v.layout,
+         launch = v.launch](const Drag& d) {
+          const bool inside =
+            d.at.x >= d.box.x && d.at.x < d.box.x + d.box.w &&
+            d.at.y >= d.box.y && d.at.y < d.box.y + d.box.h;
+          if (d.phase == Drag::Phase::Up) {
+            pointer = std::nullopt;
+            if (!inside) return;
+            if (const auto i = slotAt(layout, d.at.x)) launch(*i);
+            return;
+          }
+          pointer = inside || d.phase == Drag::Phase::Down
+                      ? std::optional<float>(d.at.x)
+                      : std::nullopt;
         },
-        // The pad spans the screen from its left edge, so its own x is
-        // the screen's.
         hover([pointer = v.pointer](std::optional<Vec2> at) {
           pointer = at ? std::optional<float>(at->x) : std::nullopt;
-        }),
-        iconRow(v, top)
+        })
       )
     )
   );

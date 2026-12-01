@@ -19,6 +19,18 @@ using toolkit::Constraints;
 using toolkit::Engine;
 using toolkit::Rec;
 
+// Room of a given size that paints nothing: what a drag pad covers.
+struct Blank {
+  static constexpr const char* kKind = "Blank";
+  const char* kind() const { return kKind; }
+  float width = 0.0f;
+  float height = 0.0f;
+  Box place(Constraints c, const Engine&) const {
+    return toolkit::resolveSize(width, height, c);
+  }
+  void paint(const Box&, AnySink&, const Engine&) const {}
+};
+
 // The desktop picture, scaled to cover what it is given and centered;
 // a night-blue wash where the photo is not loaded.
 struct Wallpaper {

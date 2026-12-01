@@ -10,6 +10,7 @@ Changes land under `## [Unreleased]`. To release, rename it to `## [X.Y.Z] - dat
 
 ## [Unreleased]
 
+- Internal (classic): the window's title bar and the Dock are `drag` pads; `GrabPad`, `PointerPad` and the `notes/grab` cell are gone, and a `Blank` art element gives a pad its room. Same pixels; the dumps name both pads `Drag`.
 - Changed (classic): the Dock scrubs and launches only for a press on it. A drag pressed on the wallpaper that entered the Dock used to magnify it and launch the icon it was released on.
 - Changed (toolkit): `slider(Slider{...})` is composed: `adjustable` over a `SliderTrack` that paints the track. Its API, a11y (`Slider`, range, steps) and pixels are unchanged; the tree has one more node (`SliderTrack`), and its paint is recorded under its own `Slider` entry. `adjustable`'s `drag` mapping returns `std::optional<float>`: none leaves the value as it is.
 - Changed (toolkit): a slider follows only a drag that pressed on it. A drag pressed beside it that crossed it used to set it.

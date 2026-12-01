@@ -189,7 +189,6 @@ Block classicTree(
       .password = password,
       .status = noteStatus(now, *saved),
       .save = [saved, now] { saved = now; },
-      .grab = app.state("notes/grab", Vec2{}),
       .drag = [placed, at, bounds](Vec2 travel
               ) { placed = dragWindow(at, travel, bounds); },
     },

@@ -22,8 +22,7 @@ struct NotesView {
   toolkit::State<toolkit::TextEdit> password;
   std::string status;
   toolkit::Action save;
-  // The title bar's grab point, and what a drag from it does.
-  toolkit::State<Vec2> grab;
+  // What a drag on the title bar does with its travel from the press.
   std::function<void(Vec2 travel)> drag;
 };
 
