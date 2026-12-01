@@ -78,6 +78,24 @@ bool TestApp::wheel(float x, float y, float dx, float dy) {
   rebuild();
   return r;
 }
+bool TestApp::a11y(std::size_t node, shell::A11yCommand command) {
+  rebuild();
+  Engine e = engine();
+  const std::vector<A11yNode> nodes = a11yNodes(tree, box, e);
+  if (node >= nodes.size()) return false;
+  const bool r = performA11y(
+    screen,
+    nodes[node],
+    command,
+    [&] {
+      rebuild();
+      return std::pair{tree, box};
+    },
+    e
+  );
+  rebuild();
+  return r;
+}
 void TestApp::step(float dt) {
   now += dt;
   store.stepValues(now);

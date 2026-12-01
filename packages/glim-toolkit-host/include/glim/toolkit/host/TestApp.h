@@ -4,9 +4,11 @@
 #include <glim/paint/Context.h>
 #include <glim/paint/FramePacket.h>
 #include <glim/toolkit.h>
+#include <glim/toolkit/host/A11y.h>
 #include <glim/toolkit/host/Host.h>
 #include <glim/toolkit/host/Paint.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -40,6 +42,9 @@ struct TestApp {
   bool tapIndex(int i);
   bool key(Key k);
   bool wheel(float x, float y, float dx, float dy);
+  // A screen reader's command on the a11y node at `node`, through the
+  // host's performA11y. False when there is no such node or nothing changed.
+  bool a11y(std::size_t node, shell::A11yCommand command);
   void step(float dt);
   struct Snap {
     std::string dump, a11y;

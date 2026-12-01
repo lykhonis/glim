@@ -44,6 +44,7 @@ class Probe {
   };
 
   bool dispatch(const std::vector<std::string>& args, const std::string& rest);
+  bool a11yContract(const std::vector<std::string>& allowed);
   bool render(bool gpu);
   const Frame& current();
   const image::Image* pick(const std::string& which);

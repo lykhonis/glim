@@ -77,6 +77,8 @@ constexpr const char* kHelp = R"(probe commands (one per line, answers end with 
   move X Y | down X Y | up X Y  pointer steps: hover, press, drag while down, release
   key Left|Right|Up|Down|Next|Tab|Prev|Activate|Enter|Space|Cancel|Escape
   expect TEXT                   assert TEXT appears in tree or a11y dump
+  a11y-contract [KIND ...]      every node advertising increment/decrement moves
+                                the store on them; KINDs may not (and must not)
   help)";
 
 std::optional<Key> e2eKey(const std::string& s) {
@@ -668,7 +670,52 @@ bool Probe::dispatch(const std::vector<std::string>& a, const std::string& line)
       return out_ << "expect miss: " << want << "\n", false;
     return true;
   }
+  if (cmd == "a11y-contract") return a11yContract({a.begin() + 1, a.end()});
   return out_ << "unknown or incomplete command: " << line << "\n", false;
+}
+
+bool Probe::a11yContract(const std::vector<std::string>& allowed) {
+  const auto isAllowed = [&](const std::string& kind) {
+    return std::find(allowed.begin(), allowed.end(), kind) != allowed.end();
+  };
+  std::map<std::string, bool> allowedSeen;
+  bool ok = true;
+  app_.rebuild();
+  const std::size_t count = a11yNodes(app_.tree, app_.box, app_.engine()).size();
+  for (std::size_t i = 0; i < count; ++i) {
+    app_.rebuild();
+    const std::vector<A11yNode> nodes = a11yNodes(app_.tree, app_.box, app_.engine());
+    if (i >= nodes.size()) break;
+    const A11yNode& n = nodes[i];
+    if (!n.traits.actions.has(A11yAction::Increment) &&
+        !n.traits.actions.has(A11yAction::Decrement))
+      continue;
+    const std::string kind = n.kind;
+    // Both ways, so a node sitting at either bound still moves.
+    const std::uint64_t before = app_.store.revision();
+    app_.a11y(i, shell::A11yCommand::Increment);
+    app_.a11y(i, shell::A11yCommand::Decrement);
+    const bool moves = app_.store.revision() != before;
+    if (isAllowed(kind)) {
+      allowedSeen[kind] = allowedSeen[kind] || moves;
+      out_ << "adjustable " << kind << " " << (moves ? "moves" : "ignores (allowed)") << "\n";
+    } else {
+      if (!moves) ok = false;
+      out_ << "adjustable " << kind << " " << (moves ? "moves" : "ignores") << "\n";
+    }
+  }
+  for (const std::string& kind : allowed) {
+    const auto seen = allowedSeen.find(kind);
+    if (seen == allowedSeen.end()) {
+      out_ << "allowed " << kind << " not found\n";
+      ok = false;
+    } else if (seen->second) {
+      out_ << "allowed " << kind << " moves: drop it from the allowlist\n";
+      ok = false;
+    }
+  }
+  frame_.valid = false;
+  return ok;
 }
 
 bool Probe::exec(std::string_view raw) {

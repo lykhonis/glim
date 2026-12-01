@@ -85,6 +85,24 @@ glim::toolkit::Block fxScene() {
   );
 }
 
+// Advertises a screen reader's steps and ignores them: the bug the a11y
+// contract finds.
+struct Deaf {
+  const char* kind() const { return "Deaf"; }
+  glim::toolkit::Box place(glim::toolkit::Constraints c, const glim::toolkit::Engine&) const {
+    return glim::toolkit::resolveSize(60.0f, 20.0f, c);
+  }
+  bool handleAt(const glim::toolkit::Box&, const glim::toolkit::Event& ev) const {
+    return ev.is<glim::toolkit::PointerDown>() || ev.is<glim::toolkit::PointerUp>();
+  }
+  glim::toolkit::A11yTraits a11yTraits() const {
+    return {
+      .role = glim::toolkit::A11yRole::Slider,
+      .actions = {glim::toolkit::A11yAction::Increment, glim::toolkit::A11yAction::Decrement},
+    };
+  }
+};
+
 // Counts taps and screen-reader steps, the input performA11y stands for.
 struct Knob {
   int* taps;
@@ -1414,6 +1432,36 @@ int main() {
     assert(!bare.exec("item x 0 0 8 8 nomask"));
     std::filesystem::remove_all(dir);
     std::filesystem::remove(dir + "-ref.png");
+  }
+
+  // The a11y contract: every node advertising a screen reader's steps
+  // moves the store on them. Allowed kinds must still ignore them, so the
+  // allowlist only shrinks.
+  {
+    namespace host = glim::toolkit::host;
+    namespace tk = glim::toolkit;
+    host::TestApp app;
+    app.w = 300;
+    app.h = 80;
+    app.build = [](const tk::Engine& e) {
+      tk::State<float> v = tk::rootScope(e).state("level", 0.0f);
+      return tk::column(
+        tk::slider({.value = v, .lo = 0, .hi = 10, .step = 1, .width = 200}),
+        tk::Block{tk::Custom{Deaf{}}}
+      );
+    };
+    std::ostringstream out;
+    host::Probe probe(app, out);
+    const auto said = [&](const std::string& cmd, bool ok, const std::string& want) {
+      const std::size_t from = out.str().size();
+      return probe.exec(cmd) == ok && out.str().find(want, from) != std::string::npos;
+    };
+    assert(said("a11y-contract", false, "adjustable Deaf ignores"));
+    assert(said("a11y-contract", false, "adjustable Slider moves"));
+    assert(said("a11y-contract Deaf", true, "adjustable Deaf ignores (allowed)"));
+    assert(said("a11y-contract Deaf Slider", false, "allowed Slider moves"));
+    assert(said("a11y-contract Deaf Missing", false, "allowed Missing not found"));
+    assert(host::probeLineFromE2e("a11y-contract:Deaf") == "a11y-contract Deaf");
   }
 
   // Headless driver: every flag writes what it promises; soak passes
