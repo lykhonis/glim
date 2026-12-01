@@ -23,12 +23,36 @@ void TestApp::rebuild() {
   box = e.place(tree, {0, w, 0, h});
   laid = true;
 }
+namespace {
+
+bool deliver(TestApp& app, PointerPhase phase, float x, float y, const Engine& e) {
+  switch (phase) {
+    case PointerPhase::Move:
+      return app.screen.pointerMove(app.tree, app.box, x, y, app.pressed, 1, e);
+    case PointerPhase::Down:
+      app.pressed = true;
+      return app.screen.pointerDown(app.tree, app.box, x, y, 1, e);
+    case PointerPhase::Up:
+      app.pressed = false;
+      return app.screen.pointerUp(app.tree, app.box, x, y, e);
+  }
+  return false;
+}
+
+}  // namespace
+
+bool TestApp::pointer(PointerPhase phase, float x, float y) {
+  if (!laid) rebuild();
+  bool r = deliver(*this, phase, x, y, engine());
+  rebuild();
+  return r;
+}
 bool TestApp::tap(float x, float y) {
   if (!laid) rebuild();
   Engine e = engine();
-  screen.pointerMove(tree, box, x, y, false, 1, e);
-  bool hit = screen.pointerDown(tree, box, x, y, 1, e);
-  screen.pointerUp(tree, box, x, y, e);
+  deliver(*this, PointerPhase::Move, x, y, e);
+  bool hit = deliver(*this, PointerPhase::Down, x, y, e);
+  deliver(*this, PointerPhase::Up, x, y, e);
   rebuild();
   return hit;
 }

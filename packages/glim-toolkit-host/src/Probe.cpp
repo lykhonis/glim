@@ -74,6 +74,7 @@ constexpr const char* kHelp = R"(probe commands (one per line, answers end with 
                                 gpu: full-redraw draw/gpu ms, draws, memory
   encode                        encode cost by paint shape kind (count, instances, ms)
   tap X Y | tap i N | wheel X Y DX DY | step DT   input and time
+  move X Y | down X Y | up X Y  pointer steps: hover, press, drag while down, release
   key Left|Right|Up|Down|Next|Tab|Prev|Activate|Enter|Space|Cancel|Escape
   expect TEXT                   assert TEXT appears in tree or a11y dump
   help)";
@@ -643,6 +644,12 @@ bool Probe::dispatch(const std::vector<std::string>& a, const std::string& line)
     return app_.tapIndex(toInt(a, 2, 0)), invalidate(), true;
   if (cmd == "tap" && a.size() >= 3)
     return app_.tap(toFloat(a, 1, 0), toFloat(a, 2, 0)), invalidate(), true;
+  if ((cmd == "move" || cmd == "down" || cmd == "up") && a.size() >= 3) {
+    const PointerPhase phase = cmd == "move"   ? PointerPhase::Move
+                               : cmd == "down" ? PointerPhase::Down
+                                               : PointerPhase::Up;
+    return app_.pointer(phase, toFloat(a, 1, 0), toFloat(a, 2, 0)), invalidate(), true;
+  }
   if (cmd == "key" && a.size() >= 2) {
     const auto k = e2eKey(a[1]);
     if (!k) return out_ << "unknown key: " << a[1] << "\n", false;

@@ -1488,6 +1488,38 @@ int main() {
     assert(seen == 0.5f && px[0] == 255 && px[1] == 0);
   }
 
+  // Pointer steps: an unpressed move hovers; a move between down and up
+  // drags, so a slider pressed at its left end follows to its right end.
+  {
+    namespace host = glim::toolkit::host;
+    namespace tk = glim::toolkit;
+    host::TestApp t;
+    t.w = 200;
+    t.h = 100;
+    std::optional<glim::Vec2> over;
+    int hovers = 0;
+    t.build = [&](const tk::Engine&) {
+      return tk::slider(
+        {.value = t.store.state("v", 0.0f), .width = 100},
+        tk::hover([&](std::optional<glim::Vec2> at) {
+          over = at;
+          ++hovers;
+        })
+      );
+    };
+    const float y = tk::Slider::kHeight / 2;
+    t.pointer(host::PointerPhase::Move, 50, y);
+    assert(over && hovers == 1);
+    t.pointer(host::PointerPhase::Move, 150, 80);
+    assert(!over && hovers == 2);
+    t.pointer(host::PointerPhase::Down, 2, y);
+    const float pressed = *t.store.state("v", 0.0f);
+    t.pointer(host::PointerPhase::Move, 98, y);
+    const float dragged = *t.store.state("v", 0.0f);
+    t.pointer(host::PointerPhase::Up, 98, y);
+    assert(pressed < 0.1f && dragged > 0.9f && !t.pressed);
+  }
+
   // Drive scripts: a timeline of shell events; any bad line rejects
   // the whole script.
   {

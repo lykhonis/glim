@@ -7,12 +7,15 @@
 #include <glim/toolkit/host/Host.h>
 #include <glim/toolkit/host/Paint.h>
 
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
 namespace glim {
 namespace toolkit {
 namespace host {
+enum class PointerPhase : std::uint8_t { Move, Down, Up };
+
 struct TestApp {
   Build build;
   // Per-frame context setup before paint (e.g. registering cached images).
@@ -27,8 +30,12 @@ struct TestApp {
   Block tree;
   Box box{};
   bool laid = false;
+  // Whether the primary pointer is held, so a Move between Down and Up drags.
+  bool pressed = false;
   Engine engine();
   void rebuild();
+  // One pointer step: hover or drag on Move, press on Down, release on Up.
+  bool pointer(PointerPhase phase, float x, float y);
   bool tap(float x, float y);
   bool tapIndex(int i);
   bool key(Key k);
