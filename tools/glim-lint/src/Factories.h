@@ -10,6 +10,8 @@ struct Finding {
   std::string file;
   int line;
   std::string message;
+  // Set for allowlist-able rules (Layering.h); empty for the strict ones.
+  std::string rule = {};
 };
 
 struct FactoryReport {

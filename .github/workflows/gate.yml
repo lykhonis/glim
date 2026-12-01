@@ -28,14 +28,12 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash | bash -s -- 1.7.12
           ./actionlint -color
-      - name: Build glim-lint
-        run: |
-          cmake -S tools/glim-lint -B build/glim-lint -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/glim-lint
+      # glim-lint (factory form, example layering, toolkit platform budget),
+      # include graph and duplicate files: the same command as the git hooks.
+      - name: Lint
+        run: pnpm -s lint
       - name: Test glim-lint
         run: ctest --test-dir build/glim-lint --output-on-failure
-      - name: Check factory form
-        run: build/glim-lint/glim-lint --root .
 
   # Metal and WGSL are generated from the GLSL sources and committed; this
   # fails when they drift (fix: pnpm shaders install && pnpm shaders gen).

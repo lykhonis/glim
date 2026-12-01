@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pre-commit (light): formatting of staged C++ and the factory lint.
+// Pre-commit (light): formatting of staged C++ and the lint gates.
 const checks = require("./checks");
 const staged = checks.stagedCpp();
 if (!staged.length) process.exit(0);

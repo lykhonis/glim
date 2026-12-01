@@ -28,6 +28,8 @@ function lint() {
   step("glim-lint configure", "cmake", ["-S", "tools/glim-lint", "-B", "build/glim-lint", "-DCMAKE_BUILD_TYPE=Release"]);
   step("glim-lint build", "cmake", ["--build", "build/glim-lint"]);
   step("glim-lint", "build/glim-lint/glim-lint", ["--root", "."]);
+  step("include graph", "node", ["tools/include-graph.mjs"]);
+  step("duplicate files", "node", ["tools/duplicate-files.mjs"]);
 }
 
 function typecheck() {

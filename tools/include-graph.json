@@ -1,0 +1,226 @@
+{
+  "packages": {
+    "glim-core": {
+      "lib": [
+        "glim/math.h",
+        "glim/trace.h"
+      ],
+      "tests": [
+        "glim/clock.h",
+        "glim/math.h",
+        "glim/trace.h"
+      ]
+    },
+    "glim-embed": {
+      "lib": [
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-gpu": {
+      "lib": [
+        "glim/gpu/"
+      ],
+      "tests": []
+    },
+    "glim-gpu-metal": {
+      "lib": [
+        "glim/clock.h",
+        "glim/gpu/"
+      ],
+      "tests": []
+    },
+    "glim-gpu-vulkan": {
+      "lib": [
+        "glim/gpu/"
+      ],
+      "tests": []
+    },
+    "glim-gpu-webgpu": {
+      "lib": [
+        "glim/gpu/"
+      ],
+      "tests": []
+    },
+    "glim-guest": {
+      "lib": [
+        "glim/guest/",
+        "glim/paint/",
+        "glim/transport/",
+        "glim/wire/"
+      ],
+      "tests": [
+        "glim/guest/",
+        "glim/paint/",
+        "glim/wire/"
+      ]
+    },
+    "glim-guest-host": {
+      "lib": [
+        "glim/guest_host/",
+        "glim/transport/"
+      ],
+      "tests": [
+        "glim/guest/",
+        "glim/guest_host/",
+        "glim/transport/",
+        "glim/wire/"
+      ]
+    },
+    "glim-image": {
+      "lib": [
+        "glim/image/"
+      ],
+      "tests": [
+        "glim/image/"
+      ]
+    },
+    "glim-paint": {
+      "lib": [
+        "glim/assert.h",
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/paint/"
+      ],
+      "tests": [
+        "glim/gpu/",
+        "glim/image/",
+        "glim/paint/"
+      ]
+    },
+    "glim-runtime-wamr": {
+      "lib": [
+        "glim/guest_host/",
+        "glim/runtime_wamr/",
+        "glim/transport/"
+      ],
+      "tests": [
+        "glim/guest/",
+        "glim/guest_host/",
+        "glim/paint/",
+        "glim/runtime_wamr/"
+      ]
+    },
+    "glim-shell": {
+      "lib": [
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-shell-android": {
+      "lib": [
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-shell-custom": {
+      "lib": [
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": [
+        "glim/shell/"
+      ]
+    },
+    "glim-shell-ios": {
+      "lib": [
+        "glim/clock.h",
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-shell-macos": {
+      "lib": [
+        "glim/assert.h",
+        "glim/clock.h",
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-shell-wayland": {
+      "lib": [
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-shell-web": {
+      "lib": [
+        "glim/gpu/",
+        "glim/math.h",
+        "glim/shell/"
+      ],
+      "tests": []
+    },
+    "glim-toolkit": {
+      "lib": [
+        "glim/math.h",
+        "glim/toolkit/"
+      ],
+      "tests": [
+        "glim/toolkit.h",
+        "glim/toolkit/"
+      ]
+    },
+    "glim-toolkit-host": {
+      "lib": [
+        "glim/gpu/",
+        "glim/image/",
+        "glim/math.h",
+        "glim/paint/",
+        "glim/shell/",
+        "glim/toolkit.h",
+        "glim/toolkit/",
+        "glim/toolkit/host/",
+        "glim/trace.h"
+      ],
+      "tests": [
+        "glim/gpu/",
+        "glim/image/",
+        "glim/paint/",
+        "glim/shell/",
+        "glim/toolkit.h",
+        "glim/toolkit/host/",
+        "glim/trace.h"
+      ]
+    },
+    "glim-transport": {
+      "lib": [
+        "glim/transport/",
+        "glim/wire/"
+      ],
+      "tests": [
+        "glim/transport/"
+      ]
+    },
+    "glim-web": {
+      "lib": [],
+      "tests": []
+    },
+    "glim-wire": {
+      "lib": [
+        "glim/wire/"
+      ],
+      "tests": [
+        "glim/wire/"
+      ]
+    }
+  },
+  "srcReach": [
+    "examples/web -> examples/glass",
+    "examples/web -> examples/video",
+    "packages/glim-shell-ios -> packages/glim-shell",
+    "packages/glim-shell-macos -> packages/glim-shell"
+  ]
+}
