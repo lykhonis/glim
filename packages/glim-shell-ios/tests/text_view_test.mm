@@ -103,19 +103,22 @@ int main() {
     // so this checks enablement and routing; the copy, cut and paste logic
     // is the shared bridge's, which the macOS text input test drives
     // through a real pasteboard.
-    [view publish:{.active = true, .text = "hello", .selection = {0, 5}}];
+    [view publish:{.active = true, .text = "hello", .selection = {0, 5}, .copyable = "hello"}];
     expect([view canPerformAction:@selector(copy:) withSender:nil], "copy enabled");
     expect([view canPerformAction:@selector(selectAll:) withSender:nil], "select all enabled");
     [view selectAll:nil];
     expect(got.size() == 1 && got[0].op == TextInputOp::SelectAll, "select all");
     got.clear();
 
-    // Secure: no copy or cut, no autocorrect, secure entry for the keyboard.
+    // Secure: no copy or cut offered, no autocorrect, secure entry for the
+    // keyboard. A cut still only asks; the toolkit takes nothing from a
+    // secure field (glim-clipboard-rules-test).
     [view publish:{.active = true, .secure = true, .text = "••", .selection = {0, 6}}];
     expect(![view canPerformAction:@selector(copy:) withSender:nil], "secure copy disabled");
     expect(![view canPerformAction:@selector(cut:) withSender:nil], "secure cut disabled");
     [view cut:nil];
-    expect(got.empty(), "secure cut deletes nothing");
+    expect(got.size() == 1 && got[0].op == TextInputOp::Cut, "cut only asks");
+    got.clear();
     expect(view.isSecureTextEntry, "secure keyboard");
 #if !TARGET_OS_TV
     expect(view.autocorrectionType == UITextAutocorrectionTypeNo, "secure keyboard has no autocorrect");
