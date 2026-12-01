@@ -579,6 +579,32 @@ int main() {
     assert(p.contentBlur == 16.f && p.backdropBlur == 0.f && !p.lens && !p.shadow);
   }
 
+  // PushBackdrop: the archive keeps the box, radius and sigma, and the
+  // paint sink makes a leaf frost plate: bounds, rounded by clipRadius,
+  // with no shapes, so paint frosts the bounds.
+  {
+    glim::toolkit::OpsRecorder rec;
+    rec.pushBackdrop({10, 20, 30, 40}, 6, 8.f);
+    rec.pop();
+    std::vector<std::uint8_t> bytes;
+    glim::toolkit::host::encodeOps(rec.ops, bytes);
+    std::vector<glim::toolkit::Op> back;
+    assert(glim::toolkit::host::decodeOps(bytes.data(), bytes.size(), back) && back == rec.ops);
+    assert(back[0].blur == 8.f && back[0].radius == 6 && back[0].box.h == 40);
+
+    glim::paint::Context ctx;
+    ctx.setSize({100, 100});
+    ctx.beginFrame();
+    glim::toolkit::host::ContextSink sink{ctx};
+    sink.pushBackdrop({10, 20, 30, 40}, 6, 8.f);
+    sink.pop();
+    ctx.finish();
+    const glim::paint::Group& g = *ctx.scene().root.children[0];
+    assert(g.params.backdropBlur == 8.f && g.params.contentBlur == 0.f && !g.params.lens);
+    assert(g.params.bounds.origin.x == 10 && g.params.bounds.size.y == 40);
+    assert(g.params.clipRadius.lt == 6.f && g.shapes.empty() && g.children.empty());
+  }
+
   // Every Op member is bound by name, so a new one fails to build until it
   // is listed here, and each must reach operator==, or an op that changes
   // only that member would compare equal to the old one.

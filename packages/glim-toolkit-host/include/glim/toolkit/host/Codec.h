@@ -98,7 +98,7 @@ inline Box getBox(Reader& r) {
 inline void encodeOps(const std::vector<Op>& ops, std::vector<std::uint8_t>& out) {
   const char* magic = "GLIMUI02";
   for (int i = 0; i < 8; ++i) detail::putU8(out, static_cast<std::uint8_t>(magic[i]));
-  detail::putU16(out, 11);  // v11: PushBlur; v10: clear glass is a material; v9: transform matrix
+  detail::putU16(out, 11);  // v11: PushBlur, PushBackdrop; v10: clear glass is a material
   detail::putU32(out, static_cast<std::uint32_t>(ops.size()));
   for (const auto& o : ops) {
     detail::putU8(out, static_cast<std::uint8_t>(o.kind));
@@ -133,6 +133,9 @@ inline void encodeOps(const std::vector<Op>& ops, std::vector<std::uint8_t>& out
            })
         detail::putF32(out, f);
     } else if (o.kind == K::PushBlur) {
+      detail::putF32(out, o.blur);
+    } else if (o.kind == K::PushBackdrop) {
+      detail::putI32(out, o.radius);
       detail::putF32(out, o.blur);
     } else if (o.kind == K::FillRadial) {
       detail::putI32(out, o.radius);
@@ -272,6 +275,10 @@ inline bool decodeOps(const std::uint8_t* data, std::size_t size, std::vector<Op
         *f = r.f32();
     } else if (o.kind == K::PushBlur) {
       if (ver < 11) return false;
+      o.blur = r.f32();
+    } else if (o.kind == K::PushBackdrop) {
+      if (ver < 11) return false;
+      o.radius = r.i32();
       o.blur = r.f32();
     } else if (o.kind == K::PushTransform) {
       if (ver >= 9) {
