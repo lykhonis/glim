@@ -78,13 +78,16 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
   // and one fwidth on the GPU (1x 5478 / 123, 2x 7814 / 124). The GPU's
   // old fixed 5x5 frost tap measured 45784 / 125 and 200415 / 128, and its
   // old separable blur, stretched across bucketed targets, 68697 / 190 and
-  // 285798 / 193 on content.
+  // 285798 / 193 on content. Vulkan on lavapipe rounds its bilinear
+  // weights coarser: frost 2x 10963 (CI) and 11115 (Mesa 26.3) / 124,
+  // content 2x 2783 and 1687 / 4, the rest within Metal's bands.
   if (scene == "blur-frost") {
-    return hi ? glim::examples::GpuBand{.maxOverDelta = 8100, .maxChannelDelta = 128}
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 12000, .maxChannelDelta = 128}
               : glim::examples::GpuBand{.maxOverDelta = 5700, .maxChannelDelta = 128};
   }
   if (scene == "blur-content") {
-    return glim::examples::GpuBand{.maxOverDelta = 200, .maxChannelDelta = 8};
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 3000, .maxChannelDelta = 8}
+              : glim::examples::GpuBand{.maxOverDelta = 200, .maxChannelDelta = 8};
   }
   return std::nullopt;
 }

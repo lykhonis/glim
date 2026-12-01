@@ -23,16 +23,19 @@ std::optional<glim::examples::GpuBand> bandFor(std::string_view scene, float rat
   // (1x 1 / 3, 2x 1887 / 6); the rest is the tilted card's warp, which
   // the software renderer resamples softer (1x 5710 / 9, 2x 40678 / 8).
   // A bridge that drops sigma measures 1x 62811 / 166, 2x 252253 / 170.
+  // Vulkan on lavapipe: 1x 7134 (CI) and 7166 (Mesa 26.3) / 9, 2x 45074
+  // and 44754 / 8.
   if (scene == "blur") {
-    return hi ? glim::examples::GpuBand{.maxOverDelta = 42000, .maxChannelDelta = 12}
-              : glim::examples::GpuBand{.maxOverDelta = 6000, .maxChannelDelta = 12};
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 49500, .maxChannelDelta = 12}
+              : glim::examples::GpuBand{.maxOverDelta = 7900, .maxChannelDelta = 12};
   }
   // Pinned 2026-12-01 on Metal: inside every plate the renderers agree
   // within 1 level; the rest is the plates' rounded edges, antialiased
   // over 1.5 px on the CPU and one fwidth on the GPU (1x 5487 / 132, 2x
-  // 8383 / 131), as in paint's blur-frost.
+  // 8383 / 131), as in paint's blur-frost. Vulkan on lavapipe: 2x 11112
+  // (CI) and 10886 (Mesa 26.3) / 131, 1x within Metal's band.
   if (scene == "backdrop") {
-    return hi ? glim::examples::GpuBand{.maxOverDelta = 8700, .maxChannelDelta = 136}
+    return hi ? glim::examples::GpuBand{.maxOverDelta = 12200, .maxChannelDelta = 136}
               : glim::examples::GpuBand{.maxOverDelta = 5700, .maxChannelDelta = 136};
   }
   return std::nullopt;
