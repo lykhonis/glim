@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include <glim/math.h>
@@ -53,10 +54,14 @@ struct Desk {
   bool operator==(const Desk&) const = default;
 };
 
+// The window a Dock app brings forward, if it has one.
+std::optional<WindowId> windowOfApp(const std::string& app);
+
 // The desk at start: Notes open.
 Desk startDesk(Vec2 notesSize);
 WindowBounds boundsOf(const DeskWindow& w, const DeskFrame& f);
-// Where the window is: where it was put, or its home, kept in reach.
+// Where the window is: where it was put, or its home (Notes centered,
+// Settings to its right and lower), kept in reach.
 Vec2 windowAt(const DeskWindow& w, const DeskFrame& f);
 const DeskWindow* findWindow(const Desk& d, WindowId id);
 // Opens it in front (adding it with `size` if the desk has none yet).

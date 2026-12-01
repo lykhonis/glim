@@ -336,6 +336,77 @@ Block buttonsCorner(std::function<void(bool visible)> show) {
   );
 }
 
+namespace {
+
+// The part of a title bar past the traffic lights: a drag moves the
+// window by the travel from the press, which keeps the grab point under
+// the pointer, and the release raises it.
+Block titleBar(const TitleBarView& v, float width) {
+  return column(
+    translate(kGripLeft, 0),
+    drag(
+      art(Blank{.width = width - kGripLeft, .height = Look::kTitleBarH}
+      ),
+      [v](const Drag& d) {
+        if (d.phase == Drag::Phase::Move && v.drag)
+          v.drag({d.at.x - d.down.x, d.at.y - d.down.y});
+        if (d.phase == Drag::Phase::Up && v.raise) v.raise();
+      }
+    )
+  );
+}
+
+Block labelled(const char* name, State<float> value) {
+  return column(
+    gap(4),
+    lines(name),
+    slider(
+      {
+        .value = std::move(value),
+        .lo = 0,
+        .hi = 1,
+        .step = 0.25f,
+        .width = 260,
+      },
+      semantic(name)
+    )
+  );
+}
+
+}  // namespace
+
+Block settingsWindow(const SettingsView& v) {
+  constexpr Vec2 kDone{72.0f, 24.0f};
+  return stack(
+    art(WindowFrame{
+      .width = kSettingsSize.x,
+      .height = kSettingsSize.y,
+      .title = "Settings",
+    }),
+    column(
+      gap(12),
+      pad(20, 16),
+      translate(0, Look::kTitleBarH),
+      labelled("Shadow size", v.shadowSize),
+      labelled("Shadow darkness", v.shadowDarkness),
+      labelled("Menu translucency", v.translucency)
+    ),
+    titleBar(v.titleBar, kSettingsSize.x),
+    column(
+      translate(
+        kSettingsSize.x - 20 - kDone.x, kSettingsSize.y - 16 - kDone.y
+      ),
+      tap(
+        art(
+          GelPill{.width = kDone.x, .height = kDone.y, .label = "Done"}
+        ),
+        v.done,
+        semantic("Done")
+      )
+    )
+  );
+}
+
 Block notesWindow(const NotesView& v) {
   const float inner = kNotesSize.x - 40;
   return stack(
@@ -356,21 +427,7 @@ Block notesWindow(const NotesView& v) {
       field(v.password, 200, "Password", "Required", {.secure = true})
     ),
     column(translate(20, kNotesSize.y - 34), lines(v.status)),
-    column(
-      translate(kGripLeft, 0),
-      // Moves the window by the travel from the press, which keeps the
-      // grab point under the pointer.
-      drag(
-        art(Blank{
-          .width = kNotesSize.x - kGripLeft,
-          .height = Look::kTitleBarH,
-        }),
-        [travel = v.drag](const Drag& d) {
-          if (d.phase == Drag::Phase::Move && travel)
-            travel({d.at.x - d.down.x, d.at.y - d.down.y});
-        }
-      )
-    ),
+    titleBar(v.titleBar, kNotesSize.x),
     column(
       translate(
         kNotesSize.x - 20 - kSaveSize.x, kNotesSize.y - 20 - kSaveSize.y
@@ -452,10 +509,13 @@ Block desktop(const DesktopView& v) {
   Stack windows;
   DockView d = v.dock;
   for (const WindowSlot& w : v.windows) {
-    Block window = notesWindow(v.notes);
+    const bool notes = w.id == WindowId::Notes;
+    Block window =
+      notes ? notesWindow(v.notes) : settingsWindow(v.settings);
+    const Vec2 size = notes ? kNotesSize : kSettingsSize;
     if (w.mirror)
       d.mirrors.push_back(
-        {.window = window, .size = kNotesSize, .at = *w.mirror}
+        {.window = window, .size = size, .at = *w.mirror}
       );
     windows.children.push_back(column(
       shadowOf(w.shadow), translate(w.at.x, w.at.y), std::move(window)

@@ -504,6 +504,75 @@ void testMenuFrost() {
   assert(clear.panelAlpha > clear.barAlpha && solid.panelAlpha <= 1.0f);
 }
 
+// The window shadows' sigmas in paint order: back to front.
+std::vector<float> windowShadows(Desk& d) {
+  auto [tree, box] = d.frame();
+  OpsRecorder rec;
+  host::LayerFeed feed;
+  paintTree(tree, box, d.engine, rec, feed);
+  std::vector<float> out;
+  for (const Op& o : rec.ops)
+    if (o.kind == Op::Kind::PushShadow) out.push_back(o.sigma);
+  return out;
+}
+
+// The Dock's Settings opens the Settings window in front. Its sliders
+// set the appearance: a step of Shadow size moves the window shadows up
+// a tier. The window in front casts the front shadow, the other the
+// back one; a title bar's release raises its window; Done closes it.
+void testSettings() {
+  Desk d;
+  assert(!has(d.a11y(), "Shadow size"));
+  d.tapOn("Settings");
+  d.settle();
+  const std::string open = d.a11y();
+  assert(has(open, "Shadow size") && has(open, "Shadow darkness"));
+  assert(has(open, "Menu translucency"));
+  const auto desk = [&] {
+    return *d.store.state("desk", classic::Desk{});
+  };
+  assert(classic::frontWindow(desk()) == classic::WindowId::Settings);
+  // Stock: Notes behind (8), Settings in front (18).
+  assert((windowShadows(d) == std::vector<float>{8, 18}));
+  {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      if (n.id == "Shadow size") d.screen.focus = n.focusIndex;
+  }
+  d.key(Key::Right);
+  assert(has(d.a11y(), "Shadow size * range=0.75/0..1"));
+  assert((windowShadows(d) == std::vector<float>{16, 24}));
+  // Darker shadows and clearer menus take the same path.
+  {
+    auto [tree, box] = d.frame();
+    for (const A11yNode& n : a11yNodes(tree, box, d.engine))
+      if (n.id == "Menu translucency" || n.id == "Shadow darkness")
+        assert(dispatchPointer(
+          tree,
+          box,
+          n.box.x + n.box.w / 2,
+          n.box.y + n.box.h / 2,
+          Event::borrow(Adjust{1}),
+          d.engine
+        ));
+  }
+  const classic::Appearance look = classic::appearanceIn(d.store);
+  assert(near(look.shadowSize, 0.75f) && look.shadowDarkness > 0.5f);
+  assert(look.translucency > 0.5f);
+  // Releasing a drag on the Notes title bar brings Notes forward.
+  const Box title = d.boxOf("Title");
+  const Vec2 grip{title.x + 200, title.y - 46};
+  d.drag(grip, {grip.x + 10, grip.y}, 2);
+  assert(classic::frontWindow(desk()) == classic::WindowId::Settings);
+  d.release({grip.x + 10, grip.y});
+  assert(classic::frontWindow(desk()) == classic::WindowId::Notes);
+  assert((windowShadows(d) == std::vector<float>{16, 24}));
+  // Done closes Settings; the Dock's Notes brings Notes forward.
+  d.tapOn("Done");
+  assert(!has(d.a11y(), "Shadow size"));
+  assert(classic::frontWindow(desk()) == classic::WindowId::Notes);
+}
+
 // The shelf mirrors the window about its back edge: a window point h px
 // above that line lands h px into the shelf's depth, at the same x
 // along the shelf. A window farther above than the shelf is deep shows
@@ -1296,6 +1365,7 @@ int main(int argc, char** argv) {
   testMenus();
   testMenuBar();
   testMenuFrost();
+  testSettings();
   testCaret();
   testWindowDrag();
   testLiveSize();

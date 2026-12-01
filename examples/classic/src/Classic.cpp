@@ -64,6 +64,9 @@ void launchHop(Scope app, const DockApp& a) {
 }
 
 constexpr const char* kScreenKey = "screen";
+constexpr const char* kShadowSizeKey = "appearance/shadow-size";
+constexpr const char* kShadowDarknessKey = "appearance/shadow-darkness";
+constexpr const char* kTranslucencyKey = "appearance/translucency";
 constexpr const char* kWallpaperKey = "wallpaper";
 
 // The picture sits next to the example (assets/wallpaper.jpg); a
@@ -87,6 +90,16 @@ Engine engineFor(Store& store) {
 }
 
 }  // namespace
+
+Appearance appearanceIn(Store& store) {
+  const Appearance stock;
+  return {
+    .shadowSize = *store.state(kShadowSizeKey, stock.shadowSize),
+    .shadowDarkness =
+      *store.state(kShadowDarknessKey, stock.shadowDarkness),
+    .translucency = *store.state(kTranslucencyKey, stock.translucency),
+  };
+}
 
 Vec2 screenSize(Scope app) { return *app.state(kScreenKey, kScreen); }
 
@@ -115,7 +128,17 @@ Block classicTree(
   const Note now{title->text, body->text};
   State<MenuState> menus = app.state("menus", MenuState{});
   State<bool> about = app.state("about", false);
-  const Appearance look = *app.state("appearance", Appearance{});
+  State<float> shadowSize =
+    app.state(kShadowSizeKey, Appearance{}.shadowSize);
+  State<float> shadowDarkness =
+    app.state(kShadowDarknessKey, Appearance{}.shadowDarkness);
+  State<float> translucency =
+    app.state(kTranslucencyKey, Appearance{}.translucency);
+  const Appearance look{
+    .shadowSize = *shadowSize,
+    .shadowDarkness = *shadowDarkness,
+    .translucency = *translucency,
+  };
   const auto run =
     [=, close = chrome.close, pick = edits.pick](MenuCommand c) {
       menus = MenuState{};
@@ -168,7 +191,6 @@ Block classicTree(
     .grip = Look::kTitleBarH,
   };
   State<Desk> desk = app.state("desk", startDesk(kNotesSize));
-  const Vec2 at = windowAt(*findWindow(*desk, WindowId::Notes), frame);
   const Shelf shelf;
   DockMetrics metrics;
   metrics.peak = metrics.base + (metrics.peak - metrics.base) * reach;
@@ -179,20 +201,53 @@ Block classicTree(
     metrics
   );
 
+  const auto titleBar = [desk, frame](WindowId id) {
+    return TitleBarView{
+      .drag = [desk, frame, id](Vec2 travel
+              ) { desk = moveWindow(*desk, id, travel, frame); },
+      .raise = [desk, id] { desk = raiseWindow(*desk, id); },
+    };
+  };
+  // Back to front; the one in front casts the front shadow.
+  const std::optional<WindowId> front = frontWindow(*desk);
+  std::vector<WindowSlot> windows;
+  for (const DeskWindow& w : desk->windows) {
+    if (!w.open) continue;
+    const Vec2 at = windowAt(w, frame);
+    windows.push_back({
+      .id = w.id,
+      .at = at,
+      .mirror = shelfReflection(
+        {at, w.size}, layout, shelf, shelfFrame(shelf, screen.y)
+      ),
+      .shadow = shadowFor(
+        w.id == front ? Elevation::FrontWindow : Elevation::BackWindow,
+        look
+      ),
+    });
+  }
+
   return desktop({
     .screen = screen,
     .wallpaper = *app.state(kWallpaperKey, Photo{}),
-    .notes = {
-      .title = title,
-      .body = body,
-      .password = password,
-      .status = noteStatus(now, *saved),
-      .save = [saved, now] { saved = now; },
-      .drag =
-        [desk, frame](Vec2 travel) {
-          desk = moveWindow(*desk, WindowId::Notes, travel, frame);
-        },
-    },
+    .notes =
+      {
+        .title = title,
+        .body = body,
+        .password = password,
+        .status = noteStatus(now, *saved),
+        .save = [saved, now] { saved = now; },
+        .titleBar = titleBar(WindowId::Notes),
+      },
+    .settings =
+      {
+        .shadowSize = shadowSize,
+        .shadowDarkness = shadowDarkness,
+        .translucency = translucency,
+        .done =
+          [desk] { desk = closeWindow(*desk, WindowId::Settings); },
+        .titleBar = titleBar(WindowId::Settings),
+      },
     .menuBar =
       {
         .width = screen.x,
@@ -212,14 +267,7 @@ Block classicTree(
         .close = [about] { about = false; },
         .shadow = shadowFor(Elevation::Panel, look),
       },
-    .windows = {{
-      .id = WindowId::Notes,
-      .at = at,
-      .mirror = shelfReflection(
-        {at, kNotesSize}, layout, shelf, shelfFrame(shelf, screen.y)
-      ),
-      .shadow = shadowFor(Elevation::FrontWindow, look),
-    }},
+    .windows = std::move(windows),
     .windowButtons = chrome.buttonsVisible,
     .dock =
       {
@@ -228,9 +276,16 @@ Block classicTree(
         .icons = std::move(icons),
         .pointer = pointer,
         .launch =
-          [app](std::size_t i) {
-            running(app, dockApps()[i]) = true;
-            launchHop(app, dockApps()[i]);
+          [app, desk](std::size_t i) {
+            const DockApp& a = dockApps()[i];
+            running(app, a) = true;
+            launchHop(app, a);
+            if (const auto id = windowOfApp(a.name))
+              desk = openWindow(
+                *desk,
+                *id,
+                *id == WindowId::Settings ? kSettingsSize : kNotesSize
+              );
           },
       },
   });

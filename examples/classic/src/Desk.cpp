@@ -45,7 +45,17 @@ WindowBounds boundsOf(const DeskWindow& w, const DeskFrame& f) {
 
 Vec2 windowAt(const DeskWindow& w, const DeskFrame& f) {
   const WindowBounds b = boundsOf(w, f);
-  return clampWindow(w.placed.value_or(windowHome(b)), b);
+  const Vec2 home =
+    w.id == WindowId::Settings
+      ? clampWindow({b.screen.x / 2 + 60, b.top + 120}, b)
+      : windowHome(b);
+  return clampWindow(w.placed.value_or(home), b);
+}
+
+std::optional<WindowId> windowOfApp(const std::string& app) {
+  if (app == "Notes") return WindowId::Notes;
+  if (app == "Settings") return WindowId::Settings;
+  return std::nullopt;
 }
 
 const DeskWindow* findWindow(const Desk& d, WindowId id) {

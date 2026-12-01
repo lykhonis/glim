@@ -11,6 +11,8 @@
 
 #include <string>
 
+#include "Appearance.h"
+
 namespace glim::classic {
 
 inline constexpr Vec2 kScreen{1024.0f, 640.0f};
@@ -30,6 +32,9 @@ Vec2 screenSize(toolkit::Scope app);
 // Per frame, before paint: records the frame's size, so the next build
 // lays out for it, and loads the wallpaper into this context once.
 void prepareClassic(paint::Context& ctx, toolkit::Store& store);
+
+// The look the Settings window's sliders hold.
+Appearance appearanceIn(toolkit::Store& store);
 
 // The app's headless surface: what tests and the GPU golden read.
 std::string classicDump(toolkit::Store& store, Vec2 screen = kScreen);

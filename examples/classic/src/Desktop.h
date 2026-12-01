@@ -18,14 +18,29 @@
 
 namespace glim::classic {
 
+// What a window's title bar does: a drag moves the window by its travel
+// from the press, and its release raises it.
+struct TitleBarView {
+  std::function<void(Vec2 travel)> drag;
+  toolkit::Action raise;
+};
+
 struct NotesView {
   toolkit::State<toolkit::TextEdit> title;
   toolkit::State<toolkit::TextEdit> body;
   toolkit::State<toolkit::TextEdit> password;
   std::string status;
   toolkit::Action save;
-  // What a drag on the title bar does with its travel from the press.
-  std::function<void(Vec2 travel)> drag;
+  TitleBarView titleBar;
+};
+
+// The appearance's sliders, each 0..1.
+struct SettingsView {
+  toolkit::State<float> shadowSize;
+  toolkit::State<float> shadowDarkness;
+  toolkit::State<float> translucency;
+  toolkit::Action done;
+  TitleBarView titleBar;
 };
 
 struct DockIconView {
@@ -82,6 +97,7 @@ struct DesktopView {
   Vec2 screen;
   Photo wallpaper;
   NotesView notes;
+  SettingsView settings;
   MenuBarView menuBar;
   AboutView about;
   // Back to front.
@@ -92,6 +108,7 @@ struct DesktopView {
 };
 
 inline constexpr Vec2 kNotesSize{460.0f, 290.0f};
+inline constexpr Vec2 kSettingsSize{300.0f, 250.0f};
 // The native window's corner its buttons sit in.
 inline constexpr Vec2 kButtonsCorner{80.0f, 28.0f};
 
@@ -103,6 +120,7 @@ toolkit::Block aboutPanel(const AboutView& v, Vec2 screen);
 // takes no press, so the window drags from there too.
 toolkit::Block buttonsCorner(std::function<void(bool visible)> show);
 toolkit::Block notesWindow(const NotesView& v);
+toolkit::Block settingsWindow(const SettingsView& v);
 // The line the icons stand on, near the shelf's back.
 float dockBaseline(Vec2 screen);
 // The glass floor alone, laid down in place.
