@@ -1,5 +1,8 @@
 add_library(glim-toolkit STATIC
     src/Toolkit.cpp
+    src/State.cpp
+    src/Walk.cpp
+    src/Emit.cpp
     src/A11y.cpp
     src/Elements.cpp
     src/Geometry.cpp

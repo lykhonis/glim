@@ -241,13 +241,7 @@ struct Anim {
   bool ensure() const {
     if (core_) return true;
     if (key_.empty() || !detail::AutoCtx::active() || !detail::AutoCtx::store()) return false;
-    std::string k = "#auto/";
-    for (int p : detail::AutoCtx::path()) {
-      k += std::to_string(p);
-      k += '/';
-    }
-    k += key_;
-    State<T> cell = detail::AutoCtx::store()->state(k, init_);
+    State<T> cell = detail::AutoCtx::store()->state(detail::autoKey(key_), init_);
     store_ = std::ref(*detail::AutoCtx::store());
     core_ = std::make_shared<Core>(Core{cell, cell.get(), cell.get(), spec_, store_});
     return true;

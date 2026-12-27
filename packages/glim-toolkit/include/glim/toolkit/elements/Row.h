@@ -22,28 +22,9 @@ struct Row : WithGap, WithCenter, WithPad {
   Row& operator=(const Row&);
   Row(Row&&);
   Row& operator=(Row&&);
-  Box place(Constraints c, const Engine& e) const {
-    Constraints ic = detail::inset(c, static_cast<float>(2 * padH), static_cast<float>(2 * padV));
-    detail::Flow f = detail::flowRow(children, gap, ic, e);
-    if (centered) detail::centerRow(f);
-    f.size.w = detail::clampF(f.size.w + static_cast<float>(2 * padH), c.minW, c.maxW);
-    f.size.h = detail::clampF(f.size.h + static_cast<float>(2 * padV), c.minH, c.maxH);
-    return f.size;
-  }
+  Box place(Constraints c, const Engine& e) const;
   // All child boxes from one flow; walks take these instead of childBox per child.
-  std::vector<Box> childBoxes(const Box& box, const Engine& e) const {
-    Box inner{
-      box.x + static_cast<float>(padH),
-      box.y + static_cast<float>(padV),
-      box.w - static_cast<float>(2 * padH),
-      box.h - static_cast<float>(2 * padV)
-    };
-    if (inner.w < 0) inner.w = 0;
-    if (inner.h < 0) inner.h = 0;
-    detail::Flow f = detail::flowRow(children, gap, {0, inner.w, 0, inner.h}, e);
-    if (centered) detail::centerRow(f);
-    return detail::offsetBoxes(std::move(f.children), inner.x, inner.y);
-  }
+  std::vector<Box> childBoxes(const Box& box, const Engine& e) const;
   Box childBox(std::size_t i, const Box& box, const Engine& e) const {
     return childBoxes(box, e)[i];
   }

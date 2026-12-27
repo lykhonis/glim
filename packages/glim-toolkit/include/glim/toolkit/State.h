@@ -71,6 +71,8 @@ struct AutoHandle {
   bool active_;
   std::vector<int> path_;
 };
+// A lazy handle's key at the walk's current path.
+std::string autoKey(const std::string& key);
 }  // namespace detail
 
 template <class T>
@@ -153,12 +155,13 @@ class Store {
  public:
   Store(const Store&) = delete;
   Store& operator=(const Store&) = delete;
-  Store(Store&&) = default;
-  Store& operator=(Store&&) = default;
-  Store() : revision_(std::make_shared<std::atomic<std::uint64_t>>(0)) {}
+  Store(Store&&);
+  Store& operator=(Store&&);
+  Store();
+  ~Store();
   template <class T, class... A>
   State<T> make(A&&... a) {
-    std::uint32_t id = watchState()->next.fetch_add(1);
+    std::uint32_t id = nextId();
     return State<T>(std::make_shared<Cell<T>>(T(std::forward<A>(a)...), id, revision_));
   }
   // Scoped get-or-make: allocation never bumps; only set does.
@@ -205,37 +208,14 @@ class Store {
       return *this;
     }
     ~Watch() { reset(); }
-    void reset() {
-      // Erasing a step can destroy its captures, which may own other
-      // Watches that reset into the same maps: take it out first.
-      ValueStep dropped;
-      if (auto s = state_.lock()) {
-        if (current(*s)) {
-          auto it = s->watched.find(id_);
-          if (it != s->watched.end()) {
-            dropped = std::move(it->second);
-            s->watched.erase(it);
-          }
-          s->tokens.erase(id_);
-        }
-      }
-      state_.reset();
-      id_ = 0;
-      token_ = 0;
-    }
-    bool live() const {
-      if (auto s = state_.lock()) return current(*s) && s->watched.count(id_) != 0;
-      return false;
-    }
+    void reset();
+    bool live() const;
 
    private:
     friend class Store;
     Watch(std::weak_ptr<WatchState> s, std::uint32_t id, std::uint32_t token)
         : state_(std::move(s)), id_(id), token_(token) {}
-    bool current(const WatchState& s) const {
-      auto it = s.tokens.find(id_);
-      return it != s.tokens.end() && it->second == token_;
-    }
+    bool current(const WatchState& s) const;
     std::weak_ptr<WatchState> state_;
     std::uint32_t id_ = 0;
     std::uint32_t token_ = 0;
@@ -248,54 +228,25 @@ class Store {
     assert(id && "watchCell needs a live State cell");
     return arm(id, std::move(step));
   }
-  Watch watchFrame(ValueStep step) { return arm(watchState()->next.fetch_add(1), std::move(step)); }
+  Watch watchFrame(ValueStep step) { return arm(nextId(), std::move(step)); }
   bool valuesLive() const { return watchState_ && !watchState_->watched.empty(); }
-  void stepValues(float now) {
-    if (!watchState_) return;
-    auto& watched = watchState_->watched;
-    std::vector<std::pair<std::uint32_t, ValueStep>> active;
-    active.reserve(watched.size());
-    for (auto& [id, fn] : watched) active.emplace_back(id, fn);
-    std::vector<std::uint32_t> done;
-    for (auto& [id, fn] : active) {
-      if (watched.find(id) == watched.end()) continue;
-      if (!fn(now)) done.push_back(id);
-    }
-    for (auto id : done) {
-      watched.erase(id);
-      watchState_->tokens.erase(id);
-    }
-  }
+  void stepValues(float now);
 
  private:
-  Watch arm(std::uint32_t id, ValueStep step) {
-    auto s = watchState();
-    const std::uint32_t token = s->next.fetch_add(1);
-    // The replaced step dies last, after the new token is current, so
-    // its captured Watches see themselves stale and erase nothing.
-    ValueStep replaced;
-    ValueStep& slot = s->watched[id];
-    replaced.swap(slot);
-    slot = std::move(step);
-    s->tokens[id] = token;
-    return Watch(std::move(s), id, token);
-  }
+  Watch arm(std::uint32_t id, ValueStep step);
   template <class T>
   State<T> slot(const std::string& key, T init) {
-    auto it = slots_.find(key);
-    if (it != slots_.end()) {
-      assert(it->second.type && *it->second.type == typeid(T));
-      return State<T>(std::static_pointer_cast<Cell<T>>(it->second.ptr));
-    }
-    std::uint32_t id = watchState()->next.fetch_add(1);
-    auto cell = std::make_shared<Cell<T>>(std::move(init), id, revision_);
-    slots_.emplace(key, Slot{cell, &typeid(T)});
+    if (auto found = cellAt(key, typeid(T)))
+      return State<T>(std::static_pointer_cast<Cell<T>>(std::move(found)));
+    auto cell = std::make_shared<Cell<T>>(std::move(init), nextId(), revision_);
+    keep(key, cell, typeid(T));
     return State<T>(cell);
   }
-  const std::shared_ptr<WatchState>& watchState() {
-    if (!watchState_) watchState_ = std::make_shared<WatchState>();
-    return watchState_;
-  }
+  const std::shared_ptr<WatchState>& watchState();
+  std::uint32_t nextId();
+  // The cell under key, empty when there is none; it must hold a `type`.
+  std::shared_ptr<void> cellAt(const std::string& key, const std::type_info& type) const;
+  void keep(const std::string& key, std::shared_ptr<void> cell, const std::type_info& type);
   struct Slot {
     std::shared_ptr<void> ptr;
     const std::type_info* type = nullptr;
@@ -310,13 +261,7 @@ template <class T>
 bool State<T>::ensure() const {
   if (cell_) return true;
   if (key_.empty() || !detail::AutoCtx::active() || !detail::AutoCtx::store()) return false;
-  std::string k = "#auto/";
-  for (int p : detail::AutoCtx::path()) {
-    k += std::to_string(p);
-    k += '/';
-  }
-  k += key_;
-  State<T> bound = detail::AutoCtx::store()->state(k, init_);
+  State<T> bound = detail::AutoCtx::store()->state(detail::autoKey(key_), init_);
   cell_ = bound.cell_;
   return true;
 }

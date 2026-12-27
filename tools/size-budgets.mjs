@@ -44,9 +44,9 @@ const budgets = {
       "glim-shell-android/libglim-android-glue.a",
     ]),
     measure: (files) => files.reduce((sum, f) => sum + stripped(f), 0),
-    // 5.99 MB on 2026-12-01 before onKey, the OS accessibility prefs and the
-    // blur tags (+0.10 MB); about 4% headroom over that.
-    limit: 6.25 * MB,
+    // 4.45 MB on 2026-12-27, once the tree walk, the paint walk and the Store
+    // compiled once instead of per file (6.19 MB before); about 7% headroom.
+    limit: 4.75 * MB,
   },
   "metal-toolkit": {
     files: toolkit("macos-metal-release", [
@@ -54,7 +54,8 @@ const budgets = {
       "glim-shell-macos/libglim-shell.a",
     ]),
     measure: total,
-    limit: 4 * MB,
+    // 2.58 MB on 2026-12-27 (3.84 MB before the same change).
+    limit: 2.75 * MB,
   },
   "wasm-toolkit": {
     files: toolkit("web-webgpu-release", [
