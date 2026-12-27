@@ -201,10 +201,13 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
       return 1;
     }
     // A mouse or stylus over the screen with nothing pressed hovers.
+    case AMOTION_EVENT_ACTION_HOVER_ENTER:
     case AMOTION_EVENT_ACTION_HOVER_MOVE:
+      detail::hoverA11y(AMotionEvent_getX(event, 0), AMotionEvent_getY(event, 0), true);
       emitPointer(EventType::PointerMove, event, 0, PointerButton::None);
       return 1;
     case AMOTION_EVENT_ACTION_HOVER_EXIT:
+      detail::hoverA11y(0, 0, false);
       dispatchAll(Event(EventType::PointerLeave));
       return 1;
     default:

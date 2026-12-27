@@ -3,6 +3,7 @@
 //
 //   node tools/package-android-apk.mjs <lib.so> <AndroidManifest.xml> <res dir> <out.apk> <sdk> [abi] [java dir...]
 //
+// "-" for the library or the res dir leaves it out.
 // Java dirs compile together to one classes.dex with javac and d8; the manifest must set hasCode.
 //
 // Missing build-tools or android.jar skip packaging (exit 0) so a bare NDK
@@ -133,7 +134,7 @@ function appendStored(zipPath, name, data) {
 
 if (!out || !sdk) fail("usage: package-android-apk.mjs <lib.so> <manifest> <res> <out.apk> <sdk> [abi]");
 for (const [what, p] of [["library", lib], ["manifest", manifest], ["res dir", res]]) {
-  if (!existsSync(p)) fail(`missing ${what}: ${p}`);
+  if (p !== "-" && !existsSync(p)) fail(`missing ${what}: ${p}`);
 }
 
 const bt = latestBuildTools();
@@ -173,13 +174,13 @@ const work = mkdtempSync(path.join(os.tmpdir(), "glim-apk-"));
 try {
   const compiled = path.join(work, "compiled");
   mkdirSync(compiled);
-  run(aapt2, ["compile", "--dir", res, "-o", compiled]);
+  if (res !== "-") run(aapt2, ["compile", "--dir", res, "-o", compiled]);
   const flats = filesUnder(compiled).filter((f) => f.endsWith(".flat"));
-  if (!flats.length) fail("aapt2 compile produced no resources");
+  if (res !== "-" && !flats.length) fail("aapt2 compile produced no resources");
 
   const unsigned = path.join(work, "unsigned.apk");
   run(aapt2, ["link", "-o", unsigned, "-I", androidJar, "--manifest", manifest, "--auto-add-overlay", ...flats]);
-  appendStored(unsigned, `lib/${abi}/${path.basename(lib)}`, readFileSync(lib));
+  if (lib !== "-") appendStored(unsigned, `lib/${abi}/${path.basename(lib)}`, readFileSync(lib));
   if (java.length) appendStored(unsigned, "classes.dex", compileDex(java, bt, androidJar, path.join(work, "java")));
 
   const aligned = path.join(work, "aligned.apk");

@@ -121,18 +121,8 @@ void copy(JNIEnv*, jclass) { postChange({.op = TextInputOp::Copy}); }
 
 void paste(JNIEnv*, jclass) { postChange({.op = TextInputOp::Paste}); }
 
-// App classes are not visible to FindClass off the UI thread; the
-// activity's class loader finds them.
 void registerNatives(JNIEnv* env, jobject activity) {
-  jclass activityClass = env->GetObjectClass(activity);
-  jmethodID getLoader =
-    env->GetMethodID(activityClass, "getClassLoader", "()Ljava/lang/ClassLoader;");
-  jobject loader = env->CallObjectMethod(activity, getLoader);
-  jclass loaderClass = env->GetObjectClass(loader);
-  jmethodID load =
-    env->GetMethodID(loaderClass, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
-  jstring name = env->NewStringUTF("com.glim.shell.TextInputView");
-  auto view = static_cast<jclass>(env->CallObjectMethod(loader, load, name));
+  jclass view = detail::appClass(env, activity, "com.glim.shell.TextInputView");
   if (!view) return;
   const JNINativeMethod methods[] = {
     {"nativeCompose", "(Ljava/lang/String;)V", reinterpret_cast<void*>(compose)},

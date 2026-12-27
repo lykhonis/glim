@@ -28,6 +28,14 @@ void withJni(F&& f) {
   if (!attached) vm->DetachCurrentThread();
 }
 
+// A class of the app's own by name, or null. FindClass sees only the system's
+// off the UI thread; the activity's class loader finds the app's.
+jclass appClass(JNIEnv* env, jobject activity, const char* name);
+
+// A pointer hovering over the surface, in its pixels, or leaving it: how a
+// screen reader's touch exploration arrives.
+void hoverA11y(float x, float y, bool over);
+
 // A PC text key (arrows, Home/End, deletes, Ctrl and Shift chords) on the
 // focused field: edits it on a press and reports both press and release
 // as handled.

@@ -40,6 +40,17 @@ int drawableHeight() {
   return window ? std::max(1, ANativeWindow_getHeight(window)) : 1;
 }
 
+jclass appClass(JNIEnv* env, jobject activity, const char* name) {
+  jclass activityClass = env->GetObjectClass(activity);
+  jmethodID getLoader =
+    env->GetMethodID(activityClass, "getClassLoader", "()Ljava/lang/ClassLoader;");
+  jobject loader = env->CallObjectMethod(activity, getLoader);
+  jclass loaderClass = env->GetObjectClass(loader);
+  jmethodID load =
+    env->GetMethodID(loaderClass, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+  return static_cast<jclass>(env->CallObjectMethod(loader, load, env->NewStringUTF(name)));
+}
+
 }  // namespace glim::shell::detail
 
 namespace glim::shell {

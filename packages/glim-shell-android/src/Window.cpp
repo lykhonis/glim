@@ -126,13 +126,5 @@ void Window::present(const PresentRequest&, PresentDone done) {
 
 void Window::dismissPresented() {}
 
-void Window::setA11y(std::vector<A11yElement>) {}
-
-void Window::setA11yPerform(A11yPerform) {}
-
-bool Window::a11yActive() const { return false; }
-
 // No OS setting to read: the defaults.
-A11yPrefs Window::a11yPrefs() const { return {}; }
-
 }  // namespace glim::shell
