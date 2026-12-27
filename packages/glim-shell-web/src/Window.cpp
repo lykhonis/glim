@@ -141,13 +141,6 @@ void Window::present(const PresentRequest&, PresentDone done) {
 
 void Window::dismissPresented() {}
 
-void Window::setA11y(std::vector<A11yElement>) {}
-
-// Owned text input lands per shell after macOS (N8).
-void Window::setA11yPerform(A11yPerform) {}
-
-bool Window::a11yActive() const { return false; }
-
 A11yPrefs Window::a11yPrefs() const {
 #if defined(__EMSCRIPTEN__)
   const int bits = glim_web_a11y_prefs();
