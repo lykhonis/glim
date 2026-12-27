@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <objc/runtime.h>
 
 #include <glim/shell/Application.h>
 #include <glim/shell/Window.h>
@@ -14,6 +15,42 @@
 using namespace glim::toolkit;
 
 namespace {
+
+// The key window, secure input and the clipboard belong to the whole Mac:
+// another app in front, its password field or a copy would change this
+// test's answers. It owns all three instead, and shows no window.
+int secureHolds = 0;
+__weak NSWindow* keyWindow = nil;
+
+void makeKey(NSWindow* window) {
+  NSWindow* was = keyWindow;
+  if (was == window) return;
+  keyWindow = window;
+  NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
+  if (was) [center postNotificationName:NSWindowDidResignKeyNotification object:was];
+  if (window) [center postNotificationName:NSWindowDidBecomeKeyNotification object:window];
+}
+
+void replaceMethod(Class owner, SEL selector, id block) {
+  Method method = class_getInstanceMethod(owner, selector);
+  method_setImplementation(method, imp_implementationWithBlock(block));
+}
+
+void ownTheDesktop() {
+  replaceMethod(NSWindow.class, @selector(isKeyWindow), ^BOOL(NSWindow* window) {
+    return window == keyWindow;
+  });
+  NSPasteboard* board = [NSPasteboard pasteboardWithUniqueName];
+  replaceMethod(object_getClass(NSPasteboard.class), @selector(generalPasteboard), ^NSPasteboard*(id) {
+    return board;
+  });
+  [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification
+                                                  object:nil
+                                                   queue:nil
+                                              usingBlock:^(NSNotification* note) {
+                                                if (note.object == keyWindow) makeKey(nil);
+                                              }];
+}
 
 int failures = 0;
 
@@ -39,15 +76,25 @@ NSEvent* key(NSString* chars, unsigned short code, NSEventModifierFlags flags = 
 
 }  // namespace
 
+// Linked ahead of Carbon's, so the shell's calls land here.
+extern "C" OSStatus EnableSecureEventInput() {
+  ++secureHolds;
+  return noErr;
+}
+extern "C" OSStatus DisableSecureEventInput() {
+  --secureHolds;
+  return noErr;
+}
+
 // N8 gate (macOS): the view is the NSTextInputClient for the focused owned
 // field. Typing, composition, UTF-16 ranges, the candidate anchor and
 // deletion all round-trip through host::run's mapping into the field.
 int main() {
   @autoreleasepool {
+    ownTheDesktop();
     glim::shell::Application application;
     glim::shell::Window window;
     window.setSize(480, 320);
-    window.show();
 
     Store store;
     Engine e;
@@ -189,46 +236,31 @@ int main() {
     [view tryToPerform:@selector(cut:) with:nil];
     expect([board stringForType:NSPasteboardTypeString] == nil, "secure fields never reach the clipboard");
     expect(value->text == "!你", "secure cut deletes nothing");
-    // Secure input follows the key window, which needs the app active.
-    [NSApp finishLaunching];
-    NSDate* deadline = [NSDate dateWithTimeIntervalSinceNow:5];
-    while (!view.window.keyWindow && deadline.timeIntervalSinceNow > 0) {
-      NSEvent* ev = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                       untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
-                                          inMode:NSDefaultRunLoopMode
-                                         dequeue:YES];
-      if (ev) [NSApp sendEvent:ev];
-    }
-    expect(view.window.keyWindow, "the window is key");
-    expect(IsSecureEventInputEnabled(), "a focused secure field holds secure input");
+    // Secure input follows the key window.
+    expect(secureHolds == 0, "a secure field in a window behind holds nothing");
+    makeKey(view.window);
+    expect(secureHolds == 1, "a focused secure field holds secure input");
     secure = false;
     publish();
-    expect(!IsSecureEventInputEnabled(), "a plain field releases secure input");
+    expect(secureHolds == 0, "a plain field releases secure input");
     window.setTextInput({.active = false, .secure = true});
-    expect(!IsSecureEventInputEnabled(), "an unfocused secure field holds nothing");
+    expect(secureHolds == 0, "an unfocused secure field holds nothing");
     window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
     {
-      NSWindow* other = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 100, 100)
-                                                    styleMask:NSWindowStyleMaskTitled
-                                                      backing:NSBackingStoreBuffered
-                                                        defer:NO];
-      other.releasedWhenClosed = NO;
-      [other makeKeyAndOrderFront:nil];
-      expect(!IsSecureEventInputEnabled(), "secure input ends with the key window");
-      [view.window makeKeyWindow];
-      expect(IsSecureEventInputEnabled(), "secure input resumes with the key window");
-      [other close];
+      makeKey(nil);
+      expect(secureHolds == 0, "secure input ends with the key window");
+      makeKey(view.window);
+      expect(secureHolds == 1, "secure input resumes with the key window");
     }
     {
       glim::shell::Window gone;
-      gone.show();
       NSWindow* goneWindow = ((__bridge NSView*)gone.nativeView()).window;
-      [goneWindow makeKeyWindow];
+      makeKey(goneWindow);
       gone.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
-      expect(goneWindow.keyWindow && IsSecureEventInputEnabled(), "a second window's secure field holds");
+      expect(goneWindow.keyWindow && secureHolds == 1, "a second window's secure field holds");
     }
-    expect(!IsSecureEventInputEnabled(), "a destroyed window releases secure input");
-    [view.window makeKeyWindow];
+    expect(secureHolds == 0, "a destroyed window releases secure input");
+    makeKey(view.window);
     publish();
     for (NSString* k : @[ @"h", @"m", @"w", @"q" ]) {
       expect(menuItem(k, NSEventModifierFlagCommand) != nil, std::string("menu has Cmd+") + k.UTF8String);
@@ -298,7 +330,7 @@ int main() {
     // Quit closes the windows, so the host's loop ends the way a closed
     // window ends it; the process is not torn down under the app.
     window.setTextInput({.active = true, .secure = true, .text = "••", .selection = {0, 6}});
-    expect(IsSecureEventInputEnabled(), "secure again before quit");
+    expect(secureHolds == 1, "secure again before quit");
     bool closed = false;
     window.setEventCallback([&](const glim::shell::Event& ev) {
       closed |= ev.type() == glim::shell::EventType::WindowClosed;
@@ -308,8 +340,7 @@ int main() {
       "Cmd+Q is a menu shortcut"
     );
     expect(closed, "Cmd+Q closes the window");
-    expect(!IsSecureEventInputEnabled(), "quit releases secure input");
-    expect(!view.window.visible, "the window is gone");
+    expect(secureHolds == 0, "quit releases secure input");
   }
   if (failures == 0) std::cout << "text input macos: typed, composed, deleted, edited by shortcut, quit\n";
   return failures ? EXIT_FAILURE : EXIT_SUCCESS;
